@@ -2,20 +2,21 @@ import { useEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import api from '../lib/api'
 import { useAction, useResource } from '../hooks/useResource'
-import { ErrorState, PageHeader, Skeleton } from '../components/ui'
+import { ErrorState, Skeleton } from '../components/ui'
 import { FilterChips, Notice } from '../features/_shared'
 import BundleForm from '../features/bundles/BundleForm'
 import BundleMembers from '../features/bundles/BundleMembers'
 import PackageCodes from '../features/bundles/PackageCodes'
 import PackageSubscribers from '../features/bundles/PackageSubscribers'
 import { blankBundle, blankMember, bundleBody } from '../features/bundles/bundles.config'
+import PageHero from '../components/shell/PageHero'
 
 /**
  * Head office: teacher packages (باقات المدرسين). Each package lists its teachers in order; a teacher is linked
  * to their teacher space so the package page can show their videos and send students to their courses. A
  * teacher without a space yet still appears (subject + photo) with a "coming soon" page link.
  */
-export default function Bundles() {
+export default function Bundles({ embedded = false }) {
   const bundles = useResource('/bundles')
   const academies = useResource('/academies', { initial: [] })
   const [form, setForm] = useState(null)
@@ -61,12 +62,14 @@ export default function Bundles() {
     setDone(''); save.clearError(); destroy.run()
   }
   const salesChanged = () => reloadShowing(form.slug)
+  const newButton = <button type="button" className={embedded ? 'btn-soft' : 'btn-primary'} onClick={() => show(blankBundle())}><Plus size={17} aria-hidden="true" />باقة جديدة</button>
 
   return (
     <div className="space-y-6">
-      <PageHeader title="باقات المدرسين"
-        description="مجموعة مدرسين بيظهروا مع بعض في كارت واحد على الصفحة الرئيسية، ولهم صفحة باقة خاصة."
-        actions={<button type="button" className="btn-soft" onClick={() => show(blankBundle())}><Plus size={17} aria-hidden="true" />باقة جديدة</button>} />
+      {embedded
+        ? <div className="flex justify-end">{newButton}</div>
+        : <PageHero title="باقات المدرسين" actions={newButton}
+          description="مجموعة مدرسين بيظهروا مع بعض في كارت واحد على الصفحة الرئيسية، ولهم صفحة باقة خاصة." />}
 
       {bundles.data.length > 0 && (
         <FilterChips label="الباقات" value={form.id}

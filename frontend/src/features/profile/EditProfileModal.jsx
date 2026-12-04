@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Save } from 'lucide-react'
+import { Save, UserRoundPen } from 'lucide-react'
 import api from '../../lib/api'
 import { apiErrorMessage } from '../../lib/apiError'
 import { Field, Modal, Spinner } from '../../components/ui'
@@ -27,8 +27,16 @@ export default function EditProfileModal({ profile, onClose, onSaved }) {
   }
 
   return (
-    <Modal open onClose={onClose} title="تعديل الملف الشخصي" wide>
-      <form onSubmit={save} className="space-y-4">
+    <Modal open onClose={onClose} title="تعديل الملف الشخصي" icon={UserRoundPen} wide
+      footer={(
+        <>
+          <button type="submit" form="edit-profile-form" className="btn-primary" disabled={saving || !form.fullName?.trim()}>
+            {saving ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <Save size={16} aria-hidden="true" />}حفظ التعديلات
+          </button>
+          <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
+        </>
+      )}>
+      <form id="edit-profile-form" onSubmit={save} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="الاسم الكامل" required>{(p) => <input {...p} className="input" autoComplete="name" value={form.fullName || ''} onChange={set('fullName')} />}</Field>
           <Field label="رقم الهاتف">{(p) => <input {...p} className="input" type="tel" dir="ltr" autoComplete="tel" value={form.phone || ''} onChange={set('phone')} />}</Field>
@@ -48,12 +56,6 @@ export default function EditProfileModal({ profile, onClose, onSaved }) {
           </>
         )}
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
-          <button type="submit" className="btn-primary" disabled={saving || !form.fullName?.trim()}>
-            {saving ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <Save size={16} aria-hidden="true" />}حفظ التعديلات
-          </button>
-        </div>
       </form>
     </Modal>
   )

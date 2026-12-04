@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Users } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtDate, fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
@@ -43,7 +42,7 @@ export default function TeacherBlocks({ say, fail }) {
   const loading = context.loading || students.loading
 
   const columns = [
-    { key: 'fullName', header: 'الطالب', sortable: true, cell: (s) => <PersonCell name={s.fullName} login={s.login} phone={s.phone} /> },
+    { key: 'fullName', header: 'الطالب', primary: true, sortable: true, cell: (s) => <PersonCell name={s.fullName} login={s.login} phone={s.phone} /> },
     { key: 'blocked', header: 'الحالة', cell: (s) => <Reasons student={s} /> },
     {
       key: 'action', header: 'إجراء', cell: (s) => (
@@ -63,7 +62,7 @@ export default function TeacherBlocks({ say, fail }) {
       </FilterBar>
       <DataTable caption="طلابك" columns={columns} rows={shown} rowKey={(s) => s.studentId} loading={loading}
         error={context.error || students.error} onRetry={context.error ? context.reload : students.reload}
-        empty={{ icon: Users, title: rows.length ? 'مفيش طلاب مطابقين' : 'لسه مفيش طلاب عندك' }} />
+        topic="students" empty={{ title: rows.length ? 'مفيش طلاب مطابقين' : 'لسه مفيش طلاب عندك' }} />
       <BlockDialog target={target} onClose={() => setTarget(null)} fail={fail}
         onDone={async (msg) => { setTarget(null); await students.reload(); say(msg) }} />
     </div>

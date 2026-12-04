@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LockKeyhole, LockKeyholeOpen, Users } from 'lucide-react'
+import { LockKeyhole, LockKeyholeOpen } from 'lucide-react'
 import { fmtNum } from '../../lib/format'
 import { useResource } from '../../hooks/useResource'
 import { Tag } from '../../components/ui'
@@ -24,7 +24,7 @@ export default function AdminStudents({ onLift, onBlock, pending }) {
   const liftThen = async (row) => { await onLift(row); refresh() }
 
   const columns = [
-    { key: 'fullName', header: 'الطالب', sortable: true, cell: (s) => <PersonCell name={s.fullName} login={s.login || s.email} phone={s.phone} /> },
+    { key: 'fullName', header: 'الطالب', primary: true, sortable: true, cell: (s) => <PersonCell name={s.fullName} login={s.login || s.email} phone={s.phone} /> },
     {
       key: 'teachers', header: 'المدرسين', cell: (s) => (
         <div className="flex max-w-sm flex-wrap gap-1 whitespace-normal">
@@ -58,7 +58,7 @@ export default function AdminStudents({ onLift, onBlock, pending }) {
         count={students.data ? `${fmtNum(students.data.length)} طالب` : null} active={Boolean(q)} onClear={() => setQ('')} />
       <DataTable caption="الطلاب" columns={columns} rows={students.data || []} rowKey={(s) => s.userId} rowActions={seatLifts}
         loading={students.loading} error={students.error} onRetry={students.reload}
-        empty={{ icon: Users, title: 'مفيش طلاب مطابقين', hint: 'جرّب بحث تاني' }} />
+        topic={q ? 'search' : 'students'} empty={{ title: 'مفيش طلاب مطابقين', hint: 'جرّب بحث تاني' }} />
     </div>
   )
 }

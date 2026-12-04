@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { Search, UserPlus } from 'lucide-react'
+import { Search } from 'lucide-react'
 
 /** Search and the teacher / group filters above the students list. The filters live in the URL, so a link can open a group. */
-export default function StudentsToolbar({ q, onSearch, groups, teacherId, groupId, onFilter, onAdd, canAdd }) {
+export default function StudentsToolbar({ q, onSearch, groups, teacherId, groupId, onFilter }) {
   const teachers = useMemo(() => {
     const map = new Map()
     groups.forEach((g) => map.set(g.teacherId, g.teacherName))
@@ -24,7 +24,6 @@ export default function StudentsToolbar({ q, onSearch, groups, teacherId, groupI
         <option value="">كل المجموعات</option>
         {ownGroups.map((g) => <option key={g.id} value={g.id}>{g.teacherName} — {g.daysLabel} {g.timeLabel}</option>)}
       </select>
-      <button type="button" className="btn-primary w-full sm:w-auto" onClick={onAdd} disabled={!canAdd}><UserPlus size={18} aria-hidden="true" /> إضافة طلاب</button>
     </div>
   )
 }

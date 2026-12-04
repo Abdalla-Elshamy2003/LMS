@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { UserPlus } from 'lucide-react'
 import api from '../../lib/api'
+import PageHero from '../../components/shell/PageHero'
 import { useResource } from '../../hooks/useResource'
 import { Resource, SkeletonList } from '../../components/ui'
 import AddStudentsModal from './AddStudentsModal'
@@ -71,8 +73,12 @@ export default function CenterStudents() {
 
   return (
     <div className="space-y-5">
-      <StudentsToolbar q={q} onSearch={setQ} groups={groups} teacherId={teacherId} groupId={groupId} onFilter={setFilter}
-        onAdd={() => setAdding(true)} canAdd={groups.length > 0} />
+      <PageHero actions={(
+        <button type="button" className="btn-primary w-full sm:w-auto" onClick={() => setAdding(true)} disabled={groups.length === 0}>
+          <UserPlus size={18} aria-hidden="true" /> إضافة طلاب
+        </button>
+      )} />
+      <StudentsToolbar q={q} onSearch={setQ} groups={groups} teacherId={teacherId} groupId={groupId} onFilter={setFilter} />
 
       {!groupsResource.loading && !groupsResource.error && groups.length === 0 && (
         <Notice tone="warning">لازم تعمل مدرس ومجموعة الأول. <Link to="/app/center/teachers" className="underline">روح للمدرسين والمجموعات</Link></Notice>

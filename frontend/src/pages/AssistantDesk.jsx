@@ -5,6 +5,7 @@ import DeskToday from '../features/assistant/DeskToday'
 import TasksTab from '../features/assistant/TasksTab'
 import OpenNotes from '../features/assistant/OpenNotes'
 import { DESK_TABS } from '../features/assistant/desk.config'
+import PageHero from '../components/shell/PageHero'
 
 const TABS_ID = 'assistant-desk'
 
@@ -14,6 +15,7 @@ export default function AssistantDesk() {
   const [tab, setTab] = useState('desk')
   return (
     <div className="space-y-5">
+      <PageHero title={`أهلاً ${user.fullName}`} />
       <SectionTabs idBase={TABS_ID} label="أقسام مكتب المساعد" tabs={DESK_TABS} value={tab} onChange={setTab} />
       <div role="tabpanel" aria-labelledby={tabId(TABS_ID, tab)}>
         {tab === 'desk' && <DeskToday user={user} onTab={setTab} />}

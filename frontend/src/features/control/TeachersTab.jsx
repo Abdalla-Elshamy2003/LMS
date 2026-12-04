@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ExternalLink, Eye, EyeOff, GraduationCap, KeyRound, LogIn, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ExternalLink, Eye, EyeOff, KeyRound, LogIn, Pencil, Plus, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
 import { useResource } from '../../hooks/useResource'
 import { Tag } from '../../components/ui'
@@ -17,7 +17,7 @@ const count = (key, header) => ({ key, header, sortable: true, cell: (t) => <spa
 
 const COLUMNS = [
   {
-    key: 'name', header: 'المدرس', sortable: true,
+    key: 'name', header: 'المدرس', primary: true, sortable: true,
     cell: (t) => (
       <div className="flex items-center gap-3">
         <Thumb src={t.photoUrl} top />
@@ -42,7 +42,7 @@ const COLUMNS = [
   { key: 'published', header: 'الصفحة', cell: (t) => <VisibilityTag visible={t.published} /> },
 ]
 
-const EMPTY = { icon: GraduationCap, title: 'لسه مفيش مدرسين', hint: 'ابدأ بإضافة أول مدرس' }
+const EMPTY = { title: 'لسه مفيش مدرسين', hint: 'ابدأ بإضافة أول مدرس' }
 
 export default function TeachersTab({ say, fail, owner }) {
   const navigate = useNavigate()
@@ -71,7 +71,7 @@ export default function TeachersTab({ say, fail, owner }) {
         <Link to="/app/control/teachers/new" className="btn-primary"><Plus size={17} aria-hidden="true" />مدرس جديد بكورساته</Link>
       </div>
       <DataTable caption="المدرسين" columns={COLUMNS} rows={teachers.data} rowKey={(t) => t.academyId}
-        loading={teachers.loading} error={teachers.error} onRetry={teachers.reload} empty={EMPTY} rowActions={rowActions} />
+        loading={teachers.loading} error={teachers.error} onRetry={teachers.reload} empty={EMPTY} topic="students" rowActions={rowActions} />
       <CredentialsModal teacher={creds} onClose={() => setCreds(null)}
         onSaved={async (msg) => { setCreds(null); await teachers.reload(); say(msg) }} />
       <DeleteTeacherModal open={!!removing} teacher={removing} onClose={() => setRemoving(null)}

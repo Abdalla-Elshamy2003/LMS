@@ -3,7 +3,7 @@ import { KeyRound, Save, Users } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtMoney, fmtNum } from '../../lib/format'
 import { useAction } from '../../hooks/useResource'
-import { Field } from '../../components/ui'
+import { Card, Field } from '../../components/ui'
 import { MONTH_CHOICES, monthsLabel, perMonths, planLabel } from '../../lib/subscriptions'
 import { Ltr, Notice, PendingButton } from '../_shared'
 import PlanExtras from './PlanExtras'
@@ -43,7 +43,7 @@ export default function PlanRow({ plan, onSaved, onSubscribers, onCodes }) {
   }), { onSuccess: () => { setSaved(true); onSaved() } })
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); save.run() }} className="card space-y-4 p-5">
+    <Card as="form" mark ink="brand" padding="p-5" onSubmit={(e) => { e.preventDefault(); save.run() }} className="space-y-4">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-base font-bold text-ink-900">{planLabel(plan)}</h3>
@@ -98,6 +98,6 @@ export default function PlanRow({ plan, onSaved, onSubscribers, onCodes }) {
         {plan.id && <button type="button" onClick={onSubscribers} className="btn-soft"><Users size={16} aria-hidden="true" />المشتركين</button>}
         {plan.id && <button type="button" onClick={onCodes} className="btn-ghost"><KeyRound size={16} aria-hidden="true" />أكواد</button>}
       </div>
-    </form>
+    </Card>
   )
 }

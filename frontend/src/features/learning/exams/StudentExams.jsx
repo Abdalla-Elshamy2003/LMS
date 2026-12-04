@@ -3,7 +3,6 @@ import { FileQuestion, Clock, ShieldCheck, Play, CheckCircle2, FileUp, Download,
 import api, { fileUrl } from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { timeLeft } from '../../../lib/csv'
-import { ILLUSTRATIONS } from '../../../lib/illustrations'
 import { Modal, EmptyState, ErrorState, SkeletonList } from '../../../components/ui'
 import AssessmentHeader from '../../assessment/AssessmentHeader'
 import ExamAttempt from '../../assessment/ExamAttempt'
@@ -20,8 +19,8 @@ export default function StudentExams() {
   const [cards, setCards] = useState(null), [error, setError] = useState(''), [tab, setTab] = useState('OPEN'), [take, setTake] = useState(null), [review, setReview] = useState(null), [now, setNow] = useState(Date.now())
   const load = () => { setError(''); return api.get('/exams/my').then(r => setCards(r.data)).catch(e => setError(apiErrorMessage(e, 'تعذّر تحميل الامتحانات'))) }
   useEffect(() => { load(); const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t) }, [])
-  if (error) return <div className="card"><ErrorState message={error} onRetry={load} /></div>
-  if (!cards) return <SkeletonList rows={3} className="h-40" />
+  if (error) return <div className="space-y-5"><AssessmentHeader title="مساحة امتحاناتي" description="قاعة امتحان هادئة بحفظ تلقائي، ونتيجة فورية مع مراجعة لإجاباتك حين يتيحها المدرس." /><div className="card"><ErrorState message={error} onRetry={load} /></div></div>
+  if (!cards) return <div className="space-y-5"><AssessmentHeader title="مساحة امتحاناتي" description="قاعة امتحان هادئة بحفظ تلقائي، ونتيجة فورية مع مراجعة لإجاباتك حين يتيحها المدرس." /><SkeletonList rows={3} className="h-40" /></div>
   const groups = { OPEN: cards.filter(c => c.window === 'OPEN'), UPCOMING: cards.filter(c => c.window === 'UPCOMING'), CLOSED: cards.filter(c => c.window === 'CLOSED') }
   const done = cards.filter(c => DONE.includes(c.myStatus))
   const avg = done.filter(c => c.myPercent != null).reduce((n, c, _, arr) => n + c.myPercent / arr.length, 0)
@@ -29,10 +28,10 @@ export default function StudentExams() {
   return <div className="space-y-5">
     <AssessmentHeader title="مساحة امتحاناتي" description="قاعة امتحان هادئة بحفظ تلقائي، ونتيجة فورية مع مراجعة لإجاباتك حين يتيحها المدرس." stats={[['متاح الآن', groups.OPEN.filter(c => !DONE.includes(c.myStatus)).length], ['قادم', groups.UPCOMING.length], ['أنجزتها', done.length], ['متوسط درجاتي', done.length ? Math.round(avg) + '٪' : '—']]} />
     <div className="flex flex-wrap gap-2" role="group" aria-label="نافذة الامتحان">{WINDOWS.map(([k, v, Icon]) => <PillTab key={k} active={tab === k} onClick={() => setTab(k)} icon={Icon}>{v} ({groups[k].length})</PillTab>)}</div>
-    {visible.length === 0 ? <div className="card"><EmptyState icon={FileQuestion} art={cards.length === 0 ? ILLUSTRATIONS.emptyGeneric : undefined} title={EMPTY_TITLE[tab]} hint={tab === 'OPEN' ? 'هتلاقي هنا كل امتحان ينشره مدرسك في كورساتك.' : undefined} /></div>
+    {visible.length === 0 ? <div className="card"><EmptyState topic="exams" title={EMPTY_TITLE[tab]} hint={tab === 'OPEN' ? 'هتلاقي هنا كل امتحان ينشره مدرسك في كورساتك.' : undefined} /></div>
     : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{visible.map(c => <StudentCard key={c.id} c={c} now={now} onStart={() => setTake(c)} onReview={() => setReview(c)} />)}</div>}
     {take && <ExamAttempt exam={take} onClose={() => { setTake(null); load() }} />}
-    {review && <Modal open onClose={() => setReview(null)} title={`مراجعة · ${review.title}`} size="lg"><StudentExamReview examId={review.id} onBack={() => setReview(null)} /></Modal>}
+    {review && <Modal open onClose={() => setReview(null)} icon={Eye} tone="grape" title={`مراجعة · ${review.title}`} size="lg"><StudentExamReview examId={review.id} onBack={() => setReview(null)} /></Modal>}
   </div>
 }
 

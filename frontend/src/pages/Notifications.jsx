@@ -2,7 +2,7 @@ import { Bell, CheckCheck, Mail, MessageCircle, Send, Smartphone } from 'lucide-
 import api from '../lib/api'
 import { useAction, useResource } from '../hooks/useResource'
 import { EmptyState, Resource, SkeletonList, Tag } from '../components/ui'
-import { ILLUSTRATIONS } from '../lib/illustrations'
+import PageHero from '../components/shell/PageHero'
 import { timeAgo } from '../lib/format'
 
 const CHANNELS = {
@@ -43,24 +43,28 @@ export default function Notifications() {
   const read = (n) => { if (n.status !== 'READ') readOne.run(n.id) }
   const error = readAll.error || readOne.error
 
+  const empty = !inbox.data || inbox.data.content.length === 0
+
   return (
-    <Resource resource={inbox} skeleton={<SkeletonList rows={5} className="h-24" />}>
-      {(data) => (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4">
+      <PageHero actions={(
+        <button type="button" onClick={readAll.run} disabled={readAll.pending || empty} className="btn-soft">
+          <CheckCheck size={16} aria-hidden="true" /> تعليم الكل كمقروء
+        </button>
+      )} />
+      <Resource resource={inbox} skeleton={<SkeletonList rows={5} className="h-24" />}>
+        {(data) => (
+          <div className="space-y-4">
             <p className="tabular text-sm text-ink-600">{data.totalElements} إشعار</p>
-            <button type="button" onClick={readAll.run} disabled={readAll.pending || data.content.length === 0} className="btn-ghost">
-              <CheckCheck size={16} aria-hidden="true" /> تعليم الكل كمقروء
-            </button>
+            {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
+            {data.content.length === 0 ? (
+              <div className="card"><EmptyState topic="messages" title="لا توجد إشعارات" hint="تنبيهات الحصص والواجبات والمدفوعات هتظهر هنا أول ما توصل." /></div>
+            ) : (
+              <ul className="space-y-2.5">{data.content.map((n) => <NotificationRow key={n.id} item={n} onRead={read} />)}</ul>
+            )}
           </div>
-          {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
-          {data.content.length === 0 ? (
-            <div className="card"><EmptyState icon={Bell} art={ILLUSTRATIONS.emptyGeneric} title="لا توجد إشعارات" hint="تنبيهات الحصص والواجبات والمدفوعات هتظهر هنا أول ما توصل." /></div>
-          ) : (
-            <ul className="space-y-2.5">{data.content.map((n) => <NotificationRow key={n.id} item={n} onRead={read} />)}</ul>
-          )}
-        </div>
-      )}
-    </Resource>
+        )}
+      </Resource>
+    </div>
   )
 }

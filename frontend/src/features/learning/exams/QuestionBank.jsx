@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FileQuestion, Database, Plus, FileUp, Sparkles, Pencil, Trash2, Search, CheckCircle2 } from 'lucide-react'
+import { FileQuestion, Plus, FileUp, Sparkles, Pencil, Trash2, Search, CheckCircle2 } from 'lucide-react'
 import api from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { Modal, EmptyState, SkeletonList } from '../../../components/ui'
@@ -32,8 +32,8 @@ export default function QuestionBank({ canAuthor }) {
     {showAi && <AiGenerateModal onClose={() => setShowAi(false)} onSaved={() => { setShowAi(false); load() }} />}
     {showImport && <QuestionImport onClose={() => setShowImport(false)} onDone={() => { setNotice('تم استيراد الأسئلة إلى البنك'); load() }} />}
     {editor && <QuestionEditor question={editor.question} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setNotice(editor.question ? 'تم تعديل السؤال' : 'أُضيف السؤال إلى البنك'); load() }} />}
-    {confirm && <Modal open onClose={() => setConfirm(null)} title="حذف السؤال"><p className="text-sm leading-7">سيُحذف السؤال من البنك نهائياً. الأسئلة المستخدمة في امتحانات لا يمكن حذفها.</p><div className="mt-5 flex gap-2"><button className="btn-danger" onClick={remove}>حذف</button><button className="btn-ghost" onClick={() => setConfirm(null)}>تراجع</button></div></Modal>}
-    {!data ? <SkeletonList rows={5} className="h-24" /> : data.content.length === 0 ? <div className="card"><EmptyState icon={Database} title="لا توجد أسئلة مطابقة" hint={canAuthor ? 'أضف سؤالاً يدوياً أو ولّد أسئلة بالذكاء الاصطناعي.' : undefined} /></div> : <div className="space-y-2">
+    {confirm && <Modal open onClose={() => setConfirm(null)} icon={Trash2} tone="danger" title="حذف السؤال" footer={<><button className="btn-danger" onClick={remove}>حذف</button><button className="btn-ghost" onClick={() => setConfirm(null)}>تراجع</button></>}><p className="text-sm leading-7">سيُحذف السؤال من البنك نهائياً. الأسئلة المستخدمة في امتحانات لا يمكن حذفها.</p></Modal>}
+    {!data ? <SkeletonList rows={5} className="h-24" /> : data.content.length === 0 ? <div className="card"><EmptyState topic="search" title="لا توجد أسئلة مطابقة" hint={canAuthor ? 'أضف سؤالاً يدوياً أو ولّد أسئلة بالذكاء الاصطناعي.' : undefined} /></div> : <div className="space-y-2">
       {data.content.map(qn => <div key={qn.id} className="card p-4"><div className="flex items-start gap-3"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><FileQuestion size={17} /></div>
         <div className="min-w-0 flex-1"><p className="font-semibold leading-7 text-ink-800">{qn.stem}</p>
           {qn.options?.length > 0 && <p className="mt-1 truncate text-xs text-emerald-800"><CheckCircle2 size={13} className="inline" aria-hidden="true" /> <span className="sr-only">الإجابة الصحيحة: </span>{qn.options.filter(o => o.correct).map(o => o.text).join('، ')}</p>}{qn.correctAnswer && <p className="mt-1 text-xs text-emerald-800"><CheckCircle2 size={13} className="inline" aria-hidden="true" /> <span className="sr-only">الإجابة الصحيحة: </span>{qn.correctAnswer.split('|').join(' أو ')}</p>}

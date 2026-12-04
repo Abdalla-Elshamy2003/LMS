@@ -45,12 +45,12 @@ export const fonts = {
   marker: ['"Playpen Sans Arabic"', '"Baloo Bhaijaan 2"', 'cursive'],
 }
 
+/**
+ * Surfaces are flat: borders separate them, not shadows. The one shadow left is for layers that float above
+ * the page (modals, menus, the search popover, the tour), so their elevation still reads.
+ */
 export const shadows = {
-  soft: '0 1px 2px rgba(11,31,77,0.06), 0 6px 16px -6px rgba(11,31,77,0.12)',
-  card: '0 1px 2px rgba(11,31,77,0.05), 0 10px 24px -12px rgba(11,31,77,0.16)',
-  glow: '0 1px 2px rgba(10,61,191,0.24), 0 10px 22px -10px rgba(10,108,255,0.55)',
-  pin: '0 2px 3px rgba(11,31,77,0.10), 0 14px 22px -14px rgba(11,31,77,0.35)',
-  lift: '0 4px 6px rgba(11,31,77,0.08), 0 22px 34px -18px rgba(11,31,77,0.38)',
+  float: '0 1px 2px rgba(11,31,77,0.06), 0 24px 48px -20px rgba(11,31,77,0.42)',
 }
 
 export const radii = { '2xl': '1rem', '3xl': '1.5rem' }

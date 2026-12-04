@@ -1,4 +1,5 @@
 import { useCallback, useId, useState } from 'react'
+import { CalendarClock } from 'lucide-react'
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { SCHOOL_YEARS } from '../../lib/format'
@@ -30,8 +31,9 @@ export default function GroupModal({ teacher, group, onClose, onSaved }) {
   const error = daysError || save.error
 
   return (
-    <Modal open onClose={onClose} title={group ? `تعديل مجموعة ${teacher.name}` : `مجموعة جديدة — ${teacher.name}`} wide>
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} title={group ? `تعديل مجموعة ${teacher.name}` : `مجموعة جديدة — ${teacher.name}`} icon={CalendarClock} wide
+      footer={<SubmitButton form="center-group-form" pending={save.pending} className="w-full sm:w-auto">حفظ المجموعة</SubmitButton>}>
+      <form id="center-group-form" onSubmit={submit} className="space-y-4">
         <div role="group" aria-labelledby={daysId}>
           <span id={daysId} className="label">أيام الحصة</span>
           <div className="flex flex-wrap gap-2">
@@ -65,7 +67,6 @@ export default function GroupModal({ teacher, group, onClose, onSaved }) {
           </div>
         )}
         {error && <Notice tone="danger">{error}</Notice>}
-        <SubmitButton pending={save.pending}>حفظ المجموعة</SubmitButton>
       </form>
     </Modal>
   )

@@ -1,14 +1,13 @@
-import { Megaphone } from 'lucide-react'
 import { fmtDateTime } from '../../lib/format'
 import { Tag } from '../../components/ui'
 import { DataTable } from '../_shared'
 import { audienceLabel } from './campaigns.config'
 
-const EMPTY = { icon: Megaphone, title: 'لا توجد حملات بعد', hint: 'أول حملة ترسلها من «حملة جديدة» هتظهر هنا.' }
+const EMPTY = { title: 'لا توجد حملات بعد', hint: 'أول حملة ترسلها من «حملة جديدة» هتظهر هنا.' }
 
 const COLUMNS = [
   {
-    key: 'title', header: 'الحملة', sortable: true,
+    key: 'title', header: 'الحملة', primary: true, sortable: true,
     cell: (a) => (
       <>
         <p className="font-semibold text-ink-900">{a.title}</p>
@@ -24,9 +23,9 @@ const COLUMNS = [
 export default function CampaignHistory({ campaigns }) {
   return (
     <section className="space-y-3 lg:col-span-5">
-      <h3 className="section-title">الحملات السابقة</h3>
+      <h2 className="section-title">الحملات السابقة</h2>
       <DataTable caption="الحملات السابقة" columns={COLUMNS} rows={campaigns.data}
-        loading={campaigns.loading} error={campaigns.error} onRetry={campaigns.reload} empty={EMPTY} />
+        loading={campaigns.loading} error={campaigns.error} onRetry={campaigns.reload} empty={EMPTY} topic="messages" />
     </section>
   )
 }

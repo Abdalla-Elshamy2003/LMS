@@ -52,7 +52,7 @@ export default function TeacherStudioForm({ academyId, canDelete }) {
           </Section>
         )}
 
-        <div className="card sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 p-3 shadow-lift">
+        <div className="card sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 p-3 shadow-float">
           <p className="min-w-0 flex-1 text-xs text-ink-600">{creating ? SAVE_NOTE.creating : SAVE_NOTE.editing}</p>
           <PendingButton pending={s.saving} icon={creating ? Plus : Save} className="btn-primary min-w-40">
             {creating ? 'إضافة المدرس' : 'حفظ بيانات المدرس'}

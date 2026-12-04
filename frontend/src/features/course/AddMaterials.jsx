@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, X } from 'lucide-react'
+import { Plus, UploadCloud, X } from 'lucide-react'
 import api from '../../lib/api'
 import { apiErrorMessage } from '../../lib/apiError'
 import { uploadVideo } from '../../lib/videoUpload'
@@ -84,7 +84,13 @@ export default function AddMaterials({ lessonId, onClose, onSaved }) {
   }
 
   return (
-    <Modal open onClose={onClose} title="إضافة مواد (فيديو / ملفات / صور)" wide>
+    <Modal open onClose={onClose} title="إضافة مواد (فيديو / ملفات / صور)" icon={UploadCloud} wide
+      footer={(
+        <>
+          <button type="button" onClick={save} disabled={saving} className="btn-primary">{saving ? 'جارٍ الرفع...' : 'حفظ المواد'}</button>
+          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+        </>
+      )}>
       <div className="space-y-4">
         {rows.map((r, i) => (
           <MaterialRow key={i} row={r} index={i} removable={rows.length > 1} disabled={saving || r.saved}
@@ -100,10 +106,6 @@ export default function AddMaterials({ lessonId, onClose, onSaved }) {
           </div>
         )}
         {err && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700">{err}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-          <button type="button" onClick={save} disabled={saving} className="btn-primary">{saving ? 'جارٍ الرفع...' : 'حفظ المواد'}</button>
-        </div>
       </div>
     </Modal>
   )

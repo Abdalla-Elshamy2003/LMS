@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { CalendarPlus, Trash2 } from 'lucide-react'
 import api from '../../../lib/api'
 import { useAction, useResource } from '../../../hooks/useResource'
 import { Field, Modal } from '../../../components/ui'
@@ -32,8 +32,15 @@ export default function SlotFormModal({ slot, onClose, onSaved }) {
   const online = form.deliveryMode === 'ONLINE' || form.deliveryMode === 'HYBRID'
 
   return (
-    <Modal open onClose={onClose} title={slot ? 'تعديل الموعد الأسبوعي' : 'إضافة موعد أسبوعي'} wide>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (form.courseId) save.run(toBody(form)) }}>
+    <Modal open onClose={onClose} title={slot ? 'تعديل الموعد الأسبوعي' : 'إضافة موعد أسبوعي'} icon={CalendarPlus} tone="mint" wide
+      footer={(
+        <>
+          <button type="submit" form="slot-form" disabled={pending || !form.courseId} className="btn-primary">{save.pending ? 'جارٍ الحفظ...' : 'حفظ الموعد'}</button>
+          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+          {slot && <button type="button" disabled={pending} onClick={confirmRemove} className="btn-ghost ms-auto text-rose-700"><Trash2 size={16} aria-hidden="true" /> حذف</button>}
+        </>
+      )}>
+      <form id="slot-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (form.courseId) save.run(toBody(form)) }}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="الكورس / المادة" required>
             {(p) => (
@@ -100,15 +107,6 @@ export default function SlotFormModal({ slot, onClose, onSaved }) {
           </div>
         </fieldset>
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
-        <div className="flex flex-wrap justify-between gap-3 pt-2">
-          <div>
-            {slot && <button type="button" disabled={pending} onClick={confirmRemove} className="btn-ghost text-rose-700"><Trash2 size={16} aria-hidden="true" /> حذف</button>}
-          </div>
-          <div className="flex gap-2">
-            <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-            <button type="submit" disabled={pending || !form.courseId} className="btn-primary">{save.pending ? 'جارٍ الحفظ...' : 'حفظ الموعد'}</button>
-          </div>
-        </div>
       </form>
     </Modal>
   )

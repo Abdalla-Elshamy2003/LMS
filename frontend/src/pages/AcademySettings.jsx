@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { LayoutTemplate } from 'lucide-react'
 import { useAuth } from '../lib/auth'
-import { EmptyState, ErrorState, PageHeader, PageLoader } from '../components/ui'
+import { EmptyState, ErrorState, PageLoader } from '../components/ui'
 import { Notice, TabPanel, Tabs } from '../features/_shared'
 import AssistantAccounts from '../features/assistant/AssistantAccounts'
 import { academyAccess, tabsFor } from '../features/academy/academy.config'
@@ -14,6 +13,7 @@ import VideosTab from '../features/academy/VideosTab'
 import StudentsTab from '../features/academy/StudentsTab'
 import PaymentsTab from '../features/academy/PaymentsTab'
 import CredentialsTab from '../features/academy/CredentialsTab'
+import PageHero from '../components/shell/PageHero'
 
 /** The teacher's public page and everything attached to it: content, videos, student accounts, payments, logins. */
 export default function AcademySettings() {
@@ -24,14 +24,18 @@ export default function AcademySettings() {
   const [tab, setTab] = useState('content')
   const [creating, setCreating] = useState(false)
 
-  if (!allowed) return <div className="card p-8 text-ink-700">هذه الصفحة متاحة للمدرس والإدارة فقط.</div>
-  if (!ws.items) return ws.loadError ? <div className="card"><ErrorState message={ws.loadError} onRetry={ws.reload} /></div> : <PageLoader />
+  const hero = <PageHero title="صفحة المدرس وحسابات الطلاب"
+    description="عدّل النصوص والصور، وأنشئ حسابات الطلاب وحدد الكورسات المسموحة لكل طالب." />
+  const alone = (body) => <div className="mx-auto max-w-6xl">{hero}{body}</div>
+
+  if (!allowed) return alone(<div className="card p-8 text-ink-700">هذه الصفحة متاحة للمدرس والإدارة فقط.</div>)
+  if (!ws.items) return ws.loadError ? alone(<div className="card"><ErrorState message={ws.loadError} onRetry={ws.reload} /></div>) : <PageLoader />
   if (!ws.items.length && !admin) {
-    return (
+    return alone(
       <div className="card">
-        <EmptyState icon={LayoutTemplate} title="لسه مفيش صفحة باسمك"
+        <EmptyState topic="courses" title="لسه مفيش صفحة باسمك"
           hint="صفحة المستر مساحة مستقلة بلينك خاص بيك وحسابات طلاب تخصّك وحدك. اطلب من الإدارة إنشاءها وربطها بحسابك، وهتلاقيها هنا على طول." />
-      </div>
+      </div>,
     )
   }
 
@@ -41,8 +45,7 @@ export default function AcademySettings() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <PageHeader title="صفحة المدرس وحسابات الطلاب"
-        description="عدّل النصوص والصور، وأنشئ حسابات الطلاب وحدد الكورسات المسموحة لكل طالب." />
+      {hero}
 
       <AcademyToolbar items={ws.items} selected={ws.selected} form={form} teachers={ws.teachers} admin={admin} busy={busy}
         creating={creating} onToggleCreate={() => setCreating((open) => !open)} onSetOwner={ws.setOwner}

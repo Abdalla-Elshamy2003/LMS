@@ -1,17 +1,17 @@
 import { useState } from 'react'
-import { UserPlus, Users, XCircle } from 'lucide-react'
+import { UserPlus, XCircle } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
 import { Field, Tag } from '../../components/ui'
 import { DataTable, Ltr, Notice, PendingButton } from '../_shared'
 
-const EMPTY = { icon: Users, title: 'لسه مفيش مشتركين', hint: 'ادّي الطالب كود، أو فعّل له الباقة بالإيميل أو اسم المستخدم.' }
+const EMPTY = { title: 'لسه مفيش مشتركين', hint: 'ادّي الطالب كود، أو فعّل له الباقة بالإيميل أو اسم المستخدم.' }
 const SOURCE_LABEL = { CODE: 'بكود' }
 
 const COLUMNS = [
   {
-    key: 'fullName', header: 'الطالب', sortable: true,
+    key: 'fullName', header: 'الطالب', primary: true, sortable: true,
     cell: (s) => (
       <>
         <p className="font-semibold text-ink-900">{s.fullName}</p>
@@ -50,7 +50,7 @@ export default function PackageSubscribers({ bundle, onChange }) {
   return (
     <section className="space-y-4">
       <div>
-        <h3 className="section-title">المشتركين في الباقة <span className="text-sm font-semibold text-ink-600">· {fmtNum(active)} نشط</span></h3>
+        <h2 className="section-title">المشتركين في الباقة <span className="text-sm font-semibold text-ink-600">· {fmtNum(active)} نشط</span></h2>
         <p className="mt-1 text-sm leading-relaxed text-ink-600">أو اشترك للطالب مباشرة بالإيميل أو اسم المستخدم اللي بيدخل بيه.</p>
       </div>
       <form onSubmit={subscribe} className="flex flex-wrap items-end gap-3">
@@ -62,7 +62,7 @@ export default function PackageSubscribers({ bundle, onChange }) {
       <Notice tone="success">{done}</Notice>
       <Notice tone="danger">{act.error}</Notice>
       <DataTable caption={`مشتركين باقة ${bundle.name}`} columns={COLUMNS} rows={subscribers.data}
-        loading={subscribers.loading} error={subscribers.error} onRetry={subscribers.reload} empty={EMPTY} maxHeight="max-h-80" dense
+        loading={subscribers.loading} error={subscribers.error} onRetry={subscribers.reload} empty={EMPTY} topic="students" maxHeight="max-h-80" dense
         rowActions={(s) => [
           { label: 'إلغاء الاشتراك', icon: XCircle, danger: true, hidden: s.status !== 'ACTIVE', onClick: () => cancel(s) },
         ]} />

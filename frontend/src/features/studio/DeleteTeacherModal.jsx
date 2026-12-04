@@ -21,7 +21,13 @@ export default function DeleteTeacherModal({ open, teacher, onClose, onDeleted }
   const courseCount = Array.isArray(teacher?.courses) ? teacher.courses.filter((c) => c.id !== undefined).length : (teacher?.courses ?? 0)
 
   return (
-    <Modal open={open} onClose={onClose} title={`حذف ${teacher?.name || 'المدرس'}؟`}>
+    <Modal open={open} onClose={onClose} title={`حذف ${teacher?.name || 'المدرس'}؟`} icon={Trash2} tone="danger"
+      footer={(
+        <>
+          <PendingButton type="button" pending={remove.pending} disabled={!matches} icon={Trash2} onClick={() => remove.run()} className="btn-danger">احذف المدرس</PendingButton>
+          <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
+        </>
+      )}>
       <div className="space-y-4 text-sm leading-7 text-ink-700">
         <p>هيختفي من الموقع ولوحة التحكم وقوايم طلابه، ومش هيقدر يدخل هو ولا مساعدينه، وكل كورساته هتتقفل{courseCount ? ` (${fmtNum(courseCount)} كورس)` : ''}.</p>
         {teacher?.students > 0 && <Notice tone="danger">عنده {fmtNum(teacher.students)} طالب هيفقدوا الوصول لكورساته.</Notice>}
@@ -29,10 +35,6 @@ export default function DeleteTeacherModal({ open, teacher, onClose, onDeleted }
           {(p) => <input {...p} className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />}
         </Field>
         <Notice tone="danger">{remove.error}</Notice>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
-          <PendingButton type="button" pending={remove.pending} disabled={!matches} icon={Trash2} onClick={() => remove.run()} className="btn-danger">احذف المدرس</PendingButton>
-        </div>
       </div>
     </Modal>
   )

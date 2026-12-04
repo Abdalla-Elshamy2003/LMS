@@ -31,7 +31,7 @@ export default function LessonDetails({ lesson, course, materials, learners, wat
     <section className="card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h3 className="font-display text-xl font-extrabold text-ink-900">{lesson.title}</h3>
+          <h2 className="font-display text-xl font-extrabold text-ink-900">{lesson.title}</h2>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-500">
             <span>{lesson.moduleTitle}</span>
             <span className="inline-flex items-center gap-1.5"><Clock size={13} aria-hidden="true" /> {lesson.durationMin} دقيقة</span>

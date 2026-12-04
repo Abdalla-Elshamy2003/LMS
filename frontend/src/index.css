@@ -53,20 +53,26 @@
 
 @layer components {
   /* Surfaces */
-  .card { @apply rounded-2xl border border-ink-200 bg-white shadow-soft; }
-  .card-interactive { @apply card transition duration-200 ease-out hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card; }
+  /* Flat surfaces: a border, never a shadow (see Card in components/ui/Card.jsx). */
+  .card { @apply rounded-2xl border border-ink-200 bg-white; }
+  .card-interactive { @apply card transition-colors duration-200 ease-out hover:border-brand-300 hover:bg-brand-50/40; }
 
   /* Buttons: one shape, four weights. */
   .btn {
     @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold
            transition duration-200 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
-  .btn-primary { @apply btn bg-brand-600 text-white shadow-glow hover:bg-brand-700; }
+  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
   .btn-soft { @apply btn bg-brand-50 text-brand-800 hover:bg-brand-100; }
   .btn-ghost { @apply btn bg-ink-100 text-ink-800 hover:bg-ink-200; }
   .btn-outline { @apply btn border-2 border-ink-900 bg-white text-ink-900 hover:bg-ink-900 hover:text-white; }
   .btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-700; }
   .btn-sm { @apply min-h-[36px] px-3.5 py-1.5 text-xs; }
+
+  /* Buttons placed on an ink field (page headers) switch to their inverted look. */
+  .hero-actions .btn-primary { @apply bg-white text-brand-800 hover:bg-brand-50; }
+  .hero-actions .btn-soft, .hero-actions .btn-ghost { @apply bg-white/15 text-white hover:bg-white/25; }
+  .hero-actions .btn-outline { @apply border-white bg-transparent text-white hover:bg-white hover:text-brand-800; }
   .btn-lg { @apply min-h-[52px] px-7 py-3 text-base; }
 
   /* Form controls */

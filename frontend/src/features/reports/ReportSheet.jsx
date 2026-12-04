@@ -1,5 +1,4 @@
 import { forwardRef } from 'react'
-import { Users } from 'lucide-react'
 import { EmptyState } from '../../components/ui'
 import { fmtReportDate, fmtReportTime } from './reports.config'
 
@@ -133,7 +132,7 @@ function StudentSheet({ data }) {
 
 function AcademySheet({ data }) {
   const t = data.totals || {}
-  if (!data.rows?.length) return <EmptyState icon={Users} title="لا توجد بيانات في هذه الفترة" hint="جرّب فترة تانية أو كورس مختلف" />
+  if (!data.rows?.length) return <EmptyState topic="students" title="لا توجد بيانات في هذه الفترة" hint="جرّب فترة تانية أو كورس مختلف" />
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-3 gap-3">

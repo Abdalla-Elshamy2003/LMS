@@ -1,14 +1,14 @@
 import { ExternalLink, Save, Trash2 } from 'lucide-react'
 import { fmtNum } from '../../lib/format'
-import { Field } from '../../components/ui'
+import { Card, Field } from '../../components/ui'
 import { Ltr, PendingButton } from '../_shared'
 
 /** The package itself: name, page link, copy, price and how head office gets paid, and whether visitors see it. */
 export default function BundleForm({ form, set, saving, deleting, onSave, onDelete }) {
   const busy = saving || deleting
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSave() }} className="card space-y-4 p-5 sm:p-6">
-      <h3 className="section-title">{form.id ? 'بيانات الباقة' : 'باقة جديدة'}</h3>
+    <Card as="form" mark ink="sun" onSubmit={(e) => { e.preventDefault(); onSave() }} className="space-y-4">
+      <h2 className="section-title">{form.id ? 'بيانات الباقة' : 'باقة جديدة'}</h2>
       <Field label="اسم الباقة">
         {(p) => <input {...p} className="input" value={form.name} onChange={set('name')} placeholder="باقة التفوّق" />}
       </Field>
@@ -28,7 +28,7 @@ export default function BundleForm({ form, set, saving, deleting, onSave, onDele
       </Field>
 
       <div role="group" aria-label="سعر الباقة وطريقة الدفع" className="space-y-3 border-t border-ink-200 pt-4">
-        <h4 className="font-display text-base font-bold text-ink-900">سعر الباقة وطريقة الدفع</h4>
+        <h3 className="font-display text-base font-bold text-ink-900">سعر الباقة وطريقة الدفع</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="سعر الباقة كلها (ج.م)" hint="من غير سعر الباقة مش بتتباع، بتفضل صفحة عرض بس.">
             {(p) => <input {...p} type="number" min="0" className="input" value={form.price ?? ''} onChange={set('price')} placeholder="مثال: 2999" />}
@@ -68,6 +68,6 @@ export default function BundleForm({ form, set, saving, deleting, onSave, onDele
           <PendingButton type="button" pending={deleting} disabled={busy} icon={Trash2} onClick={onDelete} className="btn-ghost text-rose-700">حذف</PendingButton>
         )}
       </div>
-    </form>
+    </Card>
   )
 }

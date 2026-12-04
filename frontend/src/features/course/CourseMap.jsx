@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, ArrowUp, BookOpen, CheckCircle2, ChevronLeft, Clock, Files, Layers, Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, BookOpen, CheckCircle2, ChevronLeft, Clock, Files, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
 import { apiErrorMessage } from '../../lib/apiError'
 import { fmtDate } from '../../lib/format'
@@ -75,7 +75,7 @@ export function UnitsOverview({ course, progress, staff, student, resume, onOpen
   const orderUrl = `/courses/${course.summary.id}/modules/order`
   if (!units.length) return (
     <div className="card">
-      <EmptyState icon={Layers} title="لسه مفيش وحدات" hint={staff ? 'ابدأ بإضافة أول وحدة — مثلاً «الوحدة الأولى: الجبر» — وبعدين ضيف دروسها جواها.' : 'المدرس لسه بيجهّز محتوى الكورس.'} />
+      <EmptyState topic="courses" title="لسه مفيش وحدات" hint={staff ? 'ابدأ بإضافة أول وحدة — مثلاً «الوحدة الأولى: الجبر» — وبعدين ضيف دروسها جواها.' : 'المدرس لسه بيجهّز محتوى الكورس.'} />
     </div>
   )
   return (
@@ -113,7 +113,7 @@ export function UnitLessons({ unit, index, progress, staff, student, onBack, onO
         {staff && <button type="button" className="btn-primary" onClick={() => onModal({ type: 'lesson', moduleId: unit.id })}><Plus size={17} aria-hidden="true" /> درس جديد في الوحدة</button>}
       </div>
       {!lessons.length ? (
-        <div className="card"><EmptyState icon={BookOpen} title="لسه مفيش دروس في الوحدة دي" hint={staff ? 'ضيف أول درس، وبعدين ارفع فيديوهاته وملفاته من جوه الدرس.' : 'الدروس قيد التجهيز.'} /></div>
+        <div className="card"><EmptyState compact topic="courses" title="لسه مفيش دروس في الوحدة دي" hint={staff ? 'ضيف أول درس، وبعدين ارفع فيديوهاته وملفاته من جوه الدرس.' : 'الدروس قيد التجهيز.'} /></div>
       ) : (
         <ol className="card divide-y divide-ink-100">
           {lessons.map((l, j) => {

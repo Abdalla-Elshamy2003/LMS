@@ -41,10 +41,10 @@ export default function CourseSlide({ course: c, index, plans, subject, login, e
         className={`group relative block overflow-hidden bg-ink-900 ${art ? 'aspect-[1122/1402]' : 'aspect-[4/3]'}`}>
         <img src={cover} alt="" loading="lazy" decoding="async" className={`h-full w-full transition duration-500 ease-out group-hover:scale-[1.03] ${art ? 'object-contain' : 'object-cover'}`} />
         <span className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-          {!art && year ? <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-900 shadow-soft">{year}</span> : <span />}
+          {!art && year ? <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-900 ">{year}</span> : <span />}
           {c.discountPercent > 0 && <span className="rounded-full bg-rose-600 px-3 py-1 text-xs font-bold text-white">خصم {c.discountPercent}%</span>}
         </span>
-        {!art && <span className="absolute inset-0 m-auto grid h-14 w-14 place-items-center rounded-full bg-white text-brand-700 shadow-pin" aria-hidden="true"><Play size={20} fill="currentColor" /></span>}
+        {!art && <span className="absolute inset-0 m-auto grid h-14 w-14 place-items-center rounded-full bg-white text-brand-700 " aria-hidden="true"><Play size={20} fill="currentColor" /></span>}
       </Link>
       <div className="flex flex-1 flex-col p-5">
         <p className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-ink-600">

@@ -1,6 +1,6 @@
 import { CheckCircle2, XCircle } from 'lucide-react'
-import { Tag } from '../../components/ui'
-import { Figure, Panel } from './centerUi'
+import { Section, Tag } from '../../components/ui'
+import { Figure } from './centerUi'
 import { fmtDay, num } from './centerUtils'
 
 const PRESENCE = {
@@ -13,7 +13,7 @@ export default function PassAttendance({ pass }) {
   const total = pass.attended + pass.missed
   const pct = total ? Math.round((pass.attended / total) * 100) : 0
   return (
-    <Panel title="الحضور" action={total > 0 && <span className="font-display text-lg font-bold text-brand-700">{num(pct)}٪ حضور</span>}>
+    <Section title="الحضور" action={total > 0 && <span className="font-display text-lg font-bold text-brand-700">{num(pct)}٪ حضور</span>}>
       <div className="grid grid-cols-2 gap-3">
         <Figure tone="success" label="حصة حضرها" value={num(pass.attended)} />
         <Figure tone="danger" label="حصة غابها" value={num(pass.missed)} />
@@ -26,6 +26,6 @@ export default function PassAttendance({ pass }) {
           })}
         </ul>
       )}
-    </Panel>
+    </Section>
   )
 }

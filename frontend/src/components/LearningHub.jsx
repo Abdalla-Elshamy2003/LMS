@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, Play, Search, UploadCloud } from 'lucide-react'
+import { ArrowLeft, Play, Search, UploadCloud } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useResource } from '../hooks/useResource'
-import { EmptyState, InkBanner, Resource, Skeleton, StatTile } from './ui'
+import { EmptyState, Resource, Skeleton, StatTile } from './ui'
 import CourseShelf from '../features/learning/hub/CourseShelf'
 import { HUB_FILTERS, hubCopy, hubTotals } from '../features/learning/hub/hub.config'
+import PageHero from './shell/PageHero'
 
 function HubSkeleton({ compact }) {
   return (
@@ -42,14 +43,14 @@ export default function LearningHub({ compact = false, resource }) {
           <section className="space-y-6">
             {!compact && (
               <>
-                <InkBanner title={copy.title} description={copy.description}>
-                  <Link to={student && next ? `/app/courses/${next.summary.id}?lesson=${next.nextLessonId}` : '/app/courses'}
-                    className="btn bg-white text-brand-800 hover:bg-brand-50">
-                    <PrimaryIcon size={17} aria-hidden="true" />
-                    {student ? (next ? 'كمّل تعلّمك' : 'استكشف الكورسات') : 'إدارة الكورسات'}
-                    <ArrowLeft size={16} aria-hidden="true" />
-                  </Link>
-                </InkBanner>
+                <PageHero description={copy.description} group="learning"
+                  actions={(
+                    <Link to={student && next ? `/app/courses/${next.summary.id}?lesson=${next.nextLessonId}` : '/app/courses'} className="btn-primary">
+                      <PrimaryIcon size={17} aria-hidden="true" />
+                      {student ? (next ? 'كمّل تعلّمك' : 'استكشف الكورسات') : 'إدارة الكورسات'}
+                      <ArrowLeft size={16} aria-hidden="true" />
+                    </Link>
+                  )} />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {hubTotals(courses, student).map((t) => <StatTile key={t.label} {...t} />)}
                 </div>
@@ -58,7 +59,7 @@ export default function LearningHub({ compact = false, resource }) {
 
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <h3 className="section-title">{copy.heading}</h3>
+                <h2 className="section-title">{copy.heading}</h2>
                 <p className="mt-0.5 text-sm text-ink-500">{copy.sub}</p>
               </div>
               {compact ? (
@@ -83,7 +84,7 @@ export default function LearningHub({ compact = false, resource }) {
 
             {filtered.length === 0 ? (
               <div className="card">
-                <EmptyState icon={BookOpen} title={courses.length ? 'لا توجد نتائج مطابقة' : copy.emptyTitle} hint={copy.emptyHint}
+                <EmptyState topic={courses.length ? 'search' : 'courses'} title={courses.length ? 'لا توجد نتائج مطابقة' : copy.emptyTitle} hint={copy.emptyHint}
                   action={<Link to="/app/courses" className="btn-soft">تصفّح الكورسات <ArrowLeft size={15} aria-hidden="true" /></Link>} />
               </div>
             ) : (

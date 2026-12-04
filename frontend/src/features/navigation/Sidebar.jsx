@@ -27,7 +27,7 @@ function SidebarSection({ section, collapsed, idPrefix, onNavigate, onAction }) 
  * component serves the admin, teacher, student and parent layouts, on desktop (collapsible to icons)
  * and inside the mobile drawer (`collapsible={false}`, always expanded).
  */
-export default function Sidebar({ sections, brand, banner, collapsed = false, onToggleCollapsed, collapsible = false, idPrefix, onNavigate, onAction }) {
+export default function Sidebar({ sections, brand, banner, footer, collapsed = false, onToggleCollapsed, collapsible = false, idPrefix, onNavigate, onAction }) {
   const isCollapsed = collapsible && collapsed
   return (
     <div className="flex h-full flex-col" data-tour="sidebar">
@@ -43,6 +43,8 @@ export default function Sidebar({ sections, brand, banner, collapsed = false, on
             onNavigate={onNavigate} onAction={onAction} />
         ))}
       </nav>
+
+      {footer && <div className={`border-t border-white/10 ${isCollapsed ? 'p-2' : 'p-3'}`}>{footer(isCollapsed)}</div>}
 
       {collapsible && (
         <div className="border-t border-white/10 p-3">

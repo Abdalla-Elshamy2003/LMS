@@ -10,11 +10,12 @@ import GlobalSearch from './GlobalSearch'
 import { Wordmark } from './Brand'
 import MyTeachersBar from '../features/teachers/MyTeachersBar'
 import Sidebar from '../features/navigation/Sidebar'
-import { buildNavigation, currentItem, layoutKeyFor } from '../features/navigation/navConfig'
+import { useCurrentPage } from '../features/navigation/useCurrentPage'
 import { useSidebarCollapsed } from '../features/navigation/useSidebarCollapsed'
 import Tour from '../features/tour/Tour'
+import TourProgress from '../features/tour/TourProgress'
 import { useTour } from '../features/tour/useTour'
-import { ILLUSTRATIONS } from '../lib/illustrations'
+import { artFor } from '../lib/illustrations'
 
 const ACADEMY_KEY = 'manarah_academy'
 const RAIL = 'bg-ink-900'
@@ -97,12 +98,11 @@ export default function Layout() {
   const academy = useAcademy(isCenter)
   const scopedAcademy = readScopedAcademy()
 
-  const sections = useMemo(() => buildNavigation(user?.role), [user?.role])
-  const current = currentItem(sections, location.pathname)
+  const { sections, item: current, section, layout } = useCurrentPage()
   const pageTitle = current?.label || 'الرئيسية'
   usePageMeta({ title: pageTitle, noindex: true })
 
-  const tour = useTour({ userId: user?.id, layoutKey: layoutKeyFor(user?.role), sections })
+  const tour = useTour({ userId: user?.id, layoutKey: layout, sections })
   // On phones the sidebar lives in a drawer, so a tour step that points into it opens the drawer first.
   const showSidebarForTour = useCallback((needed) => {
     if (window.matchMedia('(min-width: 1024px)').matches) return
@@ -116,6 +116,7 @@ export default function Layout() {
     sections, onAction: runAction,
     brand: <SidebarBrand academy={academy} scopedAcademy={scopedAcademy} />,
     banner: scopedAcademy && <LeaveAcademyButton />,
+    footer: (isCollapsed) => <TourProgress tour={tour} collapsed={isCollapsed} />,
   }
 
   return (
@@ -149,8 +150,9 @@ export default function Layout() {
               <Menu size={20} aria-hidden="true" />
             </button>
             <div className="min-w-0 flex-1">
-              <h1 className="truncate font-display text-xl font-extrabold leading-tight text-ink-900">{pageTitle}</h1>
-              <p className="truncate text-xs text-ink-500">أهلاً {user?.fullName} · {user?.roleArabic}</p>
+              {/* The page's own h1 lives in its PageHero; the bar names where you are in the menu. */}
+              <p className="truncate text-xs font-semibold text-ink-500">{section?.title || 'الرئيسية'}</p>
+              <p className="truncate font-display text-lg font-extrabold leading-tight text-ink-900">{pageTitle}</p>
             </div>
             {!isCenter && <span data-tour="search"><GlobalSearch /></span>}
             {!isCenter && <NotificationBell />}
@@ -170,13 +172,14 @@ export default function Layout() {
         </header>
 
         <main id="main" tabIndex={-1} className="px-4 py-6 outline-none sm:px-6 lg:px-8">
-          <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
+          {/* Opacity only: a transform here would trap fixed-position layers (dialogs, menus) inside the page. */}
+          <motion.div key={location.pathname} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
             <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
           </motion.div>
         </main>
       </div>
 
-      <Tour tour={tour} art={ILLUSTRATIONS.tourWelcome} onNeedSidebar={showSidebarForTour} />
+      <Tour tour={tour} art={artFor(layout, 'home')} onNeedSidebar={showSidebarForTour} />
     </div>
   )
 }

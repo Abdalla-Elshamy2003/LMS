@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, CreditCard, GraduationCap, HandCoins, ScanLine, Users, Wallet } from 'lucide-react'
+import { ArrowLeft, CalendarClock, CheckCircle2, CreditCard, GraduationCap, HandCoins, ScanLine, Users, Wallet } from 'lucide-react'
 import { useResource } from '../../hooks/useResource'
-import { PageHeader, Resource, Skeleton, StatTile, Tag } from '../../components/ui'
-import { EmptyLine, Money, Notice, Panel } from './centerUi'
+import { EmptyState, HeroFact, Resource, Section, Skeleton, StatTile, Tag } from '../../components/ui'
+import { Money, Notice } from './centerUi'
 import HomeOnboarding from './HomeOnboarding'
 import HomeToday from './HomeToday'
 import { fmtDay, num } from './centerUtils'
+import PageHero from '../../components/shell/PageHero'
 
 const QUICK_LINKS = [
   { to: '/app/center/students', icon: Users, label: 'ضيف طلاب' },
@@ -26,9 +27,13 @@ function HomeBody({ data }) {
   const groupsToday = data.today.length
   return (
     <div className="space-y-6">
-      <PageHeader title={data.centerName}
+      <PageHero variant="welcome" group="home" title={data.centerName ? `أهلاً ${data.centerName}` : undefined}
         description={groupsToday ? `عندك النهارده ${num(groupsToday)} ${groupsToday === 1 ? 'مجموعة' : 'مجموعات'}` : 'مفيش مجموعات ميعادها النهارده'}
-        actions={<Link to="/app/center/scan" className="btn-primary btn-lg w-full sm:w-auto"><ScanLine size={20} aria-hidden="true" /> ابدأ مسح الكارتات</Link>} />
+        actions={<Link to="/app/center/scan" className="btn-primary btn-lg w-full sm:w-auto"><ScanLine size={20} aria-hidden="true" /> ابدأ مسح الكارتات</Link>}>
+        <HeroFact icon={CalendarClock} label="مجموعات النهارده" value={num(groupsToday)} />
+        {data.presentToday != null && <HeroFact icon={CheckCircle2} label="حضروا النهارده" value={num(data.presentToday)} />}
+        {data.collectedToday != null && <HeroFact icon={HandCoins} label="اتحصّل النهارده" value={<Money value={data.collectedToday} />} />}
+      </PageHero>
 
       {data.teachers === 0 ? <HomeOnboarding /> : (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -43,9 +48,9 @@ function HomeBody({ data }) {
                 hint={`${num(data.teachers)} مدرس · ${num(data.groups)} مجموعة`} />
             </div>
 
-            <Panel title="الكتب اللي نازلة"
+            <Section title="الكتب اللي نازلة"
               action={<Link to="/app/center/books" className="btn-ghost btn-sm">كل الكتب <ArrowLeft size={14} aria-hidden="true" /></Link>}>
-              {data.upcomingBooks.length === 0 ? <EmptyLine>مفيش كتب نازلة قريب.</EmptyLine> : (
+              {data.upcomingBooks.length === 0 ? <EmptyState compact topic="courses" title="مفيش كتب نازلة قريب." /> : (
                 <ul className="divide-y divide-ink-100">
                   {data.upcomingBooks.map((b) => (
                     <li key={b.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
@@ -59,7 +64,7 @@ function HomeBody({ data }) {
                 </ul>
               )}
               {data.openReservations > 0 && <Notice tone="warning" className="mt-4">{num(data.openReservations)} حجز مستني الاستلام</Notice>}
-            </Panel>
+            </Section>
 
             <nav aria-label="اختصارات السنتر" className="grid grid-cols-2 gap-3">
               {QUICK_LINKS.map(({ to, icon: Icon, label }) => (
@@ -76,7 +81,7 @@ function HomeBody({ data }) {
 function HomeSkeleton() {
   return (
     <div className="space-y-6" role="status" aria-label="جارٍ التحميل">
-      <Skeleton className="h-16 w-full max-w-md" />
+      <Skeleton className="h-72 w-full rounded-3xl" />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Skeleton className="h-80 w-full" />
         <div className="grid grid-cols-2 gap-4">

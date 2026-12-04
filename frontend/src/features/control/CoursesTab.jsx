@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { BookOpen, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
 import { useResource } from '../../hooks/useResource'
 import { fmtNum } from '../../lib/format'
@@ -11,7 +11,7 @@ import Thumb from './Thumb'
 import VisibilityTag from './VisibilityTag'
 import { useFlashAction } from './useFlash'
 
-const EMPTY = { icon: BookOpen, title: 'مفيش كورسات مطابقة', hint: 'جرّب بحث تاني' }
+const EMPTY = { title: 'مفيش كورسات مطابقة', hint: 'جرّب بحث تاني' }
 const groupByTeacher = (rows) => Object.entries((rows || []).reduce((m, c) => { (m[c.teacher] ||= []).push(c); return m }, {}))
 
 /** Every course on the platform, grouped by teacher, with its price edited in place. */
@@ -37,7 +37,7 @@ export default function CoursesTab({ say, fail }) {
   })
 
   const columns = [
-    { key: 'title', header: 'الكورس', sortable: true, cell: (c) => <div className="flex items-center gap-3"><Thumb src={c.coverUrl} shape="wide" /><span className="font-semibold text-ink-900">{c.title}</span></div> },
+    { key: 'title', header: 'الكورس', primary: true, sortable: true, cell: (c) => <div className="flex items-center gap-3"><Thumb src={c.coverUrl} shape="wide" /><span className="font-semibold text-ink-900">{c.title}</span></div> },
     { key: 'year', header: 'السنة', cell: (c) => <span className="text-xs text-ink-600">{c.year || '—'}</span> },
     { key: 'students', header: 'الطلاب', sortable: true, cell: (c) => <span className="tabular font-semibold text-ink-900">{fmtNum(c.students)}</span> },
     {
@@ -68,14 +68,14 @@ export default function CoursesTab({ say, fail }) {
 
       {groups.length === 0 ? (
         <DataTable caption="الكورسات" columns={columns} rows={rows} loading={courses.loading} error={courses.error}
-          onRetry={courses.reload} empty={EMPTY} rowActions={rowActions} />
+          onRetry={courses.reload} empty={EMPTY} topic={q ? 'search' : 'courses'} rowActions={rowActions} />
       ) : groups.map(([teacher, list]) => (
         <section key={teacher} className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="section-title">{teacher} <span className="tabular font-sans text-sm font-normal text-ink-500">· {fmtNum(list.length)} كورس</span></h3>
+            <h2 className="section-title">{teacher} <span className="tabular font-sans text-sm font-normal text-ink-500">· {fmtNum(list.length)} كورس</span></h2>
             <Link to={`/app/control/teachers/${list[0].academyId}`} className="btn-ghost"><Pencil size={14} aria-hidden="true" />تعديل المدرس وكورساته</Link>
           </div>
-          <DataTable caption={`كورسات ${teacher}`} columns={columns} rows={list} rowActions={rowActions} maxHeight="" />
+          <DataTable caption={`كورسات ${teacher}`} columns={columns} rows={list} rowActions={rowActions} topic="courses" maxHeight={null} />
         </section>
       ))}
 

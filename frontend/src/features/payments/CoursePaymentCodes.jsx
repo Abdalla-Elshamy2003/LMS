@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Ban, CheckCircle2, Clock, Copy, KeyRound, Plus } from 'lucide-react'
+import { Ban, CheckCircle2, Clock, Copy, Plus } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
@@ -14,7 +14,7 @@ const STATUS = {
 const UNKNOWN_STATUS = { label: '—', tone: 'neutral' }
 
 const COLUMNS = [
-  { key: 'code', header: 'الكود', cell: (c) => <Ltr className="font-mono font-semibold text-ink-900">{c.code}</Ltr> },
+  { key: 'code', header: 'الكود', primary: true, cell: (c) => <Ltr className="font-mono font-semibold text-ink-900">{c.code}</Ltr> },
   {
     key: 'status', header: 'الحالة', sortable: true,
     cell: (c) => { const s = STATUS[c.status] || UNKNOWN_STATUS; return <Tag tone={s.tone} icon={s.icon}>{s.label}</Tag> },
@@ -42,7 +42,7 @@ export default function CoursePaymentCodes({ courses }) {
   if (!courses?.length) {
     return (
       <div className="card">
-        <EmptyState icon={KeyRound} title="أضف كورساً أولاً"
+        <EmptyState topic="courses" title="أضف كورساً أولاً"
           hint="أضف كورساً من تاب «حسابات الطلاب والكورسات» عشان تقدر تولّد له أكواد دفع." />
       </div>
     )
@@ -56,7 +56,7 @@ export default function CoursePaymentCodes({ courses }) {
   return (
     <section className="space-y-4">
       <div>
-        <h3 className="section-title">أكواد الاشتراك</h3>
+        <h2 className="section-title">أكواد الاشتراك</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-600">
           وَلِّد كوداً بعد ما تستلم تحويل الطالب، وابعته له. بيكتبه في صفحة الدفع فيتفتحله الكورس فوراً. كل كود يُستخدم مرة واحدة فقط.
         </p>
@@ -87,8 +87,8 @@ export default function CoursePaymentCodes({ courses }) {
 
       <DataTable
         caption="أكواد الاشتراك للكورس المختار" columns={COLUMNS} rows={codes.data}
-        loading={codes.loading} error={codes.error} onRetry={codes.reload} maxHeight="max-h-80" dense
-        empty={{ icon: KeyRound, title: 'لا توجد أكواد لهذا الكورس بعد', hint: 'حدّد العدد واضغط «توليد أكواد».' }}
+        loading={codes.loading} error={codes.error} onRetry={codes.reload} maxHeight="max-h-80" dense topic="payments"
+        empty={{ title: 'لا توجد أكواد لهذا الكورس بعد', hint: 'حدّد العدد واضغط «توليد أكواد».' }}
         actionsLabel={(c) => `خيارات الكود ${c.code}`}
         rowActions={(c) => (c.status === 'UNUSED' ? [
           { label: 'نسخ الكود', icon: Copy, onClick: () => copyText(c.code) },

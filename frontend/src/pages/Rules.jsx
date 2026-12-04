@@ -1,18 +1,19 @@
 import { useState } from 'react'
-import { Pencil, Plus, Power, SlidersHorizontal } from 'lucide-react'
+import { Pencil, Plus, Power } from 'lucide-react'
 import api from '../lib/api'
 import { fmtNum } from '../lib/format'
 import { useAction, useResource } from '../hooks/useResource'
-import { PageHeader, Tag } from '../components/ui'
+import { Tag } from '../components/ui'
 import { DataTable, Ltr, Notice } from '../features/_shared'
 import RuleModal from '../features/campaigns/RuleModal'
 import { TRIGGERS } from '../features/campaigns/rules.config'
+import PageHero from '../components/shell/PageHero'
 
-const EMPTY = { icon: SlidersHorizontal, title: 'لا توجد قواعد', hint: 'أضف قاعدة عشان التنبيه يتبعت لوحده لما شرطها يتحقق.' }
+const EMPTY = { title: 'لا توجد قواعد', hint: 'أضف قاعدة عشان التنبيه يتبعت لوحده لما شرطها يتحقق.' }
 
 const COLUMNS = [
   {
-    key: 'name', header: 'القاعدة', sortable: true,
+    key: 'name', header: 'القاعدة', primary: true, sortable: true,
     cell: (r) => (
       <>
         <p className="font-semibold text-ink-900">{r.name}</p>
@@ -46,12 +47,12 @@ export default function Rules() {
 
   return (
     <>
-      <PageHeader title="محرّك التنبيهات الذكي"
+      <PageHero title="محرّك التنبيهات الذكي"
         description="إذا حدث شرط معيّن، يتبعت تنبيه تلقائي لولي الأمر أو المدرس."
         actions={<button type="button" onClick={() => setEditing({})} className="btn-primary"><Plus size={16} aria-hidden="true" />قاعدة جديدة</button>} />
       <Notice tone="danger" className="mb-4">{toggle.error}</Notice>
       <DataTable caption="قواعد التنبيهات" columns={COLUMNS} rows={rules.data}
-        loading={rules.loading} error={rules.error} onRetry={rules.reload} empty={EMPTY}
+        loading={rules.loading} error={rules.error} onRetry={rules.reload} empty={EMPTY} topic="messages"
         actionsLabel={(r) => `خيارات قاعدة ${r.name}`}
         rowActions={(r) => [
           { label: 'تعديل', icon: Pencil, onClick: () => setEditing(r) },

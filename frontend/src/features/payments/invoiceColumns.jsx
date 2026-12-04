@@ -10,7 +10,7 @@ export const INVOICE_STATUS_FILTERS = [
 const amount = (key) => (i) => Number(i[key] || 0)
 
 export const INVOICE_COLUMNS = [
-  { key: 'studentName', header: 'الطالب', sortable: true, cell: (i) => <span className="font-semibold text-ink-900">{i.studentName}</span> },
+  { key: 'studentName', header: 'الطالب', primary: true, sortable: true, cell: (i) => <span className="font-semibold text-ink-900">{i.studentName}</span> },
   { key: 'title', header: 'البيان' },
   { key: 'totalAmount', header: 'الإجمالي', align: 'end', sortable: true, sortValue: amount('totalAmount'), cell: (i) => <Money value={i.totalAmount} className="font-semibold text-ink-900" /> },
   { key: 'paidAmount', header: 'المدفوع', align: 'end', sortable: true, sortValue: amount('paidAmount'), cell: (i) => <Money value={i.paidAmount} /> },

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SlidersHorizontal } from 'lucide-react'
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { Field, Modal } from '../../components/ui'
@@ -19,8 +20,14 @@ export default function RuleModal({ rule, onClose, onSaved }) {
   const placeholders = PLACEHOLDERS[form.triggerType] || DEFAULT_PLACEHOLDERS
 
   return (
-    <Modal open onClose={onClose} title={isEdit ? 'تعديل القاعدة' : 'قاعدة تنبيه جديدة'} wide>
-      <form onSubmit={(e) => { e.preventDefault(); save.run() }} className="space-y-4">
+    <Modal open onClose={onClose} title={isEdit ? 'تعديل القاعدة' : 'قاعدة تنبيه جديدة'} icon={SlidersHorizontal} wide
+      footer={(
+        <>
+          <PendingButton form="rule-form" pending={save.pending} disabled={!form.name}>حفظ القاعدة</PendingButton>
+          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+        </>
+      )}>
+      <form id="rule-form" onSubmit={(e) => { e.preventDefault(); save.run() }} className="space-y-4">
         <Field label="اسم القاعدة" required>
           {(p) => <input {...p} className="input" value={form.name} onChange={set('name')} placeholder="مثال: تنبيه الغياب" />}
         </Field>
@@ -48,10 +55,6 @@ export default function RuleModal({ rule, onClose, onSaved }) {
           {(p) => <textarea {...p} className="input" rows={3} value={form.template} onChange={set('template')} />}
         </Field>
         <Notice tone="danger">{save.error}</Notice>
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-          <PendingButton pending={save.pending} disabled={!form.name}>حفظ القاعدة</PendingButton>
-        </div>
       </form>
     </Modal>
   )

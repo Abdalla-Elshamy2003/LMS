@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { ArrowRight, Printer } from 'lucide-react'
 import { ErrorState, Skeleton } from '../components/ui'
+import PageHero from '../components/shell/PageHero'
 import { METHOD_META } from '../components/payments/PaymentIcon'
 import { INVOICE_STATE } from '../features/payments/invoices'
 import { useInvoice, printInvoice } from '../features/reports/invoice/useInvoice'
@@ -19,10 +20,14 @@ export default function InvoicePage() {
   const invoice = useInvoice(id)
   const { inv, error, busy, flash } = invoice
 
+  const back = <Link to="/app/my-payments" className="btn-soft"><ArrowRight size={16} aria-hidden="true" />مدفوعاتي</Link>
   if (!inv) {
     return (
-      <div className="mx-auto max-w-3xl">
-        {error ? <div className="card"><ErrorState message={error} onRetry={invoice.reload} /></div> : <Skeleton className="h-[32rem] w-full rounded-3xl" />}
+      <div className="space-y-5">
+        <PageHero title="الفاتورة" group="money" actions={back} />
+        <div className="mx-auto max-w-3xl">
+          {error ? <div className="card"><ErrorState message={error} onRetry={invoice.reload} /></div> : <Skeleton className="h-[32rem] w-full rounded-3xl" />}
+        </div>
       </div>
     )
   }
@@ -30,11 +35,12 @@ export default function InvoicePage() {
   const label = METHOD_META[inv.method]?.label || inv.methodName
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link to="/app/my-payments" className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-ink-600 hover:text-brand-700"><ArrowRight size={16} aria-hidden="true" />مدفوعاتي</Link>
-        <button type="button" onClick={printInvoice} className="btn-ghost"><Printer size={16} aria-hidden="true" />اطبع الفاتورة</button>
+    <div className="space-y-5">
+      <div className="print:hidden">
+        <PageHero title={`فاتورة ${inv.number}`} description={inv.description} group="money"
+          actions={<><button type="button" onClick={printInvoice} className="btn-primary"><Printer size={16} aria-hidden="true" />اطبع الفاتورة</button>{back}</>} />
       </div>
+      <div className="mx-auto max-w-3xl space-y-5">
 
       {error && <p role="alert" className="rounded-2xl bg-rose-50 p-4 text-sm font-bold text-rose-700 print:hidden">{error}</p>}
       {flash && <p role="status" className="rounded-2xl bg-brand-50 p-4 text-sm font-bold text-brand-800 print:hidden">{flash}</p>}
@@ -51,6 +57,7 @@ export default function InvoicePage() {
           </button>
         </div>
       )}
+      </div>
     </div>
   )
 }

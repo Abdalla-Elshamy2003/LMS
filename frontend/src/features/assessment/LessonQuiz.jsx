@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, XCircle, Lightbulb, Plus, Trash2, Search, Clock, ListChecks, PlayCircle } from 'lucide-react'
+import { CheckCircle2, XCircle, Lightbulb, Plus, Trash2, Search, Clock, ListChecks, PlayCircle, HelpCircle, ListPlus } from 'lucide-react'
 import api, { fileUrl } from '../../lib/api'
-import { Modal, PageLoader } from '../../components/ui'
+import { EmptyState, Modal, PageLoader } from '../../components/ui'
 import { apiErrorMessage } from '../../lib/apiError'
 
 const withOptions = t => ['MCQ', 'TRUE_FALSE', 'MULTI_SELECT'].includes(t)
@@ -88,7 +88,9 @@ export function LessonQuizOverlay({ lessonId, videoRef, endedAt }) {
 
   if (!active) return null
   const canSubmit = withOptions(active.type) ? picked.length > 0 : text.trim().length > 0
-  return <Modal open onClose={() => {}} title={active.atSeconds == null ? 'اختبار نهاية الدرس' : `سؤال عند ${clock(active.atSeconds)}`}>
+  return <Modal open dismissable={false} icon={HelpCircle} tone="grape" title={active.atSeconds == null ? 'اختبار نهاية الدرس' : `سؤال عند ${clock(active.atSeconds)}`}
+    footer={result ? <button className="btn-primary" onClick={next}>{queue.length ? 'السؤال التالي' : <><PlayCircle size={16} /> متابعة الدرس</>}</button>
+      : <button className="btn-primary" disabled={!canSubmit || busy} onClick={submit}>{busy ? 'جارٍ الإرسال…' : 'تأكيد الإجابة'}</button>}>
     <div className="space-y-4">
       <p className="whitespace-pre-wrap text-base font-bold leading-8">{active.stem}</p>
       {active.imageKey && <img src={fileUrl(active.imageKey)} alt="صورة السؤال" className="max-h-72 w-auto max-w-full rounded-xl border border-ink-200" />}
@@ -110,10 +112,6 @@ export function LessonQuizOverlay({ lessonId, videoRef, endedAt }) {
         {result.explanation && <p className="mt-1 flex gap-2"><Lightbulb size={16} className="mt-1 shrink-0" />{result.explanation}</p>}
       </div>}
 
-      <div className="flex justify-end gap-2">
-        {result ? <button className="btn-primary" onClick={next}>{queue.length ? 'السؤال التالي' : <><PlayCircle size={16} /> متابعة الدرس</>}</button>
-          : <button className="btn-primary" disabled={!canSubmit || busy} onClick={submit}>{busy ? 'جارٍ الإرسال…' : 'تأكيد الإجابة'}</button>}
-      </div>
     </div>
   </Modal>
 }
@@ -141,7 +139,7 @@ export function LessonQuizManager({ lessonId, videoRef }) {
     <p className="mb-4 text-xs leading-6 text-ink-500">الفيديو يقف عند التوقيت المحدد ويسأل الطالب، ولا يكمل إلا بعد ما يجاوب. الأسئلة بدون توقيت بتتجمّع في اختبار قصير آخر الدرس.</p>
     {notice && <p role="status" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{notice}</p>}
     {!rows ? <PageLoader /> : rows.length === 0
-      ? <p className="rounded-xl border border-dashed border-ink-200 p-6 text-center text-sm text-ink-400">لا توجد أسئلة على هذا الدرس بعد.</p>
+      ? <EmptyState compact topic="exams" title="لا توجد أسئلة على هذا الدرس بعد." />
       : <div className="space-y-2">{rows.map(c => <div key={c.id} className="flex items-start gap-3 rounded-xl border border-ink-100 p-3">
         <span className="chip shrink-0 bg-brand-50 text-brand-700"><Clock size={13} /> {clock(c.atSeconds)}</span>
         <div className="min-w-0 flex-1">
@@ -176,13 +174,14 @@ function CheckpointPicker({ lessonId, videoRef, onClose, onSaved }) {
     } catch (e) { setErr(apiErrorMessage(e, 'تعذّر إضافة السؤال')) } finally { setSaving(false) }
   }
 
-  return <Modal open onClose={onClose} title="أضف سؤالاً على الفيديو" wide>
+  return <Modal open onClose={onClose} icon={ListPlus} title="أضف سؤالاً على الفيديو" wide
+    footer={<><button className="btn-primary" disabled={saving} onClick={save}>{saving ? 'جارٍ الحفظ…' : 'إضافة'}</button><button className="btn-ghost" onClick={onClose}>إلغاء</button></>}>
     <div className="space-y-4">
       <label className="relative block"><Search size={15} className="absolute start-3 top-3 text-ink-400" />
         <input className="input ps-9" value={q} onChange={e => setQ(e.target.value)} placeholder="ابحث في بنك الأسئلة..." /></label>
-      <div className="max-h-64 space-y-2 overflow-y-auto">
+      <div className="space-y-2">
         {!data ? <PageLoader /> : data.content.length === 0
-          ? <p className="p-4 text-center text-xs text-ink-400">لا توجد أسئلة — أضف أسئلة للبنك من صفحة الامتحانات أولاً.</p>
+          ? <EmptyState compact topic="exams" title="لا توجد أسئلة" hint="أضف أسئلة للبنك من صفحة الامتحانات أولاً." />
           : data.content.map(qn => <button key={qn.id} type="button" onClick={() => setSelected(qn)}
             className={`flex w-full items-center gap-2 rounded-xl border p-2.5 text-start ${selected?.id === qn.id ? 'border-brand-400 bg-brand-50' : 'border-ink-100 hover:bg-ink-50'}`}>
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{qn.stem}</span>
@@ -201,10 +200,6 @@ function CheckpointPicker({ lessonId, videoRef, onClose, onSaved }) {
         </button>
       </div>
       {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</p>}
-      <div className="flex justify-end gap-2">
-        <button className="btn-ghost" onClick={onClose}>إلغاء</button>
-        <button className="btn-primary" disabled={saving} onClick={save}>{saving ? 'جارٍ الحفظ…' : 'إضافة'}</button>
-      </div>
     </div>
   </Modal>
 }

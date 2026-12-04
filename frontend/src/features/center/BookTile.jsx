@@ -1,5 +1,5 @@
 import { CalendarClock, CheckCircle2, Pencil, Ticket, Trash2 } from 'lucide-react'
-import { Tag } from '../../components/ui'
+import { Card, Tag } from '../../components/ui'
 import BookCover from './BookCover'
 import { Figure, IconButton, Money } from './centerUi'
 import { fmtDay, num } from './centerUtils'
@@ -7,7 +7,7 @@ import { fmtDay, num } from './centerUtils'
 /** One book: its price and release, how many copies are reserved, handed over and left, and its actions. */
 export default function BookTile({ book: b, onReserve, onShowReservations, onEdit, onRemove }) {
   return (
-    <li className="card flex flex-col overflow-hidden">
+    <Card as="li" mark ink="brand" padding="" className="flex flex-col">
       <BookCover book={b} className="h-40" />
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -31,6 +31,6 @@ export default function BookTile({ book: b, onReserve, onShowReservations, onEdi
           {b.reserved + b.delivered === 0 && <IconButton label={`مسح ${b.title}`} icon={Trash2} tone="danger" onClick={onRemove} />}
         </div>
       </div>
-    </li>
+    </Card>
   )
 }

@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react'
-import { BookMarked, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import api from '../../lib/api'
 import { useResource } from '../../hooks/useResource'
+import PageHero from '../../components/shell/PageHero'
 import { EmptyState, Resource, Skeleton } from '../../components/ui'
 import BookModal from './BookModal'
 import BookTile from './BookTile'
@@ -42,19 +43,17 @@ export default function CenterBooks() {
 
   return (
     <div className="space-y-6">
+      <PageHero actions={<button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} aria-hidden="true" /> كتاب جديد</button>} />
       <DeliverBox onDeliver={deliverByCode} pending={desk.busyKey === 'deliver'} />
       <ActionNotice notice={desk.notice} />
 
       <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="section-title">الكتب والملازم</h2>
-            <p className="mt-0.5 text-sm text-ink-600">الطالب بيشوفهم كروت في صفحة الكارت بتاعه ويحجز منها ويستلم كود الحجز.</p>
-          </div>
-          <button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} aria-hidden="true" /> كتاب جديد</button>
+        <div>
+          <h2 className="section-title">الكتب والملازم</h2>
+          <p className="mt-0.5 text-sm text-ink-600">الطالب بيشوفهم كروت في صفحة الكارت بتاعه ويحجز منها ويستلم كود الحجز.</p>
         </div>
         <Resource resource={books} skeleton={<BooksSkeleton />}
-          empty={<div className="card"><EmptyState icon={BookMarked} title="لسه مفيش كتب" hint="ضيف كتاب أو ملزمة بميعاد نزولها" /></div>}>
+          empty={<div className="card"><EmptyState topic="courses" title="لسه مفيش كتب" hint="ضيف كتاب أو ملزمة بميعاد نزولها" /></div>}>
           {(list) => (
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {list.map((b) => (

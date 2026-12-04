@@ -1,3 +1,5 @@
+import { Bell, CircleHelp, Search } from 'lucide-react'
+
 /**
  * What each kind of user is shown on first sign-in. A step either points at a sidebar entry (`nav`, an id
  * from navigation/navConfig) or at a named part of the shell (`target`), or stands alone (welcome, done).
@@ -5,9 +7,9 @@
  * Keep every tour to six steps or fewer.
  */
 const SHELL = {
-  search: { target: 'search', title: 'دوّر على أي حاجة', body: 'اكتب اسم طالب أو كورس أو امتحان وروح له على طول. الاختصار: Ctrl + K.' },
-  notifications: { target: 'notifications', title: 'إشعاراتك هنا', body: 'أي جديد يخصك هيظهر على الجرس ده أول بأول.' },
-  help: { target: 'tour-button', title: 'الجولة دي موجودة دايمًا', body: 'لو حبيت تعيدها في أي وقت، دوس على علامة الاستفهام.' },
+  search: { target: 'search', icon: Search, title: 'دوّر على أي حاجة', body: 'اكتب اسم طالب أو كورس أو امتحان وروح له على طول. الاختصار: Ctrl + K.' },
+  notifications: { target: 'notifications', icon: Bell, title: 'إشعاراتك هنا', body: 'أي جديد يخصك هيظهر على الجرس ده أول بأول.' },
+  help: { target: 'tour-card', inSidebar: true, icon: CircleHelp, title: 'الجولة دي موجودة دايمًا', body: 'هنا تشوف وصلت لحد فين، وتكمّل الجولة أو تعيدها في أي وقت.' },
 }
 
 const TOURS = {
@@ -67,13 +69,16 @@ const TOURS = {
 const DONE = { title: 'كده تمام', body: 'إنت جاهز. ابدأ من الرئيسية وهتلاقي أهم حاجة مطلوبة منك أول الصفحة.' }
 
 /** Bump when a tour changes enough that people who finished the old one should see it again. */
-export const TOUR_VERSION = 1
+export const TOUR_VERSION = 2
 
-/** The ordered steps for a layout, limited to the sidebar entries this role can actually see. */
-export function buildTour(layoutKey, visibleNavIds) {
+/**
+ * The ordered steps for a layout, limited to the sidebar entries this role can actually see.
+ * `navIcons` maps a menu item id to its icon, so a step shows the same icon the user will look for.
+ */
+export function buildTour(layoutKey, visibleNavIds, navIcons = {}) {
   const tour = TOURS[layoutKey] || TOURS.admin
   const steps = tour.steps
     .filter((step) => !step.nav || visibleNavIds.has(step.nav))
-    .map((step) => (step.nav ? { ...step, target: `nav-${step.nav}`, inSidebar: true } : step))
+    .map((step) => (step.nav ? { ...step, target: `nav-${step.nav}`, inSidebar: true, icon: navIcons[step.nav] } : step))
   return [{ ...tour.welcome, kind: 'welcome' }, ...steps, { ...DONE, kind: 'done' }]
 }

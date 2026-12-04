@@ -22,7 +22,7 @@ export default function PaymentMethods() {
   return (
     <section className="space-y-4">
       <div>
-        <h3 className="section-title">طرق الدفع</h3>
+        <h2 className="section-title">طرق الدفع</h2>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-600">
           الفلوس بتوصل للمنصة على الحسابات دي، والطالب بيشوف بس الطرق المفعّلة. فودافون كاش وإنستاباي: بيحوّل ويبعت السكرين (هنا أو واتساب) وإنت بتأكّد.
           فوري: بياخد كود ويدفعه في أي فرع، وبيتأكد لوحده من بوابة فواتيرك. الرسوم بتتضاف على سعر المدرس في الفاتورة.
@@ -61,7 +61,7 @@ function MethodForm({ method }) {
       <div className="flex items-start gap-3">
         <PaymentIcon code={method.code} size={44} className="shrink-0" />
         <div className="min-w-0 flex-1">
-          <h4 className="font-display text-base font-bold text-ink-900">{meta.label || method.name}</h4>
+          <h3 className="font-display text-base font-bold text-ink-900">{meta.label || method.name}</h3>
           <Tag tone={status.tone} className="mt-1">{status.label}</Tag>
         </div>
         <label className="flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 text-sm font-semibold text-ink-700">

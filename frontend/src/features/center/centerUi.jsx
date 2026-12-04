@@ -15,24 +15,6 @@ export function Phone({ value, className = '' }) {
   return value ? <bdi dir="ltr" className={`tabular ${className}`}>{value}</bdi> : null
 }
 
-/** A titled block of a center screen. The shell owns the h1, so a screen's blocks open at h2. */
-export function Panel({ title, description, action, children, className = '', flush = false }) {
-  return (
-    <section className={`card ${flush ? '' : 'p-4 sm:p-6'} ${className}`}>
-      {(title || action) && (
-        <div className={`mb-4 flex flex-wrap items-center justify-between gap-3 ${flush ? 'px-4 pt-4 sm:px-6 sm:pt-5' : ''}`}>
-          <div className="min-w-0">
-            {title && <h2 className="section-title">{title}</h2>}
-            {description && <p className="mt-0.5 text-sm text-ink-600">{description}</p>}
-          </div>
-          {action}
-        </div>
-      )}
-      {children}
-    </section>
-  )
-}
-
 const NOTICE = {
   success: { box: 'border-emerald-200 bg-emerald-50 text-emerald-800', icon: CheckCircle2, role: 'status' },
   danger: { box: 'border-rose-200 bg-rose-50 text-rose-800', icon: AlertTriangle, role: 'alert' },
@@ -56,14 +38,10 @@ export function ActionNotice({ notice, className = '' }) {
   return notice ? <Notice tone={notice.tone} className={className}>{notice.text}</Notice> : null
 }
 
-/** A quiet line for a list that has nothing in it yet. */
-export function EmptyLine({ children, className = '' }) {
-  return <p className={`rounded-2xl bg-ink-50 p-4 text-center text-sm text-ink-600 ${className}`}>{children}</p>
-}
-
-export function SubmitButton({ pending, children, className = 'w-full', disabled = false }) {
+/** A form's submit button. In a Modal footer pass `form` with the form's id. */
+export function SubmitButton({ pending, children, className = 'w-full', disabled = false, form }) {
   return (
-    <button type="submit" disabled={pending || disabled} className={`btn-primary ${className}`}>
+    <button type="submit" form={form} disabled={pending || disabled} className={`btn-primary ${className}`}>
       {pending ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : children}
     </button>
   )
@@ -126,27 +104,4 @@ export function PaidToggle({ paid, amount, unpaidSuffix = '', ...rest }) {
       {paid ? 'دفع' : 'لسه'} <Money value={amount} />{!paid && unpaidSuffix}
     </button>
   )
-}
-
-/** A plain data table that scrolls sideways on a narrow screen instead of squeezing its columns. */
-export function DataTable({ columns, minWidth = 'min-w-[760px]', children, foot }) {
-  return (
-    <div className="relative overflow-x-auto">
-      <table className={`w-full text-start text-sm ${minWidth}`}>
-        <thead>
-          <tr className="border-b border-ink-200 text-xs text-ink-600">
-            {columns.map((label, i) => (
-              <th key={label || `col-${i}`} scope="col" aria-label={label ? undefined : 'إجراءات'} className="whitespace-nowrap px-4 py-3 text-start font-semibold">{label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-ink-100">{children}</tbody>
-        {foot}
-      </table>
-    </div>
-  )
-}
-
-export function Td({ className = '', children, ...rest }) {
-  return <td className={`px-4 py-3 align-middle ${className}`} {...rest}>{children}</td>
 }

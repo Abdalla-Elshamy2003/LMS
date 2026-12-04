@@ -77,7 +77,7 @@ export default function GlobalSearch() {
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
             <div className="absolute inset-0 bg-ink-950/50" onClick={close} aria-hidden="true" />
             <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-label="بحث سريع" tabIndex={-1}
-              className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-ink-200 bg-white shadow-lift outline-none"
+              className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-ink-200 bg-white shadow-float outline-none"
               initial={{ y: -10 }} animate={{ y: 0 }} exit={{ y: -10 }} transition={{ duration: 0.18, ease: EASE_OUT }}>
               <div className="flex items-center gap-3 border-b border-ink-200 px-5">
                 <Search size={20} aria-hidden="true" className="shrink-0 text-ink-400" />

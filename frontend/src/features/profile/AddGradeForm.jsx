@@ -37,7 +37,7 @@ export default function AddGradeForm({ studentId, onCancel, onSaved }) {
   }
 
   return (
-    <form onSubmit={submit} className="mb-5 grid gap-3 rounded-2xl bg-ink-50 p-4 sm:grid-cols-5">
+    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-5">
       <Field label="اسم التقييم" required className="sm:col-span-2">
         {(p) => <input {...p} className="input" placeholder="مثال: امتحان الشهر" value={form.title} onChange={set('title')} />}
       </Field>

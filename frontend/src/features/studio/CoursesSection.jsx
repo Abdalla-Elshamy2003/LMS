@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { Section } from '../../components/ui'
+import { EmptyState, Section } from '../../components/ui'
 import { fmtNum, GRADES } from '../../lib/format'
 import CourseCard from './CourseCard'
 import { YEARS_LIST_ID } from './studio.model'
@@ -11,7 +11,7 @@ export default function CoursesSection({ courses, setCourses, count, creating, a
   return (
     <Section title={`الكورسات (${fmtNum(count)})`} description={HINT}>
       {courses.length === 0
-        ? <p className="ghost-cell rounded-xl p-6 text-center text-sm text-ink-500">لسه مفيش كورسات للمدرس ده.</p>
+        ? <EmptyState topic="courses" compact title="لسه مفيش كورسات للمدرس ده" />
         : (
           <ul className="divide-y divide-ink-200 overflow-hidden rounded-xl border border-ink-200">
             {courses.map((c, i) => (

@@ -1,4 +1,3 @@
-import { UserX } from 'lucide-react'
 import { fmtDate } from '../../lib/format'
 import { DataTable, Ltr } from '../_shared'
 import { LiftButton } from './BlockParts'
@@ -10,7 +9,7 @@ const rowKey = (row) => `${row.kind}-${row.academyId}-${row.userId}-${row.studen
 export default function BlockedNow({ rows, onLift, pending }) {
   const columns = [
     {
-      key: 'name', header: 'الحساب', sortable: true, cell: (row) => (
+      key: 'name', header: 'الحساب', primary: true, sortable: true, cell: (row) => (
         <><p className="font-semibold text-ink-900">{row.name}</p>{row.login && <p className="text-xs text-ink-600"><Ltr>{row.login}</Ltr></p>}</>
       ),
     },
@@ -22,6 +21,6 @@ export default function BlockedNow({ rows, onLift, pending }) {
   ]
   return (
     <DataTable caption="المحظورين دلوقتي" columns={columns} rows={rows} rowKey={rowKey}
-      empty={{ icon: UserX, title: 'مفيش حد محظور دلوقتي', hint: 'اللي تحظره هيظهر هنا بالسبب والتاريخ' }} />
+      topic="students" empty={{ title: 'مفيش حد محظور دلوقتي', hint: 'اللي تحظره هيظهر هنا بالسبب والتاريخ' }} />
   )
 }

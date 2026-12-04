@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BookOpen, CheckCircle2, Clock3, GraduationCap, KeyRound, Lock, PlayCircle, RefreshCw, Sparkles, Wallet } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Clock3, GraduationCap, KeyRound, Lock, PlayCircle, RefreshCw, Sparkles, Wallet } from 'lucide-react'
 import api from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { forYear } from '../../lib/schoolYears'
@@ -8,8 +8,8 @@ import { planLabel } from '../../lib/subscriptions'
 import { usePlatformMethods } from '../payments/usePlatformMethods'
 import { courseHref } from '../../lib/courseNavigation'
 import { apiErrorMessage } from '../../lib/apiError'
-import { ILLUSTRATIONS } from '../../lib/illustrations'
 import { EmptyState, ErrorState, SkeletonList, Spinner, Tag } from '../../components/ui'
+import PageHero from '../../components/shell/PageHero'
 import CatalogCourseCard, { CatalogGroup, priceOf } from './CatalogCourseCard'
 import PlanCard from './PlanCard'
 import PayModal from './PayModal'
@@ -50,8 +50,9 @@ export default function StudentCatalog({ compact = false }) {
     setTimeout(() => document.getElementById(`course-${focus}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250)
   }, [data, focus])
 
-  if (error && !data) return <div className="card"><ErrorState message={error} onRetry={() => { setError(''); load() }} /></div>
-  if (!data) return <SkeletonList rows={compact ? 2 : 4} className="h-28" />
+  const plainHero = compact ? null : <PageHero group="learning" />
+  if (error && !data) return <>{plainHero}<div className="card"><ErrorState message={error} onRetry={() => { setError(''); load() }} /></div></>
+  if (!data) return <>{plainHero}<SkeletonList rows={compact ? 2 : 4} className="h-28" /></>
 
   const studying = data.courses.filter((c) => c.state === 'ACTIVE' || c.state === 'COMPLETED')
   const waiting = data.courses.filter((c) => c.state === 'PENDING')
@@ -102,27 +103,40 @@ export default function StudentCatalog({ compact = false }) {
     await load()
   }
 
+  const title = data.teacher ? `كورساتك مع ${data.teacher.name}` : 'كورساتك'
+  const yearButton = (
+    <button type="button" onClick={() => setPickYear(true)} className="btn-soft w-full sm:w-auto">
+      سنتك الدراسية: {data.grade || 'اختار سنتك'} <span className="opacity-75">· تغيير</span>
+    </button>
+  )
+  const gradeNote = !data.grade && (
+    <p className="bg-amber-50 px-5 py-3 text-xs font-semibold leading-6 text-amber-800">
+      اختار سنتك الدراسية عشان نعرضلك كورسات سنتك بس، وأول ما المدرس ينزّل حاجة جديدة لسنتك تظهرلك هنا.
+    </p>
+  )
+
   return (
     <div className="space-y-6">
-      <section className="card overflow-hidden">
-        <div className="ink-field flex flex-wrap items-center gap-4 p-5 sm:p-6">
-          {data.teacher?.photoUrl
-            ? <img src={data.teacher.photoUrl} alt="" width="56" height="56" className="h-14 w-14 rounded-2xl bg-white/10 object-cover object-top" />
-            : <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/10"><GraduationCap size={26} aria-hidden="true" /></span>}
-          <div className="min-w-0 flex-1">
-            <h2 className="font-display text-xl font-extrabold">{data.teacher ? `كورساتك مع ${data.teacher.name}` : 'كورساتك'}</h2>
-            {data.teacher?.subject && <p className="mt-0.5 text-sm text-brand-100">{data.teacher.subject}</p>}
+      {compact ? (
+        <section className="card overflow-hidden">
+          <div className="flex flex-wrap items-center gap-4 p-5 sm:p-6">
+            {data.teacher?.photoUrl
+              ? <img src={data.teacher.photoUrl} alt="" width="56" height="56" className="h-14 w-14 rounded-2xl bg-brand-50 object-cover object-top" />
+              : <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-700"><GraduationCap size={26} aria-hidden="true" /></span>}
+            <div className="min-w-0 flex-1">
+              <h2 className="section-title">{title}</h2>
+              {data.teacher?.subject && <p className="mt-0.5 text-sm text-ink-500">{data.teacher.subject}</p>}
+            </div>
+            {yearButton}
           </div>
-          <button type="button" onClick={() => setPickYear(true)} className="btn w-full bg-white/15 text-white hover:bg-white/25 sm:w-auto">
-            سنتك الدراسية: {data.grade || 'اختار سنتك'} <span className="text-brand-100">· تغيير</span>
-          </button>
-        </div>
-        {!data.grade && (
-          <p className="bg-amber-50 px-5 py-3 text-xs font-semibold leading-6 text-amber-800">
-            اختار سنتك الدراسية عشان نعرضلك كورسات سنتك بس، وأول ما المدرس ينزّل حاجة جديدة لسنتك تظهرلك هنا.
-          </p>
-        )}
-      </section>
+          {gradeNote}
+        </section>
+      ) : (
+        <>
+          <PageHero title={title} description={data.teacher?.subject} group="learning" actions={yearButton} />
+          {gradeNote && <div className="card overflow-hidden">{gradeNote}</div>}
+        </>
+      )}
 
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
 
@@ -135,7 +149,7 @@ export default function StudentCatalog({ compact = false }) {
 
       {data.courses.length === 0 && (
         <div className="card">
-          <EmptyState icon={BookOpen} art={ILLUSTRATIONS.emptyGeneric} title="مفيش كورسات لسنتك دلوقتي" hint="أول ما المدرس ينزّل كورس لسنتك هيظهرلك هنا على طول، وهيوصلك إشعار." />
+          <EmptyState topic="courses" title="مفيش كورسات لسنتك دلوقتي" hint="أول ما المدرس ينزّل كورس لسنتك هيظهرلك هنا على طول، وهيوصلك إشعار." />
         </div>
       )}
 

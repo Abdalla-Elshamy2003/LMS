@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, MessageSquarePlus } from 'lucide-react'
 import api from '../../../lib/api'
 import { useAction } from '../../../hooks/useResource'
 import { Field, Modal, Spinner } from '../../../components/ui'
@@ -12,8 +12,16 @@ export default function CreateTopicModal({ courses, onClose, onSaved }) {
   const incomplete = form.title.trim().length < 3 || form.body.trim().length < 3
 
   return (
-    <Modal open onClose={onClose} title="موضوع نقاش جديد" wide>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!incomplete) save.run() }}>
+    <Modal open onClose={onClose} title="موضوع نقاش جديد" icon={MessageSquarePlus} tone="grape" wide
+      footer={(
+        <>
+          <button type="submit" form="create-topic-form" disabled={save.pending || incomplete} className="btn-primary">
+            {save.pending ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <ArrowRight size={16} aria-hidden="true" />}نشر الموضوع
+          </button>
+          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+        </>
+      )}>
+      <form id="create-topic-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!incomplete) save.run() }}>
         <Field label="المادة (اختياري)">
           {(p) => (
             <select {...p} className="input" value={form.courseId} onChange={set('courseId')}>
@@ -29,12 +37,6 @@ export default function CreateTopicModal({ courses, onClose, onSaved }) {
           {(p) => <textarea {...p} className="input" rows={5} maxLength={4000} value={form.body} onChange={set('body')} placeholder="اشرح سؤالك أو موضوعك بالتفصيل..." />}
         </Field>
         <FormError>{save.error}</FormError>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-          <button type="submit" disabled={save.pending || incomplete} className="btn-primary">
-            {save.pending ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <ArrowRight size={16} aria-hidden="true" />}نشر الموضوع
-          </button>
-        </div>
       </form>
     </Modal>
   )

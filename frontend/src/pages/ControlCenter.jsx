@@ -1,5 +1,5 @@
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { PageHeader } from '../components/ui'
+
 import { useAuth } from '../lib/auth'
 import { Notice } from '../features/_shared'
 import AdminsAdmin from '../features/center/AdminsAdmin'
@@ -15,6 +15,7 @@ import { useFlash } from '../features/control/useFlash'
 import SystemHealth from '../features/ops/SystemHealth'
 import PaymentsAdmin from '../features/payments/PaymentsAdmin'
 import Bundles from './Bundles'
+import PageHero from '../components/shell/PageHero'
 
 /** What each section renders. `flash` is the page's shared message: { say, fail }. */
 const PANELS = {
@@ -22,7 +23,7 @@ const PANELS = {
   teachers: (flash, owner) => <TeachersTab {...flash} owner={owner} />,
   students: (flash) => <StudentsTab {...flash} />,
   courses: (flash) => <CoursesTab {...flash} />,
-  packages: () => <Bundles />,
+  packages: () => <Bundles embedded />,
   payments: () => <PaymentsAdmin />,
   tools: (flash) => <ToolsTab {...flash} />,
   system: () => <SystemHealth />,
@@ -49,7 +50,7 @@ export default function ControlCenter() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="كل المنصة في مكان واحد"
+      <PageHero title="كل المنصة في مكان واحد"
         description="المدرسين والطلاب والكورسات والباقات وأسعارها — وكل تغيير بيتسجل في سجل التدقيق." />
       <ControlTabs tabs={tabs} current={tab} onPick={clear} />
       <Notice tone="danger">{flash.error}</Notice>

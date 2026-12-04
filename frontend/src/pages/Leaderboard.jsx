@@ -1,6 +1,8 @@
-import { Medal, Trophy } from 'lucide-react'
+import { Medal } from 'lucide-react'
 import { useResource } from '../hooks/useResource'
-import { Avatar, EmptyState, Resource, SkeletonList, Tag } from '../components/ui'
+import { Avatar, Card, EmptyState, Resource, SkeletonList, Tag } from '../components/ui'
+import PageHero from '../components/shell/PageHero'
+import DataTable from '../features/_shared/DataTable'
 
 const LEVELS = {
   DIAMOND: { label: 'ماسي', tone: 'brand' },
@@ -22,16 +24,40 @@ function Level({ level }) {
   return meta ? <Tag tone={meta.tone}>{meta.label}</Tag> : null
 }
 
+const COLUMNS = [
+  { key: 'rank', header: 'المركز', className: 'w-20', cell: (s) => <span className="tabular font-bold text-ink-500">{points(s.rank)}</span> },
+  {
+    key: 'name', header: 'الاسم', primary: true,
+    cell: (s) => (
+      <span className="flex items-center gap-3">
+        <Avatar name={s.name} size={34} />
+        <span className="min-w-0 truncate font-semibold text-ink-900">{s.name}</span>
+      </span>
+    ),
+  },
+  { key: 'level', header: 'المستوى', hideOnMobile: true, cell: (s) => <Level level={s.level} /> },
+  { key: 'points', header: 'النقاط', align: 'end', cell: (s) => <b className="tabular text-brand-700">{points(s.points)}</b> },
+]
+
 export default function Leaderboard() {
+  return (
+    <>
+      <PageHero />
+      <Board />
+    </>
+  )
+}
+
+function Board() {
   const board = useResource('/dashboard/leaderboard')
   return (
     <Resource resource={board} skeleton={<SkeletonList rows={6} className="h-14" />}
-      empty={<div className="card"><EmptyState icon={Trophy} title="لا توجد نقاط بعد" hint="النقاط تُحتسب من نشاطك، وأول من يجمعها يظهر هنا." /></div>}>
+      empty={<div className="card"><EmptyState topic="generic" title="لا توجد نقاط بعد" hint="النقاط تُحتسب من نشاطك، وأول من يجمعها يظهر هنا." /></div>}>
       {(rows) => (
         <div className="space-y-6">
           <ol className="grid gap-3 pt-4 sm:grid-cols-3 sm:gap-5" aria-label="المراكز الثلاثة الأولى">
             {rows.slice(0, 3).map((s, i) => (
-              <li key={s.studentId} className={`card flex items-center gap-4 p-4 sm:flex-col sm:gap-2 sm:p-5 sm:text-center ${PODIUM[i].place}`}>
+              <Card as="li" key={s.studentId} mark ink="sun" padding="p-4 sm:p-5" className={`flex items-center gap-4 sm:flex-col sm:gap-2 sm:text-center ${PODIUM[i].place}`}>
                 <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${PODIUM[i].medal}`} role="img" aria-label={PODIUM[i].label}>
                   <Medal size={22} aria-hidden="true" />
                 </span>
@@ -41,22 +67,13 @@ export default function Leaderboard() {
                   <p className="tabular font-display text-2xl font-extrabold leading-none text-brand-700">{points(s.points)}</p>
                   <Level level={s.level} />
                 </div>
-              </li>
+              </Card>
             ))}
           </ol>
 
           {rows.length > 3 && (
-            <ol start={4} className="card divide-y divide-ink-100">
-              {rows.slice(3).map((s, i) => (
-                <li key={s.studentId} className="flex items-center gap-3 px-4 py-3 sm:gap-4 sm:px-5">
-                  <span className="tabular w-7 text-center font-bold text-ink-500">{i + 4}</span>
-                  <Avatar name={s.name} size={38} />
-                  <p className="min-w-0 flex-1 truncate font-semibold text-ink-900">{s.name}</p>
-                  <span className="hidden sm:inline"><Level level={s.level} /></span>
-                  <span className="tabular w-16 text-end font-bold text-brand-700">{points(s.points)}</span>
-                </li>
-              ))}
-            </ol>
+            <DataTable caption="بقية الترتيب" columns={COLUMNS} rows={rows.slice(3).map((s, i) => ({ ...s, rank: i + 4 }))}
+              rowKey={(s) => s.studentId} topic="students" pageSize={25} maxHeight={null} />
           )}
         </div>
       )}

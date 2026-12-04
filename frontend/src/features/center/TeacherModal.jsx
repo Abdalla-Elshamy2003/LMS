@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { GraduationCap } from 'lucide-react'
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { Field, Modal } from '../../components/ui'
@@ -18,8 +19,9 @@ export default function TeacherModal({ teacher, onClose, onSaved }) {
   }
 
   return (
-    <Modal open onClose={onClose} title={teacher.id ? `تعديل ${teacher.name}` : 'مدرس جديد'}>
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} title={teacher.id ? `تعديل ${teacher.name}` : 'مدرس جديد'} icon={GraduationCap}
+      footer={<SubmitButton form="center-teacher-form" pending={save.pending} className="w-full sm:w-auto">حفظ</SubmitButton>}>
+      <form id="center-teacher-form" onSubmit={submit} className="space-y-4">
         <Field label="اسم المدرس" required>{(p) => <input {...p} className="input" value={form.name} onChange={set('name')} placeholder="مستر أحمد علي" />}</Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="المادة" required>{(p) => <input {...p} className="input" value={form.subject} onChange={set('subject')} placeholder="الفيزياء" />}</Field>
@@ -29,7 +31,6 @@ export default function TeacherModal({ teacher, onClose, onSaved }) {
           {(p) => <input {...p} type="number" min="0" max="100" inputMode="numeric" className="input" value={form.centerPercent} onChange={set('centerPercent')} />}
         </Field>
         {save.error && <Notice tone="danger">{save.error}</Notice>}
-        <SubmitButton pending={save.pending}>حفظ</SubmitButton>
       </form>
     </Modal>
   )

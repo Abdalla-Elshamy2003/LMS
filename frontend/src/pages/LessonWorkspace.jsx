@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, ChevronLeft, Plus } from 'lucide-react'
+import { ArrowRight, ChevronLeft, Layers, Plus } from 'lucide-react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { apiErrorMessage } from '../lib/apiError'
-import { ErrorState, Skeleton, Tag } from '../components/ui'
+import { ErrorState, HeroFact, Skeleton } from '../components/ui'
+import PageHero from '../components/shell/PageHero'
 import { LessonQuizOverlay, LessonQuizManager } from '../features/assessment/LessonQuiz'
 import { UnitsOverview, UnitLessons } from '../features/course/CourseMap'
 import CourseDialogs from '../features/learning/CourseDialogs'
@@ -20,8 +21,6 @@ const toTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 function WorkspaceSkeleton() {
   return (
     <div className="space-y-5" role="status" aria-label="جارٍ التحميل">
-      <Skeleton className="h-5 w-32" />
-      <Skeleton className="h-9 w-2/3" />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-40 w-full" />)}</div>
     </div>
   )
@@ -138,12 +137,15 @@ export default function LessonWorkspace() {
   const closeAndReload = () => { setModal(null); load() }
 
   if (error) return (
-    <div className="card">
-      <ErrorState message={error} onRetry={load} />
-      <p className="pb-8 text-center"><Link to="/app/courses" className="btn-ghost">العودة للكورسات</Link></p>
+    <div className="space-y-5">
+      <PageHero group="learning" />
+      <div className="card">
+        <ErrorState message={error} onRetry={load} />
+        <p className="pb-8 text-center"><Link to="/app/courses" className="btn-ghost">العودة للكورسات</Link></p>
+      </div>
     </div>
   )
-  if (!course) return <WorkspaceSkeleton />
+  if (!course) return <div className="space-y-5"><PageHero group="learning" /><WorkspaceSkeleton /></div>
 
   const showPreview = student && previewing && !!active
   const player = {
@@ -157,24 +159,18 @@ export default function LessonWorkspace() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link to="/app/learning" className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-ink-600 hover:text-brand-700">
-          <ArrowRight size={16} aria-hidden="true" /> مكتبة التعلّم
-        </Link>
-        <Tag tone="mint">{student ? 'مساحة الطالب' : 'استوديو المدرس والإدارة'}</Tag>
-      </div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h2 className="page-title">{course.summary.title}</h2>
-          <p className="mt-1 text-sm text-ink-500">
-            {[course.summary.subject, course.summary.grade || course.summary.gradeLevel, course.summary.teacherName].filter(Boolean).join(' · ')}
-            {' · '}{course.modules.length} وحدة · {lessons.length} درس
-          </p>
-        </div>
-        {staff && !active && !unit && (
-          <button type="button" className="btn-primary" onClick={() => setModal({ type: 'module' })}><Plus size={17} aria-hidden="true" /> وحدة جديدة</button>
-        )}
-      </div>
+      <PageHero title={course.summary.title} group="learning"
+        description={[course.summary.subject, course.summary.grade || course.summary.gradeLevel, course.summary.teacherName].filter(Boolean).join(' · ') || undefined}
+        actions={(
+          <>
+            {staff && !active && !unit && (
+              <button type="button" className="btn-primary" onClick={() => setModal({ type: 'module' })}><Plus size={17} aria-hidden="true" /> وحدة جديدة</button>
+            )}
+            <Link to="/app/learning" className="btn-soft"><ArrowRight size={16} aria-hidden="true" /> مكتبة التعلّم</Link>
+          </>
+        )}>
+        <HeroFact icon={Layers} label={student ? 'مساحة الطالب' : 'استوديو المدرس والإدارة'} value={`${course.modules.length} وحدة · ${lessons.length} درس`} />
+      </PageHero>
       {!active && notice && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{notice}</p>}
 
       {!active ? (

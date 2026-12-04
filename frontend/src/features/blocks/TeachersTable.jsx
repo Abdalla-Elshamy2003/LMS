@@ -1,4 +1,3 @@
-import { GraduationCap } from 'lucide-react'
 import { Avatar } from '../../components/ui'
 import { DataTable, Ltr } from '../_shared'
 import { BlockStatus, BlockToggle } from './BlockParts'
@@ -8,7 +7,7 @@ import { blockTarget } from './blocks.config'
 export default function TeachersTable({ teachers, onLift, onBlock, pending }) {
   const columns = [
     {
-      key: 'name', header: 'المدرس', sortable: true, cell: (t) => (
+      key: 'name', header: 'المدرس', primary: true, sortable: true, cell: (t) => (
         <div className="flex items-center gap-3">
           <Avatar name={t.name} src={t.photoUrl} size={40} />
           <div><p className="font-semibold text-ink-900">{t.name}</p><p className="text-xs text-ink-600">{t.subject} · <Ltr>{t.username}</Ltr></p></div>
@@ -30,5 +29,5 @@ export default function TeachersTable({ teachers, onLift, onBlock, pending }) {
       ),
     },
   ]
-  return <DataTable caption="المدرسين" columns={columns} rows={teachers} rowKey={(t) => t.academyId} empty={{ icon: GraduationCap, title: 'لسه مفيش مدرسين' }} />
+  return <DataTable caption="المدرسين" columns={columns} rows={teachers} rowKey={(t) => t.academyId} topic="students" empty={{ title: 'لسه مفيش مدرسين' }} />
 }

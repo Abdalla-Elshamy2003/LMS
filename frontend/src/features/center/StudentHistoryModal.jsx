@@ -1,8 +1,9 @@
-import { CheckCircle2, MessageCircle, XCircle } from 'lucide-react'
+import { CheckCircle2, History, MessageCircle, XCircle } from 'lucide-react'
 import api from '../../lib/api'
 import { useResource } from '../../hooks/useResource'
 import { Modal, Resource, SkeletonList } from '../../components/ui'
-import { ActionNotice, EmptyLine, Figure, Money, PaidToggle } from './centerUi'
+import DataTable from '../_shared/DataTable'
+import { ActionNotice, Figure, Money, PaidToggle } from './centerUi'
 import { useDeskAction } from './useDeskAction'
 import { fmtClock, fmtDay, num, whatsappLink } from './centerUtils'
 
@@ -20,8 +21,30 @@ export default function StudentHistoryModal({ student, centerName, onClose }) {
   })
   const parent = student.parentPhone || student.phone
 
+  const columns = [
+    { key: 'date', header: 'اليوم', primary: true, cell: (row) => <b className="font-semibold text-ink-900">{fmtDay(row.date)}</b> },
+    {
+      key: 'present', header: 'الحضور',
+      cell: (row) => {
+        const { label, icon: Icon, tone } = PRESENCE[Boolean(row.present)]
+        return (
+          <span className="flex items-center gap-2 text-sm">
+            <Icon size={18} className={tone} aria-hidden="true" />
+            <span className="text-xs text-ink-600">{label}{row.present && ` الساعة ${fmtClock(row.at)}`}</span>
+          </span>
+        )
+      },
+    },
+    {
+      key: 'fee', header: 'الحصة', align: 'end',
+      cell: (row) => (row.present && Number(row.amount) > 0
+        ? <PaidToggle paid={row.paid} amount={row.amount} unpaidSuffix=" — تحصيل" disabled={desk.busyKey === row.attendanceId} onClick={() => collect(row)} />
+        : <span className="text-xs text-ink-400">—</span>),
+    },
+  ]
+
   return (
-    <Modal open onClose={onClose} title={`حضور ${student.name}`} wide>
+    <Modal open onClose={onClose} title={`حضور ${student.name}`} icon={History} wide>
       <ActionNotice notice={desk.notice} className="mb-3" />
       <Resource resource={history} skeleton={<SkeletonList rows={4} className="h-12" />}>
         {(data) => (
@@ -37,25 +60,8 @@ export default function StudentHistoryModal({ student, centerName, onClose }) {
                 <MessageCircle size={17} aria-hidden="true" /> ابعت لولي الأمر على واتساب
               </a>
             )}
-            {data.sessions.length === 0 ? <EmptyLine>لسه مفيش حصص من ساعة ما اتضاف.</EmptyLine> : (
-              <ul className="divide-y divide-ink-100">
-                {data.sessions.map((row) => {
-                  const { label, icon: Icon, tone } = PRESENCE[Boolean(row.present)]
-                  return (
-                    <li key={`${row.date}-${row.groupName}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                      <span className="flex flex-wrap items-center gap-2 text-sm">
-                        <Icon size={18} className={tone} aria-hidden="true" />
-                        <b className="font-semibold text-ink-900">{fmtDay(row.date)}</b>
-                        <span className="text-xs text-ink-600">{label}{row.present && ` الساعة ${fmtClock(row.at)}`}</span>
-                      </span>
-                      {row.present && Number(row.amount) > 0 && (
-                        <PaidToggle paid={row.paid} amount={row.amount} unpaidSuffix=" — تحصيل" disabled={desk.busyKey === row.attendanceId} onClick={() => collect(row)} />
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+            <DataTable caption={`حصص ${student.name}`} columns={columns} rows={data.sessions} rowKey={(row) => `${row.date}-${row.groupName}`}
+              topic="attendance" dense maxHeight={null} minWidth="min-w-[30rem]" empty={{ title: 'لسه مفيش حصص من ساعة ما اتضاف.', compact: true }} />
           </div>
         )}
       </Resource>

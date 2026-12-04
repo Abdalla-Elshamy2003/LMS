@@ -37,7 +37,7 @@ export function TeacherChoices({ result, onPick, busy }) {
       <div className="mt-4 grid gap-2">
         {result.choices.map((t) => (
           <button key={t.academyId} type="button" disabled={busy} onClick={() => onPick(t.academyId)}
-            className="flex min-h-[60px] items-center gap-3 rounded-2xl border border-ink-200 bg-white p-3 text-start shadow-soft transition hover:border-brand-400 hover:bg-brand-50 disabled:opacity-60">
+            className="flex min-h-[60px] items-center gap-3 rounded-2xl border border-ink-200 bg-white p-3 text-start transition hover:border-brand-400 hover:bg-brand-50 disabled:opacity-60">
             <TeacherPhoto teacher={t} className="h-11 w-11 rounded-xl" iconSize={20} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold text-ink-900">{t.name}</span>

@@ -39,8 +39,10 @@
   border-radius: 14px;
   box-shadow: 0 2px 3px rgba(11, 31, 77, 0.10), 0 14px 22px -14px rgba(11, 31, 77, 0.35);
   rotate: var(--tilt, 0deg);
-  transition: rotate 0.35s var(--ease-out), translate 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out);
+  transition: rotate 0.35s var(--ease-out), translate 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out), border-color 0.2s;
 }
+/* Inside the app the sheet lies flat on the page: border only, no tilt, the magnet stays. */
+.pinned-flat { box-shadow: none; rotate: 0deg; }
 .pinned::before {
   content: ''; position: absolute; top: -9px; inset-inline-start: 50%; width: 20px; height: 20px; margin-inline-start: -10px;
   border-radius: 9999px;
@@ -50,6 +52,9 @@
 a.pinned:hover, a.pinned:focus-visible, button.pinned:hover, button.pinned:focus-visible, .pinned-lift:hover {
   rotate: 0deg; translate: 0 -4px;
   box-shadow: 0 4px 6px rgba(11, 31, 77, 0.08), 0 22px 34px -18px rgba(11, 31, 77, 0.38);
+}
+a.pinned-flat:hover, a.pinned-flat:focus-visible, button.pinned-flat:hover, button.pinned-flat:focus-visible {
+  translate: none; box-shadow: none; border-color: #85b4ff;
 }
 
 /* A free slot: drawn, never left blank. */

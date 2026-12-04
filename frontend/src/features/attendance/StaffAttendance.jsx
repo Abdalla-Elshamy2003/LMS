@@ -18,7 +18,7 @@ const countColumn = (key, header) => ({
 
 const sessionColumns = ({ showTeacher, onRoster, onQr }) => [
   {
-    key: 'title', header: 'الجلسة', sortable: true, cell: (s) => (
+    key: 'title', header: 'الجلسة', primary: true, sortable: true, cell: (s) => (
       <div className="min-w-[180px]"><p className="font-semibold text-ink-900">{s.title}</p><p className="text-xs text-ink-600">{s.courseTitle}</p></div>
     ),
   },
@@ -74,7 +74,7 @@ export default function StaffAttendance() {
       </FilterBar>
 
       <DataTable caption="جلسات الحضور" columns={columns} rows={filtered} loading={sessions.loading} error={sessions.error} onRetry={sessions.reload}
-        empty={{ icon: CalendarCheck, title: 'لا توجد جلسات' }} />
+        topic="attendance" empty={{ title: 'لا توجد جلسات' }} />
 
       {active && <RosterModal session={active} onClose={() => { setActive(null); sessions.reload() }} />}
       {qr && <QrModal session={qr} onClose={() => setQr(null)} />}

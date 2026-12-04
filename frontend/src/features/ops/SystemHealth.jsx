@@ -80,7 +80,7 @@ function Subsystem({ icon: Icon, title, ok, okText, badText, hint, children }) {
     <section className="card space-y-4 p-5 sm:p-6">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="section-title flex items-center gap-2"><Icon size={18} aria-hidden="true" className="text-ink-600" />{title}</h3>
+          <h2 className="section-title flex items-center gap-2"><Icon size={18} aria-hidden="true" className="text-ink-600" />{title}</h2>
           <Tag tone={ok ? 'success' : 'warning'} icon={ok ? CheckCircle2 : TriangleAlert}>{ok ? okText : badText}</Tag>
         </div>
         <p className="mt-2 text-sm leading-relaxed text-ink-600">{hint}</p>

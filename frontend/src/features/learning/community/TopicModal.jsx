@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { MessagesSquare } from 'lucide-react'
 import api from '../../../lib/api'
 import { useAction, useResource } from '../../../hooks/useResource'
-import { ErrorState, Modal, SkeletonList } from '../../../components/ui'
+import { EmptyState, ErrorState, Modal, SkeletonList } from '../../../components/ui'
 import { timeAgo } from '../../../lib/format'
 import { FormError, MessageBubble, ReplyBox } from '../thread/Thread'
 import LikeButton from './LikeButton'
@@ -19,7 +20,12 @@ export default function TopicModal({ id, userId, onClose, onChanged }) {
   const data = detail.data
 
   return (
-    <Modal open onClose={onClose} title={data ? data.topic.title : 'جاري التحميل...'} wide>
+    <Modal open onClose={onClose} title={data ? data.topic.title : 'جاري التحميل...'} icon={MessagesSquare} tone="grape" wide
+      footer={data && (
+        <div className="w-full">
+          <ReplyBox value={reply} onChange={setReply} onSend={() => { if (reply.trim()) send.run() }} pending={send.pending} />
+        </div>
+      )}>
       {!data && detail.loading && <SkeletonList rows={3} className="h-14" />}
       {!data && detail.error && <ErrorState message={detail.error} onRetry={detail.reload} />}
       {data && (
@@ -31,9 +37,9 @@ export default function TopicModal({ id, userId, onClose, onChanged }) {
           </div>
 
           {data.replies.length === 0
-            ? <p className="py-4 text-center text-sm text-ink-500">لا توجد ردود بعد. كن أول من يرد.</p>
+            ? <EmptyState compact topic="messages" title="لا توجد ردود بعد. كن أول من يرد." />
             : (
-              <ul className="max-h-[320px] space-y-3 overflow-y-auto pe-1">
+              <ul className="space-y-3">
                 {data.replies.map((r) => (
                   <MessageBubble key={r.id} mine={r.authorUserId === userId} author={r.authorName} at={r.createdAt}>{r.body}</MessageBubble>
                 ))}
@@ -41,9 +47,6 @@ export default function TopicModal({ id, userId, onClose, onChanged }) {
             )}
 
           <FormError>{send.error || like.error}</FormError>
-          <div className="border-t border-ink-200 pt-4">
-            <ReplyBox value={reply} onChange={setReply} onSend={() => { if (reply.trim()) send.run() }} pending={send.pending} />
-          </div>
         </div>
       )}
     </Modal>

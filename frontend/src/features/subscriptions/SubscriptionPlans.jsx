@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarClock, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useResource } from '../../hooks/useResource'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui'
 import AddYearModal from './AddYearModal'
@@ -44,7 +44,7 @@ export default function SubscriptionPlans() {
 
       {rows.length === 0 ? (
         <div className="card">
-          <EmptyState icon={CalendarClock} title="لسه مفيش سنين تتسعّر"
+          <EmptyState topic="payments" title="لسه مفيش سنين تتسعّر"
             hint="أول ما تضيف كورسات لسنة دراسية هتظهر هنا عشان تحط سعرها." />
         </div>
       ) : (

@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, Users } from 'lucide-react'
-import { EmptyState, Section, StatTile } from '../../components/ui'
+import { ArrowLeft, BookOpen, CalendarClock, Clock3, Users } from 'lucide-react'
+import { EmptyState, HeroFact, Section, StatTile } from '../../components/ui'
+import { fmtNum } from '../../lib/format'
 import LearningHub from '../../components/LearningHub'
 import DeskSummary from '../assistant/DeskSummary'
 import PendingRequests from '../student-catalog/PendingRequests'
@@ -12,11 +14,17 @@ import { hubCopy } from '../learning/hub/hub.config'
 export default function TeacherDashboard({ user, data }) {
   const today = useToday()
   const courses = data.myCourses || []
+  const [openRequests, setOpenRequests] = useState(null)
   return (
     <div className="space-y-6">
-      <DashboardBanner user={user} description={hubCopy('TEACHER').title} />
+      <DashboardBanner user={user} description={hubCopy('TEACHER').title}
+        actions={<Link to="/app/courses" className="btn-primary"><BookOpen size={16} aria-hidden="true" /> كورساتي <ArrowLeft size={15} aria-hidden="true" /></Link>}>
+        {today && !today.loading && !today.error && <HeroFact icon={CalendarClock} label="حصص النهارده" value={fmtNum(today.sessions.length)} />}
+        {openRequests != null && <HeroFact icon={Clock3} label="طلبات مستنية" value={fmtNum(openRequests)} />}
+        {data.students != null && <HeroFact icon={Users} label="طلابي" value={fmtNum(data.students)} />}
+      </DashboardBanner>
       <TodayBoard today={today} />
-      <PendingRequests />
+      <PendingRequests onCount={setOpenRequests} />
       <DeskSummary />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -26,7 +34,7 @@ export default function TeacherDashboard({ user, data }) {
 
       <Section title="كورساتي">
         {courses.length === 0 ? (
-          <EmptyState icon={BookOpen} title="لا توجد كورسات بعد" hint="أضف أول كورس من صفحة الكورسات ليظهر هنا مع عدد طلابه."
+          <EmptyState topic="courses" title="لا توجد كورسات بعد" hint="أضف أول كورس من صفحة الكورسات ليظهر هنا مع عدد طلابه."
             action={<Link to="/app/courses" className="btn-soft">الكورسات <ArrowLeft size={15} aria-hidden="true" /></Link>} />
         ) : (
           <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">

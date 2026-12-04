@@ -101,7 +101,7 @@ export default function TeacherLanding() {
       </footer>
 
       {joinError && (
-        <div role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-rose-700 px-5 py-3 text-sm font-semibold text-white shadow-lift">
+        <div role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-rose-700 px-5 py-3 text-sm font-semibold text-white shadow-float">
           {joinError}
           <button type="button" onClick={clearJoinError} className="min-h-[44px] shrink-0 px-2 underline">إغلاق</button>
         </div>

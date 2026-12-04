@@ -1,4 +1,3 @@
-import { CalendarDays } from 'lucide-react'
 import { EmptyState, Tag } from '../../../components/ui'
 import { DAYS } from './schedule.config'
 import SlotCard from './SlotCard'
@@ -8,7 +7,7 @@ const byDay = (slots, dayIndex) => slots.filter((s) => s.dayOfWeek === dayIndex)
 function NoSlots({ manage }) {
   return (
     <div className="card">
-      <EmptyState icon={CalendarDays} title="لا توجد مواعيد لهذه المادة"
+      <EmptyState topic="attendance" title="لا توجد مواعيد لهذه المادة"
         hint={manage ? 'أضف أول موعد أسبوعي من الزر بالأعلى.' : 'هتظهر هنا مواعيد المواد المسجّل فيها بمجرد تنظيمها.'} />
     </div>
   )
@@ -20,7 +19,7 @@ export function WeekBoard({ slots, manage, onEdit }) {
   const edit = manage ? onEdit : undefined
   return (
     <>
-      <div role="region" aria-label="الجدول الأسبوعي" tabIndex={0} className="hidden overflow-x-auto rounded-3xl border border-ink-200 bg-white shadow-soft md:block">
+      <div role="region" aria-label="الجدول الأسبوعي" tabIndex={0} className="hidden overflow-x-auto rounded-3xl border border-ink-200 bg-white md:block">
         <div className="grid min-w-[980px] grid-cols-7">
           {DAYS.map((day, dayIndex) => {
             const today = dayIndex === todayIndex

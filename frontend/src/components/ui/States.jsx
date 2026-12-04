@@ -1,4 +1,5 @@
 import { AlertTriangle, RotateCw } from 'lucide-react'
+import { emptyArt } from '../../lib/illustrations'
 
 export function Spinner({ className = '' }) {
   return <span role="status" aria-label="جارٍ التحميل" className={`inline-block h-6 w-6 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600 ${className}`} />
@@ -23,15 +24,17 @@ export function SkeletonList({ rows = 4, className = 'h-16' }) {
 
 /**
  * Nothing here yet. Says what belongs in this place and, when there is one, the action that fills it.
- * `art` is an optional illustration (see lib/illustrations.js).
+ * `topic` picks the matching illustration (students, courses, exams, payments, attendance, messages, search,
+ * generic); `art` overrides it; `icon` alone keeps a small icon. `compact` is for small panels.
  */
-export function EmptyState({ icon: Icon, art, title, hint, action }) {
+export function EmptyState({ icon: Icon, art, topic, title, hint, action, compact = false }) {
+  const image = art || (topic ? emptyArt(topic) : Icon ? null : emptyArt('generic'))
   return (
-    <div className="flex flex-col items-center justify-center px-4 py-14 text-center">
-      {art
-        ? <img src={art} alt="" width="200" height="150" loading="lazy" decoding="async" className="mb-4 h-36 w-auto object-contain" />
-        : Icon && <div className="mb-4 rounded-2xl bg-brand-50 p-4 text-brand-600"><Icon size={28} aria-hidden="true" /></div>}
-      <p className="font-display text-lg font-bold text-ink-900">{title}</p>
+    <div className={`flex flex-col items-center justify-center px-4 text-center ${compact ? 'py-6' : 'py-12'}`}>
+      {image
+        ? <img src={image} alt="" width="720" height="540" loading="lazy" decoding="async" className={`mb-3 w-auto object-contain ${compact ? 'h-24' : 'h-40 sm:h-48'}`} />
+        : <div className="mb-4 rounded-2xl bg-brand-50 p-4 text-brand-600"><Icon size={28} aria-hidden="true" /></div>}
+      <p className={`font-display font-bold text-ink-900 ${compact ? 'text-base' : 'text-lg'}`}>{title}</p>
       {hint && <p className="mt-1 max-w-sm text-sm text-ink-500">{hint}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>

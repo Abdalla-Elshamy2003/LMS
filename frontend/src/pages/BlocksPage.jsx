@@ -3,11 +3,12 @@ import { Navigate } from 'react-router-dom'
 import { apiErrorMessage } from '../lib/apiError'
 import { useAuth } from '../lib/auth'
 import { ADMIN_ROLES } from '../lib/roles'
-import { PageHeader } from '../components/ui'
+
 import { Notice } from '../features/_shared'
 import AdminBlocks from '../features/blocks/AdminBlocks'
 import TeacherBlocks from '../features/blocks/TeacherBlocks'
 import { PAGE_COPY } from '../features/blocks/blocks.config'
+import PageHero from '../components/shell/PageHero'
 
 // Other pages (the control center) open the same dialog from here.
 export { default as BlockDialog } from '../features/blocks/BlockDialog'
@@ -27,7 +28,7 @@ export default function BlocksPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader {...PAGE_COPY[admin ? 'admin' : 'teacher']} />
+      <PageHero {...PAGE_COPY[admin ? 'admin' : 'teacher']} />
       <Notice tone="danger">{flash.error}</Notice>
       <Notice tone="success">{flash.ok}</Notice>
       {admin ? <AdminBlocks say={say} fail={fail} /> : <TeacherBlocks say={say} fail={fail} />}

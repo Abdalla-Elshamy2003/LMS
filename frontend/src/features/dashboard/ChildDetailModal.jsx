@@ -1,74 +1,68 @@
 import { useState } from 'react'
-import { BookOpen, ClipboardList, FileQuestion, Paperclip } from 'lucide-react'
+import { BookOpen, ClipboardList, FileQuestion, Paperclip, UserRound } from 'lucide-react'
 import { fileUrl } from '../../lib/api'
 import { fmtDate } from '../../lib/format'
-import { EmptyState, ErrorState, Modal, SkeletonList, Tag } from '../../components/ui'
+import { ErrorState, Modal, Tag } from '../../components/ui'
+import DataTable from '../_shared/DataTable'
 import { HOMEWORK_STATUS } from './dashboard.config'
 
-const ROW = 'rounded-xl border border-ink-200 p-3'
+const ENROLLMENT_COLUMNS = [
+  { key: 'courseTitle', header: 'الكورس', primary: true, cell: (i) => <span className="font-semibold text-ink-900">{i.courseTitle}</span> },
+  { key: 'status', header: 'الحالة', cell: (i) => <Tag tone="brand">{i.status}</Tag> },
+]
 
-function EnrollmentRow({ item }) {
-  return (
-    <li className={`${ROW} flex items-center justify-between gap-3`}>
-      <span className="text-sm font-semibold text-ink-900">{item.courseTitle}</span>
-      <Tag tone="brand">{item.status}</Tag>
-    </li>
-  )
-}
+const EXAM_COLUMNS = [
+  { key: 'examTitle', header: 'الامتحان', primary: true, cell: (i) => <span className="font-semibold text-ink-900">{i.examTitle}</span> },
+  { key: 'courseTitle', header: 'الكورس' },
+  {
+    key: 'percent', header: 'الدرجة',
+    cell: (i) => (i.percent != null
+      ? <Tag tone={i.percent >= 50 ? 'success' : 'danger'} className="tabular">{i.score}/{i.maxScore} ({i.percent}٪)</Tag>
+      : <Tag>لم يُؤدَّ بعد</Tag>),
+  },
+]
 
-function ExamRow({ item }) {
-  return (
-    <li className={`${ROW} flex items-center justify-between gap-3`}>
-      <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-ink-900">{item.examTitle}</p>
-        <p className="text-xs text-ink-500">{item.courseTitle}</p>
-      </div>
-      {item.percent != null
-        ? <Tag tone={item.percent >= 50 ? 'success' : 'danger'} className="tabular shrink-0">{item.score}/{item.maxScore} ({item.percent}٪)</Tag>
-        : <Tag className="shrink-0">لم يُؤدَّ بعد</Tag>}
-    </li>
-  )
-}
-
-function HomeworkRow({ item }) {
-  const status = HOMEWORK_STATUS[item.myStatus] || HOMEWORK_STATUS.PENDING
-  return (
-    <li className={ROW}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink-900">{item.title}</p>
-          <p className="text-xs text-ink-500">{item.courseTitle} · الموعد: {fmtDate(item.deadline)}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {item.myScore != null && <span className="tabular font-bold text-emerald-700">{item.myScore}/{item.maxScore}</span>}
+const HOMEWORK_COLUMNS = [
+  { key: 'title', header: 'الواجب', primary: true, cell: (i) => <span className="font-semibold text-ink-900">{i.title}</span> },
+  { key: 'courseTitle', header: 'الكورس' },
+  { key: 'deadline', header: 'الموعد', cell: (i) => fmtDate(i.deadline) },
+  {
+    key: 'myStatus', header: 'الحالة',
+    cell: (i) => {
+      const status = HOMEWORK_STATUS[i.myStatus] || HOMEWORK_STATUS.PENDING
+      return (
+        <span className="flex items-center gap-2">
+          {i.myScore != null && <b className="tabular text-emerald-700">{i.myScore}/{i.maxScore}</b>}
           <Tag tone={status.tone}>{status.label}</Tag>
-        </div>
-      </div>
-      {item.myFeedback && <p className="mt-2 rounded-lg bg-brand-50 p-2 text-xs text-brand-800"><strong>ملاحظة المدرس:</strong> {item.myFeedback}</p>}
-      {item.myFileKey && (
-        <a href={fileUrl(item.myFileKey)} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline">
-          <Paperclip size={13} aria-hidden="true" /> الملف المُسلَّم
-        </a>
-      )}
-    </li>
-  )
-}
+        </span>
+      )
+    },
+  },
+  { key: 'myFeedback', header: 'ملاحظة المدرس', cell: (i) => (i.myFeedback ? <span className="text-xs text-brand-800">{i.myFeedback}</span> : '—') },
+  {
+    key: 'myFileKey', header: 'الملف',
+    cell: (i) => (i.myFileKey ? (
+      <a href={fileUrl(i.myFileKey)} target="_blank" rel="noreferrer" className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline">
+        <Paperclip size={13} aria-hidden="true" /> الملف المُسلَّم
+      </a>
+    ) : '—'),
+  },
+]
 
 const TABS = [
-  { key: 'enrollments', label: 'الكورسات', icon: BookOpen, Row: EnrollmentRow, rowKey: 'id', empty: 'غير مسجَّل في أي كورس بعد' },
-  { key: 'exams', label: 'الامتحانات', icon: FileQuestion, Row: ExamRow, rowKey: 'examId', empty: 'لا توجد امتحانات بعد' },
-  { key: 'homework', label: 'الواجبات', icon: ClipboardList, Row: HomeworkRow, rowKey: 'id', empty: 'لا توجد واجبات بعد' },
+  { key: 'enrollments', label: 'الكورسات', icon: BookOpen, columns: ENROLLMENT_COLUMNS, rowKey: 'id', topic: 'courses', empty: 'غير مسجَّل في أي كورس بعد' },
+  { key: 'exams', label: 'الامتحانات', icon: FileQuestion, columns: EXAM_COLUMNS, rowKey: 'examId', topic: 'exams', empty: 'لا توجد امتحانات بعد' },
+  { key: 'homework', label: 'الواجبات', icon: ClipboardList, columns: HOMEWORK_COLUMNS, rowKey: 'id', topic: 'exams', empty: 'لا توجد واجبات بعد' },
 ]
 
 /** A child's courses, exams and homework in three tabs. `detail` is undefined while loading. */
 export default function ChildDetailModal({ child, detail, onRetry, onClose }) {
   const [tabKey, setTabKey] = useState(TABS[0].key)
   const tab = TABS.find((t) => t.key === tabKey)
-  const rows = detail?.[tab.key] || []
   const ready = detail && !detail.error
 
   return (
-    <Modal open onClose={onClose} title={child.fullName} wide>
+    <Modal open onClose={onClose} title={child.fullName} icon={UserRound} size="lg">
       <div role="tablist" aria-label="تفاصيل الطالب" className="mb-4 flex flex-wrap gap-2">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button key={key} type="button" role="tab" aria-selected={tabKey === key} onClick={() => setTabKey(key)}
@@ -78,11 +72,12 @@ export default function ChildDetailModal({ child, detail, onRetry, onClose }) {
         ))}
       </div>
       <div role="tabpanel" aria-label={tab.label}>
-        {!detail && <SkeletonList rows={3} className="h-14" />}
-        {detail?.error && <ErrorState onRetry={onRetry} />}
-        {ready && (rows.length === 0
-          ? <EmptyState icon={tab.icon} title={tab.empty} />
-          : <ul className="max-h-[50vh] space-y-2 overflow-y-auto pe-1">{rows.map((item) => <tab.Row key={item[tab.rowKey]} item={item} />)}</ul>)}
+        {detail?.error
+          ? <ErrorState onRetry={onRetry} />
+          : (
+            <DataTable key={tab.key} caption={tab.label} columns={tab.columns} rows={ready ? detail[tab.key] : []} loading={!detail}
+              rowKey={(row) => row[tab.rowKey]} topic={tab.topic} empty={{ title: tab.empty }} skeletonRows={3} maxHeight={null} />
+          )}
       </div>
     </Modal>
   )

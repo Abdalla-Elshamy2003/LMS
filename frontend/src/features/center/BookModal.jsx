@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { BookMarked } from 'lucide-react'
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { SCHOOL_YEARS } from '../../lib/format'
@@ -25,8 +26,9 @@ export default function BookModal({ book, teachers, onClose, onSaved }) {
   }
 
   return (
-    <Modal open onClose={onClose} title={book.id ? `تعديل ${book.title}` : 'كتاب أو ملزمة جديدة'} wide>
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} title={book.id ? `تعديل ${book.title}` : 'كتاب أو ملزمة جديدة'} icon={BookMarked} wide
+      footer={<SubmitButton form="center-book-form" pending={save.pending} className="w-full sm:w-auto">حفظ</SubmitButton>}>
+      <form id="center-book-form" onSubmit={submit} className="space-y-4">
         <Field label="اسم الكتاب" required>{(p) => <input {...p} className="input" value={form.title} onChange={set('title')} placeholder="ملزمة الكهربية — الترم الأول" />}</Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="المدرس">
@@ -58,7 +60,6 @@ export default function BookModal({ book, teachers, onClose, onSaved }) {
           </label>
         )}
         {save.error && <Notice tone="danger">{save.error}</Notice>}
-        <SubmitButton pending={save.pending}>حفظ</SubmitButton>
       </form>
     </Modal>
   )

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { GraduationCap, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import PageHero from '../../components/shell/PageHero'
 import api from '../../lib/api'
 import { useResource } from '../../hooks/useResource'
 import { EmptyState, Resource, SkeletonList } from '../../components/ui'
@@ -32,18 +33,14 @@ export default function CenterTeachers() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm leading-7 text-ink-600">
-          كل مدرس ليه مجموعاته. المجموعة هي الحصة: الأيام والساعة وسعر الحصة — وده اللي بيتطبع على كارت كل طالب فيها.
-        </p>
-        <button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} aria-hidden="true" /> مدرس جديد</button>
-      </div>
+      <PageHero description="كل مدرس ليه مجموعاته. المجموعة هي الحصة: الأيام والساعة وسعر الحصة — وده اللي بيتطبع على كارت كل طالب فيها."
+        actions={<button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} aria-hidden="true" /> مدرس جديد</button>} />
       <ActionNotice notice={desk.notice} />
 
       <Resource resource={teachers} skeleton={<SkeletonList rows={3} className="h-40" />}
         empty={(
           <div className="card">
-            <EmptyState icon={GraduationCap} title="لسه مفيش مدرسين" hint="ضيف أول مدرس، وبعدين اعمله مجموعاته"
+            <EmptyState topic="generic" title="لسه مفيش مدرسين" hint="ضيف أول مدرس، وبعدين اعمله مجموعاته"
               action={<button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} aria-hidden="true" /> مدرس جديد</button>} />
           </div>
         )}>

@@ -1,15 +1,32 @@
 import { useState } from 'react'
-import { Building2, KeyRound, Lock, Plus, Unlock } from 'lucide-react'
+import { KeyRound, Lock, Plus, Unlock } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtDate } from '../../lib/format'
 import { useResource } from '../../hooks/useResource'
-import { EmptyState, PageHeader, Resource, SkeletonList, Tag } from '../../components/ui'
+import { Tag } from '../../components/ui'
+import DataTable from '../_shared/DataTable'
 import { CredentialsModal, IssuedCredentials, NewCenterModal } from './CenterAccessModals'
-import { ActionNotice, Code, DataTable, Phone, Td } from './centerUi'
+import { ActionNotice, Code, Phone } from './centerUi'
 import { useDeskAction } from './useDeskAction'
 import { num } from './centerUtils'
+import PageHero from '../../components/shell/PageHero'
 
-const COLUMNS = ['السنتر', 'اسم الدخول', 'المدرسين', 'الطلاب', 'اتفتح', 'الحالة', '']
+const COLUMNS = [
+  {
+    key: 'name', header: 'السنتر', primary: true, sortable: true,
+    cell: (c) => (
+      <>
+        <b className="block font-semibold text-ink-900">{c.name}</b>
+        <span className="text-xs text-ink-600"><Phone value={c.phone} />{c.phone && c.address && ' · '}{c.address}</span>
+      </>
+    ),
+  },
+  { key: 'username', header: 'اسم الدخول', cell: (c) => <Code className="text-xs text-ink-700">{c.username}</Code> },
+  { key: 'teachers', header: 'المدرسين', sortable: true, cell: (c) => <span className="font-semibold">{num(c.teachers)}</span> },
+  { key: 'students', header: 'الطلاب', sortable: true, cell: (c) => <span className="font-semibold">{num(c.students)}</span> },
+  { key: 'createdAt', header: 'اتفتح', hideOnMobile: true, cell: (c) => <span className="text-xs text-ink-600">{fmtDate(c.createdAt)}</span> },
+  { key: 'active', header: 'الحالة', cell: (c) => (c.active ? <Tag tone="success">شغال</Tag> : <Tag tone="danger">مقفول</Tag>) },
+]
 
 /**
  * Head office: the tutoring centers. Opening one creates its own space and a sign-in for its manager; the center then
@@ -31,47 +48,26 @@ export default function CentersAdmin({ embedded = false }) {
     setCreds(null); await centers.reload()
     if (password) setIssued({ name: row.name, username: row.username, password }); else desk.say('اتحفظ اسم المستخدم')
   }
+  const rowActions = (c) => [
+    { label: 'بيانات الدخول', icon: KeyRound, onClick: () => setCreds(c) },
+    c.active
+      ? { label: 'قفل', icon: Lock, danger: true, disabled: desk.busyKey === c.id, onClick: () => toggle(c) }
+      : { label: 'فتح', icon: Unlock, disabled: desk.busyKey === c.id, onClick: () => toggle(c) },
+  ]
   const addButton = <button type="button" className="btn-primary" onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" /> سنتر جديد</button>
 
   return (
     <div className="space-y-5">
       {embedded ? <div className="flex justify-end">{addButton}</div> : (
-        <PageHeader title="لوحة لكل سنتر" actions={addButton}
+        <PageHero title="لوحة لكل سنتر" actions={addButton}
           description="افتح حساب لسنتر، وهو يضيف مدرسينه ومجموعاتهم وطلابهم، ويطبع كارتات QR، ويسجل الحضور والفلوس، وينزّل الكتب للحجز." />
       )}
       <ActionNotice notice={desk.notice} />
       {issued && <IssuedCredentials issued={issued} onClose={() => setIssued(null)} />}
 
-      <Resource resource={centers} skeleton={<SkeletonList rows={4} />}
-        empty={<div className="card"><EmptyState icon={Building2} title="لسه مفيش سناتر" hint="اضغط «سنتر جديد» وابعت بيانات الدخول لصاحب السنتر" /></div>}>
-        {(rows) => (
-          <div className="card overflow-hidden">
-            <DataTable columns={COLUMNS}>
-              {rows.map((c) => (
-                <tr key={c.id}>
-                  <Td>
-                    <b className="block font-semibold text-ink-900">{c.name}</b>
-                    <span className="text-xs text-ink-600"><Phone value={c.phone} />{c.phone && c.address && ' · '}{c.address}</span>
-                  </Td>
-                  <Td><Code className="text-xs text-ink-700">{c.username}</Code></Td>
-                  <Td className="font-semibold">{num(c.teachers)}</Td>
-                  <Td className="font-semibold">{num(c.students)}</Td>
-                  <Td className="text-xs text-ink-600">{fmtDate(c.createdAt)}</Td>
-                  <Td>{c.active ? <Tag tone="success">شغال</Tag> : <Tag tone="danger">مقفول</Tag>}</Td>
-                  <Td>
-                    <div className="flex justify-end gap-1.5">
-                      <button type="button" className="btn-ghost px-4" onClick={() => setCreds(c)}><KeyRound size={16} aria-hidden="true" /> بيانات الدخول</button>
-                      <button type="button" className="btn-ghost px-4" disabled={desk.busyKey === c.id} onClick={() => toggle(c)}>
-                        {c.active ? <><Lock size={16} aria-hidden="true" /> قفل</> : <><Unlock size={16} aria-hidden="true" /> فتح</>}
-                      </button>
-                    </div>
-                  </Td>
-                </tr>
-              ))}
-            </DataTable>
-          </div>
-        )}
-      </Resource>
+      <DataTable caption="السناتر" columns={COLUMNS} rows={centers.data} loading={centers.loading} error={centers.error} onRetry={centers.reload}
+        rowActions={rowActions} actionsLabel={(c) => `خيارات ${c.name}`} topic="generic" skeletonRows={4}
+        empty={{ title: 'لسه مفيش سناتر', hint: 'اضغط «سنتر جديد» وابعت بيانات الدخول لصاحب السنتر' }} />
 
       {adding && <NewCenterModal onClose={() => setAdding(false)} onSaved={opened} />}
       {creds && <CredentialsModal center={creds} onClose={() => setCreds(null)} onSaved={credentialsSaved} />}

@@ -15,7 +15,7 @@ const RECEIPT_SENT = 'وصلنا الإيصال. الإدارة هتراجعه �
  */
 export default function InvoiceSheet({ inv, state, label, open, now, busy, onCheck, onRenew, onReceiptSent }) {
   return (
-    <article className="invoice-sheet overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-ink-200">
+    <article className="invoice-sheet overflow-hidden rounded-3xl bg-white ring-1 ring-ink-200">
       {/* Header */}
       <div className="bg-brand-950 p-6 text-white sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-6">

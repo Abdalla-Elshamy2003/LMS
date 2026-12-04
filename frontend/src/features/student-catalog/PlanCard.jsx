@@ -37,7 +37,7 @@ export default function PlanCard({ p, busy, onSubscribe, onPay, onCode }) {
   const waiting = p.status === 'PENDING' || p.renewalPending
   const surface = running ? SURFACE.running : waiting ? SURFACE.waiting : SURFACE.idle
   return (
-    <li className={`rounded-2xl border p-4 shadow-soft ${surface}`}>
+    <li className={`rounded-2xl border p-4 ${surface}`}>
       <div className="flex items-start gap-3">
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${running ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-50 text-brand-700'}`}><CalendarClock size={19} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">

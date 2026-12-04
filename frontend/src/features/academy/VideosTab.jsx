@@ -1,13 +1,27 @@
 import { useState } from 'react'
-import { PlayCircle, Plus, Trash2 } from 'lucide-react'
-import { EmptyState, Field, Section } from '../../components/ui'
+import { Plus, Trash2 } from 'lucide-react'
+import { Field, Section } from '../../components/ui'
 import ImageUpload from '../../components/ImageUpload'
 import { fmtNum } from '../../lib/format'
-import { Ltr, PendingButton } from '../_shared'
+import { DataTable, Ltr, PendingButton } from '../_shared'
 import { BLANK_VIDEO } from './academy.config'
 import { bindField } from './controls'
 
 const fallbackPoster = (index) => `/images/course-${(index % 6) + 1}.png`
+
+const VIDEO_COLUMNS = [
+  {
+    key: 'title', header: 'الدرس', primary: true,
+    cell: (v) => (
+      <div className="flex items-center gap-3">
+        <img src={v.poster || fallbackPoster(v.index)} alt="" width="56" height="56" loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+        <span className="min-w-0 font-semibold text-ink-900">{v.title}</span>
+      </div>
+    ),
+  },
+  { key: 'category', header: 'التصنيف', cell: (v) => v.category || '—' },
+  { key: 'url', header: 'الرابط', className: 'max-w-[16rem] truncate text-xs', cell: (v) => <Ltr>{v.url}</Ltr> },
+]
 
 /** Free video lessons shown on the teacher's public page. Adding or removing one publishes straight away. */
 export default function VideosTab({ videos, busy, onSaveVideos }) {
@@ -36,28 +50,13 @@ export default function VideosTab({ videos, busy, onSaveVideos }) {
         </form>
       </Section>
 
-      <Section title={<>دروس الفيديو <span className="tabular text-sm font-normal text-ink-500">({fmtNum(videos.length)})</span></>}>
-        {videos.length === 0 ? (
-          <EmptyState icon={PlayCircle} title="لسه مفيش دروس فيديو" hint="ابدأ بإضافة أول درس من النموذج المجاور." />
-        ) : (
-          <ul className="divide-y divide-ink-100">
-            {videos.map((v, i) => (
-              <li key={`${v.url}-${i}`} className="flex items-center gap-4 py-3">
-                <img src={v.poster || fallbackPoster(i)} alt="" width="64" height="64" loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold text-ink-900">{v.title}</p>
-                  <p className="mt-0.5 text-xs text-ink-500">{v.category || '—'}</p>
-                  <p className="truncate text-xs text-ink-500"><Ltr>{v.url}</Ltr></p>
-                </div>
-                <button type="button" disabled={busy} aria-label={`حذف ${v.title}`} onClick={() => remove(i)}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-rose-700 hover:bg-rose-50 disabled:opacity-50">
-                  <Trash2 size={17} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      <section className="min-w-0 space-y-3">
+        <h2 className="section-title">دروس الفيديو <span className="tabular text-sm font-normal text-ink-500">({fmtNum(videos.length)})</span></h2>
+        <DataTable caption="دروس الفيديو" columns={VIDEO_COLUMNS} rows={videos.map((v, i) => ({ ...v, index: i }))} rowKey={(v) => v.index}
+          topic="courses" minWidth="min-w-[460px]" actionsLabel={(v) => `خيارات ${v.title}`}
+          empty={{ title: 'لسه مفيش دروس فيديو', hint: 'ابدأ بإضافة أول درس من النموذج المجاور.' }}
+          rowActions={(v) => [{ label: 'حذف الدرس', icon: Trash2, danger: true, disabled: busy, onClick: () => remove(v.index) }]} />
+      </section>
     </div>
   )
 }

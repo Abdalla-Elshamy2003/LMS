@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Copy, KeyRound, Plus, XCircle } from 'lucide-react'
+import { Copy, Plus, XCircle } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
@@ -7,10 +7,10 @@ import { Field, Tag } from '../../components/ui'
 import { DataTable, Ltr, Notice, PendingButton } from '../_shared'
 import { CODE_STATUS } from './bundles.config'
 
-const EMPTY = { icon: KeyRound, title: 'لسه مفيش أكواد', hint: 'اعمل أكواد وابعت كل كود لطالب بعد ما تتأكد من تحويله.' }
+const EMPTY = { title: 'لسه مفيش أكواد', hint: 'اعمل أكواد وابعت كل كود لطالب بعد ما تتأكد من تحويله.' }
 
 const COLUMNS = [
-  { key: 'code', header: 'الكود', cell: (c) => <Ltr className="font-mono font-semibold text-ink-900">{c.code}</Ltr> },
+  { key: 'code', header: 'الكود', primary: true, cell: (c) => <Ltr className="font-mono font-semibold text-ink-900">{c.code}</Ltr> },
   {
     key: 'status', header: 'الحالة', sortable: true,
     cell: (c) => { const s = CODE_STATUS[c.status] || { label: c.status, tone: 'neutral' }; return <Tag tone={s.tone}>{s.label}</Tag> },
@@ -38,7 +38,7 @@ export default function PackageCodes({ bundle, onChange }) {
   return (
     <section className="space-y-4">
       <div>
-        <h3 className="section-title">أكواد الباقة <span className="text-sm font-semibold text-ink-600">· {fmtNum(unused)} متاح</span></h3>
+        <h2 className="section-title">أكواد الباقة <span className="text-sm font-semibold text-ink-600">· {fmtNum(unused)} متاح</span></h2>
         <p className="mt-1 text-sm leading-relaxed text-ink-600">كل كود بيفتح الباقة كلها لطالب واحد مرة واحدة. ابعته للطالب بعد ما تتأكد من التحويل.</p>
       </div>
       <form onSubmit={create} className="flex flex-wrap items-end gap-3">
@@ -51,7 +51,7 @@ export default function PackageCodes({ bundle, onChange }) {
       <Notice tone="success">{done}</Notice>
       <Notice tone="danger">{act.error}</Notice>
       <DataTable caption={`أكواد باقة ${bundle.name}`} columns={COLUMNS} rows={codes.data}
-        loading={codes.loading} error={codes.error} onRetry={codes.reload} empty={EMPTY} maxHeight="max-h-80" dense
+        loading={codes.loading} error={codes.error} onRetry={codes.reload} empty={EMPTY} topic="payments" maxHeight="max-h-80" dense
         actionsLabel={(c) => `خيارات الكود ${c.code}`}
         rowActions={(c) => [
           { label: 'نسخ الكود', icon: Copy, onClick: () => copy(c.code) },

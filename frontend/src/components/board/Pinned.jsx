@@ -4,11 +4,11 @@ const MAGNETS = { blue: palette.brand[600], mint: palette.mint[400], grape: pale
 
 /**
  * A sheet pinned to the board by a magnet. `as` picks the element (div, Link, button, li…);
- * interactive ones straighten and lift on hover and focus.
+ * interactive ones straighten and lift on hover and focus. `flat` lays it flat for app screens (no shadow, no tilt).
  */
-export default function Pinned({ as: Tag = 'div', magnet = 'blue', tilt = 0, className = '', style, children, ...rest }) {
+export default function Pinned({ as: Tag = 'div', magnet = 'blue', tilt = 0, flat = false, className = '', style, children, ...rest }) {
   return (
-    <Tag className={`pinned ${className}`} style={{ '--magnet': MAGNETS[magnet] || magnet, '--tilt': `${tilt}deg`, ...style }} {...rest}>
+    <Tag className={`pinned ${flat ? 'pinned-flat' : ''} ${className}`} style={{ '--magnet': MAGNETS[magnet] || magnet, '--tilt': `${tilt}deg`, ...style }} {...rest}>
       {children}
     </Tag>
   )

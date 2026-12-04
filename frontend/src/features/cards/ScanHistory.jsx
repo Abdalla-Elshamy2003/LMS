@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, CreditCard } from 'lucide-react'
+import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { Tag } from '../../components/ui'
 import { DataTable, Ltr } from '../_shared'
 
@@ -8,10 +8,10 @@ export function timeOf(at) {
   return new Date(at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
-const EMPTY = { icon: CreditCard, title: 'لسه مفيش قراءات', hint: 'أول كارت يتمرّر هيظهر هنا' }
+const EMPTY = { title: 'لسه مفيش قراءات', hint: 'أول كارت يتمرّر هيظهر هنا' }
 
 const COLUMNS = [
-  { key: 'fullName', header: 'الطالب', cell: (r) => <span className="font-semibold text-ink-900">{r.fullName}</span> },
+  { key: 'fullName', header: 'الطالب', primary: true, cell: (r) => <span className="font-semibold text-ink-900">{r.fullName}</span> },
   { key: 'code', header: 'الكود', cell: (r) => <Ltr>{r.code}</Ltr> },
   { key: 'teacher', header: 'المدرس', cell: (r) => r.teacher?.name || '—' },
   {
@@ -28,8 +28,8 @@ export default function ScanHistory({ history }) {
   const rows = history.map((r, i) => ({ ...r, rowKey: `${r.studentId}-${r.at}-${i}` }))
   return (
     <section className="space-y-3">
-      <h3 className="section-title">آخر القراءات</h3>
-      <DataTable caption="آخر قراءات الكارتات" columns={COLUMNS} rows={rows} rowKey={(r) => r.rowKey} empty={EMPTY} dense />
+      <h2 className="section-title">آخر القراءات</h2>
+      <DataTable caption="آخر قراءات الكارتات" columns={COLUMNS} rows={rows} rowKey={(r) => r.rowKey} empty={EMPTY} topic="attendance" dense />
     </section>
   )
 }

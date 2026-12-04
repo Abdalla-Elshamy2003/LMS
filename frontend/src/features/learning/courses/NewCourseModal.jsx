@@ -1,3 +1,4 @@
+import { BookPlus } from 'lucide-react'
 import { useState } from 'react'
 import api from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
@@ -32,7 +33,13 @@ export default function NewCourseModal({ open, onClose, teachers, onSaved }) {
     finally { setSaving(false) }
   }
   return (
-    <Modal open={open} onClose={onClose} title="إضافة كورس جديد">
+    <Modal open={open} onClose={onClose} title="إضافة كورس جديد" icon={BookPlus} wide
+      footer={(
+        <>
+          <button type="button" onClick={save} disabled={saving || !form.title} className="btn-primary">{saving ? 'جارٍ الحفظ...' : 'حفظ'}</button>
+          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+        </>
+      )}>
       <div className="space-y-4">
         <Field label="عنوان الكورس">{(p) => <input {...p} className="input" value={form.title} onChange={set('title')} placeholder="مثال: الرياضيات — الصف الثالث الثانوي" />}</Field>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -56,10 +63,6 @@ export default function NewCourseModal({ open, onClose, teachers, onSaved }) {
         <WeeklySchedulePicker value={when} onChange={setWhen} needEnd label="مواعيد الحصص (اختياري)" />
         <div><p className="label">صورة الكورس (اختياري)</p><ImageUpload value={form.coverUrl} label="رفع صورة الكورس" onChange={(url) => setForm((f) => ({ ...f, coverUrl: url }))} /></div>
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-          <button type="button" onClick={save} disabled={saving || !form.title} className="btn-primary">{saving ? 'جارٍ الحفظ...' : 'حفظ'}</button>
-        </div>
       </div>
     </Modal>
   )

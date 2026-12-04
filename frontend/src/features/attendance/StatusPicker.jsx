@@ -11,7 +11,7 @@ const OFF = 'border-ink-200 bg-white text-ink-600 hover:border-ink-400 hover:bg-
 /** One student's attendance status as four labelled toggle buttons. */
 export default function StatusPicker({ name, value, onChange }) {
   return (
-    <div role="group" aria-label={`حالة ${name}`} className="flex gap-1.5">
+    <div role="group" aria-label={`حالة ${name}`} className="flex flex-wrap gap-1.5">
       {MARKABLE.map((key) => {
         const { label, tone, icon: Icon } = STATUS[key]
         const on = value === key

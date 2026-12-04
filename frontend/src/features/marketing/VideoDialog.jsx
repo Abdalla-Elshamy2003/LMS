@@ -1,3 +1,4 @@
+import { PlayCircle } from 'lucide-react'
 import { Modal } from '../../components/ui'
 import { embedUrl } from '../../lib/videoEmbed'
 import '../../components/bundles/bundles.css'
@@ -6,7 +7,7 @@ import '../../components/bundles/bundles.css'
 export default function VideoDialog({ video, onClose }) {
   const embed = video ? embedUrl(video.url) : null
   return (
-    <Modal open={Boolean(video)} onClose={onClose} title={video?.title || ''} size="lg">
+    <Modal open={Boolean(video)} onClose={onClose} title={video?.title || ''} icon={PlayCircle} size="lg">
       {video && (
         <>
           <div className="bx-modal-video">

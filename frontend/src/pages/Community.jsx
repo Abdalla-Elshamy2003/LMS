@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { MessagesSquare, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useAction, useResource } from '../hooks/useResource'
-import { EmptyState, InkBanner, Resource, SkeletonList } from '../components/ui'
+import { EmptyState, Resource, SkeletonList } from '../components/ui'
 import { FilterChips, FormError } from '../features/learning/thread/Thread'
 import TopicCard from '../features/learning/community/TopicCard'
 import TopicModal from '../features/learning/community/TopicModal'
 import CreateTopicModal from '../features/learning/community/CreateTopicModal'
+import PageHero from '../components/shell/PageHero'
 
 const ALL_TOPICS = { value: '', label: 'كل المواضيع' }
 
@@ -28,17 +29,16 @@ export default function Community() {
 
   return (
     <div className="space-y-6">
-      <InkBanner title="اسأل، ناقش، وشارك زملاءك في التعلّم"
-        description="منتدى مفتوح لكل الطلاب والمدرسين. اطرح سؤالاً عاماً أو دردش داخل مادة معينة.">
-        {newTopicButton('btn bg-white text-brand-800 hover:bg-brand-50')}
-      </InkBanner>
+      <PageHero title="اسأل، ناقش، وشارك زملاءك في التعلّم"
+        description="منتدى مفتوح لكل الطلاب والمدرسين. اطرح سؤالاً عاماً أو دردش داخل مادة معينة."
+        actions={newTopicButton('btn-primary')} />
 
       <FilterChips label="تصفية حسب المادة" value={courseFilter} onChange={setCourseFilter}
         options={[ALL_TOPICS, ...courseList.map((c) => ({ value: String(c.id), label: c.title }))]} />
       <FormError>{like.error}</FormError>
 
       <Resource resource={topics} skeleton={<SkeletonList rows={4} className="h-28" />}
-        empty={<div className="card"><EmptyState icon={MessagesSquare} title="لا توجد مواضيع بعد" hint="ابدأ أول نقاش في هذا القسم." action={newTopicButton('btn-primary')} /></div>}>
+        empty={<div className="card"><EmptyState topic="messages" title="لا توجد مواضيع بعد" hint="ابدأ أول نقاش في هذا القسم." action={newTopicButton('btn-primary')} /></div>}>
         {(list) => (
           <ul className="space-y-3">
             {list.map((t) => <TopicCard key={t.id} topic={t} onOpen={() => setOpenId(t.id)} onLike={() => like.run(t.id)} />)}

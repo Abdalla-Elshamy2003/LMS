@@ -1,12 +1,10 @@
-import { InkBanner } from '../../components/ui'
-import { BANNER_BY_LAYOUT } from '../../lib/illustrations'
-import { layoutKeyFor } from '../navigation/navConfig'
+import PageHero from '../../components/shell/PageHero'
 
-/** The greeting every role dashboard opens with; the illustration follows the role's navigation layout. */
-export default function DashboardBanner({ user, description, children }) {
+/** The welcome header every role dashboard opens with: taller, greets by name, and holds the day's quick facts. */
+export default function DashboardBanner({ user, description, actions, children }) {
   return (
-    <InkBanner title={`أهلاً ${user.fullName}`} description={description} art={BANNER_BY_LAYOUT[layoutKeyFor(user.role)]}>
+    <PageHero variant="welcome" title={`أهلاً ${user.fullName}`} description={description} group="home" actions={actions}>
       {children}
-    </InkBanner>
+    </PageHero>
   )
 }

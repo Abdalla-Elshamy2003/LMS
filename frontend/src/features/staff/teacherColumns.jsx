@@ -6,7 +6,7 @@ export const subjectsOf = (teacher) => (teacher.subjects || '').split('·').map(
 /** Columns for the teachers table. `onOpen(teacher)` shows the teacher's groups. */
 export const teacherColumns = (onOpen) => [
   {
-    key: 'fullName', header: 'المدرس', sortable: true,
+    key: 'fullName', header: 'المدرس', primary: true, sortable: true,
     cell: (t) => (
       <button type="button" onClick={() => onOpen(t)} className="group flex min-h-[44px] items-center gap-3 text-start">
         <Avatar name={t.fullName} src={t.photoUrl} size={36} />

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import api from '../../lib/api'
 import { apiErrorMessage } from '../../lib/apiError'
+import { FolderPlus, FilePlus2, Trash2 } from 'lucide-react'
 import { Field, Modal } from '../../components/ui'
 
 /** Runs one save at a time and keeps its error message; `fallback` is shown when the server gives none. */
@@ -14,12 +15,13 @@ function useSave(fallback) {
   return { saving, error, run }
 }
 
+/** Save and cancel, for a modal's footer. */
 function FormActions({ onClose, onSave, disabled, saving }) {
   return (
-    <div className="flex justify-end gap-2">
-      <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+    <>
       <button type="button" onClick={onSave} disabled={disabled || saving} className="btn-primary">{saving ? 'جارٍ الحفظ…' : 'حفظ'}</button>
-    </div>
+      <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+    </>
   )
 }
 
@@ -29,11 +31,11 @@ function UnitForm({ heading, initial = '', placeholder, fallback, canSave, onSub
   const [title, setTitle] = useState(initial)
   const { saving, error, run } = useSave(fallback)
   return (
-    <Modal open onClose={onClose} title={heading}>
+    <Modal open onClose={onClose} title={heading} icon={FolderPlus}
+      footer={<FormActions onClose={onClose} saving={saving} disabled={!canSave(title)} onSave={() => run(() => onSubmit(title.trim()))} />}>
       <div className="space-y-4">
         <Field label="اسم الوحدة">{(p) => <input {...p} className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={placeholder} />}</Field>
         <FormError>{error}</FormError>
-        <FormActions onClose={onClose} saving={saving} disabled={!canSave(title)} onSave={() => run(() => onSubmit(title.trim()))} />
       </div>
     </Modal>
   )
@@ -55,13 +57,13 @@ function LessonForm({ heading, initial, placeholder, fallback, canSave, onSubmit
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const body = () => ({ ...form, title: form.title.trim(), durationMin: Math.max(0, Number(form.durationMin)) })
   return (
-    <Modal open onClose={onClose} title={heading}>
+    <Modal open onClose={onClose} title={heading} icon={FilePlus2}
+      footer={<FormActions onClose={onClose} saving={saving} disabled={!canSave(form.title)} onSave={() => run(() => onSubmit(body()))} />}>
       <div className="space-y-4">
         <Field label="عنوان الدرس">{(p) => <input {...p} className="input" value={form.title} onChange={set('title')} placeholder={placeholder} />}</Field>
         <Field label="المدة (دقيقة)">{(p) => <input {...p} type="number" inputMode="numeric" className="input" value={form.durationMin} onChange={set('durationMin')} />}</Field>
         <Field label="شرح الدرس">{(p) => <textarea {...p} className="input" rows={4} value={form.contentText} onChange={set('contentText')} />}</Field>
         <FormError>{error}</FormError>
-        <FormActions onClose={onClose} saving={saving} disabled={!canSave(form.title)} onSave={() => run(() => onSubmit(body()))} />
       </div>
     </Modal>
   )
@@ -86,14 +88,16 @@ export function ConfirmDelete({ title, warning, onClose, onConfirm }) {
   const [error, setError] = useState('')
   const go = async () => { setBusy(true); setError(''); try { await onConfirm() } catch (e) { setError(apiErrorMessage(e, 'تعذّر الحذف')); setBusy(false) } }
   return (
-    <Modal open onClose={onClose} title={title}>
+    <Modal open onClose={onClose} title={title} icon={Trash2} tone="danger"
+      footer={(
+        <>
+          <button type="button" onClick={go} disabled={busy} className="btn-danger">{busy ? 'جارٍ الحذف…' : 'نعم، احذف'}</button>
+          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+        </>
+      )}>
       <div className="space-y-4">
         <p className="text-sm leading-7 text-ink-600">{warning}</p>
         <FormError>{error}</FormError>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-          <button type="button" onClick={go} disabled={busy} className="btn-danger">{busy ? 'جارٍ الحذف…' : 'نعم، احذف'}</button>
-        </div>
       </div>
     </Modal>
   )

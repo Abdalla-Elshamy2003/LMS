@@ -1,17 +1,18 @@
 import { useState } from 'react'
-import { CreditCard, Link2, Link2Off, Printer } from 'lucide-react'
+import { Link2, Link2Off, Printer } from 'lucide-react'
 import api from '../lib/api'
 import { qrDataUrl } from '../lib/qr'
 import { fmtNum } from '../lib/format'
 import { useAction, useResource } from '../hooks/useResource'
 import { studentVerifyUrl } from '../features/student-verification/studentVerificationApi'
-import { PageHeader } from '../components/ui'
+
 import { DataTable, FilterBar, Ltr, Notice } from '../features/_shared'
 import BindDialog from '../features/cards/BindDialog'
 import PrintCard from '../features/cards/PrintCard'
+import PageHero from '../components/shell/PageHero'
 
 const studentList = (data) => data?.content || data || []
-const EMPTY = { icon: CreditCard, title: 'مفيش طلاب مطابقين', hint: 'جرّب اسم أو كود تاني.' }
+const EMPTY = { title: 'مفيش طلاب مطابقين', hint: 'جرّب اسم أو كود تاني.' }
 
 /**
  * Issuing physical cards: prints a sheet of student cards, and binds RFID/NFC cards to students.
@@ -79,7 +80,7 @@ export default function CardPrint() {
         </label>
       ),
     },
-    { key: 'fullName', header: 'الطالب', sortable: true, cell: (s) => <span className="font-semibold text-ink-900">{s.fullName}</span> },
+    { key: 'fullName', header: 'الطالب', primary: true, sortable: true, cell: (s) => <span className="font-semibold text-ink-900">{s.fullName}</span> },
     { key: 'code', header: 'الكود', sortable: true, cell: (s) => <Ltr>{s.code}</Ltr> },
     { key: 'cardUid', header: 'كارت RFID', cell: (s) => (qrs[s.id]?.pass?.cardUid ? <Ltr>{qrs[s.id].pass.cardUid}</Ltr> : '—') },
   ]
@@ -87,7 +88,7 @@ export default function CardPrint() {
   return (
     <div className="space-y-5">
       <div className="print:hidden">
-        <PageHeader title="إصدار كارتات PVC"
+        <PageHero title="إصدار كارتات PVC"
           description="اختار الطلاب واطبع الكارتات على ورق ثم سلّمها لمطبعة PVC. لو بتستخدم كارتات RFID، اربط كل كارت بالطالب من هنا قبل ما تسلّمه." />
       </div>
 
@@ -103,7 +104,7 @@ export default function CardPrint() {
             <button type="button" onClick={() => window.print()} className="btn-primary"><Printer size={16} aria-hidden="true" />اطبع الكارتات</button>
           )} />
         <DataTable caption="الطلاب: اختيار للطباعة وربط كارتات RFID" columns={columns} rows={filtered}
-          loading={students.loading} error={students.error} onRetry={students.reload} empty={EMPTY} maxHeight="max-h-[420px]" dense
+          loading={students.loading} error={students.error} onRetry={students.reload} empty={EMPTY} topic={query ? 'search' : 'students'} maxHeight="max-h-[420px]" dense
           actionsLabel={(s) => `خيارات كارت ${s.fullName}`}
           rowActions={(s) => [
             { label: 'اربط كارت', icon: Link2, onClick: () => startBinding(s) },

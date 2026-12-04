@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import ActionMenu from '../../components/ActionMenu'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui'
+import Pagination from './Pagination'
+import { fmtNum } from '../../lib/format'
 
 const ALIGN = { start: 'text-start', center: 'text-center', end: 'text-end' }
 const SORT_ICON = { ascending: ArrowUp, descending: ArrowDown, none: ChevronsUpDown }
@@ -19,40 +21,86 @@ function sortRows(rows, column, direction) {
   })
 }
 
+const cellOf = (c, row) => (c.cell ? c.cell(row) : (row[c.key] ?? '—'))
+
+/** Phones: each row as a stacked record. `primary` columns form its heading, `hideOnMobile` ones are left out. */
+function MobileRecords({ columns, rows, rowKey, rowActions, actionsLabel }) {
+  const primary = columns.filter((c) => c.primary)
+  const heading = primary.length ? primary : columns.slice(0, 1)
+  const details = columns.filter((c) => !heading.includes(c) && !c.hideOnMobile)
+  return (
+    <ul className="divide-y divide-ink-100 sm:hidden">
+      {rows.map((row) => {
+        const items = rowActions ? rowActions(row).filter((i) => i && !i.hidden) : []
+        return (
+          <li key={rowKey(row)} className="px-4 py-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 space-y-1">{heading.map((c) => <div key={c.key} className="min-w-0">{cellOf(c, row)}</div>)}</div>
+              {items.length > 0 && <ActionMenu items={items} label={actionsLabel(row)} />}
+            </div>
+            {details.length > 0 && (
+              <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                {details.map((c) => (
+                  <div key={c.key} className="min-w-0">
+                    <dt className="text-xs text-ink-500">{c.header}</dt>
+                    <dd className="mt-0.5 min-w-0 text-ink-800">{cellOf(c, row)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /**
- * The one table for staff screens.
+ * The one table for the app.
  *
- * columns: [{ key, header, cell?(row), align?: 'start'|'center'|'end', sortable?, sortValue?(row), className?, headerClassName? }]
+ * columns: [{ key, header, cell?(row), align?: 'start'|'center'|'end', sortable?, sortValue?(row), className?, headerClassName?,
+ *             primary?, hideOnMobile? }]
  * rowActions(row) returns ActionMenu items (`{ label, icon, onClick, danger, hidden, disabled }`); an empty list renders nothing.
- * States: `loading` shows skeleton rows shaped like the table, `error` an ErrorState with retry, no rows the `empty` state.
- * The scroll box is a labelled, focusable region so keyboard users can pan it on small screens; the header stays in view.
+ * States: `loading` shows skeleton rows shaped like the table, `error` an ErrorState with retry, no rows the empty state —
+ * `topic` (students, courses, exams, payments, attendance, messages, search, generic) picks its illustration, `empty`
+ * sets its title, hint and action.
+ * `pageSize` pages long client-side lists. `maxHeight={null}` lets a table inside a modal use the modal's own scroll.
+ * On phones (below `sm`) rows render as stacked records unless `stackOnMobile={false}`.
  */
 export default function DataTable({
-  caption, columns, rows, rowKey = (row) => row.id, loading = false, error = null, onRetry, empty,
+  caption, columns, rows, rowKey = (row) => row.id, loading = false, error = null, onRetry, empty, topic = 'generic',
   rowActions, actionsLabel = (row) => `خيارات ${row.fullName || row.name || row.title || ''}`.trim(),
   skeletonRows = 6, maxHeight = 'max-h-[70vh]', footer, dense = false, minWidth = 'min-w-[640px]', className = '',
+  pageSize, stackOnMobile = true,
 }) {
   const [sort, setSort] = useState({ key: null, direction: 'none' })
+  const [page, setPage] = useState(0)
   const sorted = useMemo(
     () => sortRows(rows || [], columns.find((c) => c.key === sort.key), sort.direction),
     [rows, columns, sort],
   )
+  const totalPages = pageSize ? Math.max(1, Math.ceil(sorted.length / pageSize)) : 1
+  useEffect(() => { if (page >= totalPages) setPage(0) }, [page, totalPages])
+  const visible = pageSize ? sorted.slice(page * pageSize, (page + 1) * pageSize) : sorted
+
   const toggleSort = (key) => setSort((s) => (s.key !== key
     ? { key, direction: 'ascending' }
     : s.direction === 'ascending' ? { key, direction: 'descending' } : { key: null, direction: 'none' }))
 
   if (error && !rows?.length) return <div className={`card ${className}`}><ErrorState message={error} onRetry={onRetry} /></div>
   if (!loading && !sorted.length) {
-    return <div className={`card ${className}`}><EmptyState {...(empty || { title: 'لا توجد بيانات' })} /></div>
+    return <div className={`card ${className}`}><EmptyState topic={topic} title="لا توجد بيانات" {...empty} /></div>
   }
 
   const pad = dense ? 'px-4 py-2.5' : 'px-4 py-3'
   const showSkeleton = loading && !sorted.length
+  const stack = stackOnMobile && !showSkeleton
 
   return (
     <div className={`card overflow-hidden ${className}`}>
+      {stack && <MobileRecords columns={columns} rows={visible} rowKey={rowKey} rowActions={rowActions} actionsLabel={actionsLabel} />}
       <div role="region" aria-label={caption} tabIndex={0} aria-busy={loading || undefined}
-        className={`overflow-auto focus-visible:outline-offset-[-3px] ${maxHeight}`}>
+        className={`overflow-auto focus-visible:outline-offset-[-3px] ${maxHeight || ''} ${stack ? 'hidden sm:block' : ''}`}>
         <table className={`w-full border-collapse text-sm ${minWidth}`}>
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -83,14 +131,12 @@ export default function DataTable({
                   {rowActions && <td className="px-2" />}
                 </tr>
               ))
-              : sorted.map((row) => {
+              : visible.map((row) => {
                 const items = rowActions ? rowActions(row).filter((i) => i && !i.hidden) : []
                 return (
                   <tr key={rowKey(row)} className="transition-colors hover:bg-brand-50/40">
                     {columns.map((c) => (
-                      <td key={c.key} className={`${pad} text-ink-700 ${ALIGN[c.align] || ALIGN.start} ${c.className || ''}`}>
-                        {c.cell ? c.cell(row) : (row[c.key] ?? '—')}
-                      </td>
+                      <td key={c.key} className={`${pad} text-ink-700 ${ALIGN[c.align] || ALIGN.start} ${c.className || ''}`}>{cellOf(c, row)}</td>
                     ))}
                     {rowActions && <td className="px-2 py-1 text-end">{items.length > 0 && <ActionMenu items={items} label={actionsLabel(row)} />}</td>}
                   </tr>
@@ -100,7 +146,12 @@ export default function DataTable({
         </table>
         {showSkeleton && <span className="sr-only" role="status">جارٍ التحميل</span>}
       </div>
-      {footer && <div className="border-t border-ink-200 px-4 py-3">{footer}</div>}
+      {(footer || totalPages > 1) && (
+        <div className="space-y-3 border-t border-ink-200 px-4 py-3">
+          {totalPages > 1 && <Pagination page={page} totalPages={totalPages} onChange={setPage} summary={`${fmtNum(sorted.length)} صف`} />}
+          {footer}
+        </div>
+      )}
     </div>
   )
 }

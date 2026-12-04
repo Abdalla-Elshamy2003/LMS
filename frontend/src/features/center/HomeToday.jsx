@@ -1,17 +1,17 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Clock, MapPin } from 'lucide-react'
-import Pinned, { GhostCell } from '../../components/board/Pinned'
-import { ProgressBar } from '../../components/ui'
+import Pinned from '../../components/board/Pinned'
+import { EmptyState, ProgressBar } from '../../components/ui'
 import { Money } from './centerUi'
 import { fmtDay, num } from './centerUtils'
 
 const FILL = [[80, 'bg-emerald-500'], [40, 'bg-brand-600'], [0, 'bg-amber-500']]
 const fillColor = (pct) => FILL.find(([from]) => pct >= from)[1]
 
-/** Today's sheet, pinned to the board: each group meeting today, how many came out of how many, and what was collected. */
+/** Today's sheet, laid flat on the board: each group meeting today, how many came out of how many, and what was collected. */
 export default function HomeToday({ date, groups }) {
   return (
-    <Pinned as="section" magnet="sun" className="mt-3 p-4 pt-6 sm:p-6 sm:pt-7" aria-labelledby="center-today">
+    <Pinned as="section" magnet="sun" flat className="mt-3 p-4 pt-6 sm:p-6 sm:pt-7" aria-labelledby="center-today">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="center-today" className="font-display text-xl font-extrabold text-ink-900">حصص النهارده</h2>
@@ -21,7 +21,7 @@ export default function HomeToday({ date, groups }) {
       </div>
 
       {groups.length === 0 ? (
-        <GhostCell className="mt-5 min-h-[9rem]">مفيش مجموعات ميعادها النهارده. أي كارت يتمسح هيتسجل حضور استثنائي لمجموعته.</GhostCell>
+        <EmptyState compact topic="attendance" title="مفيش مجموعات ميعادها النهارده" hint="أي كارت يتمسح هيتسجل حضور استثنائي لمجموعته." />
       ) : (
         <ul className="mt-4 divide-y divide-ink-200">
           {groups.map((g) => {

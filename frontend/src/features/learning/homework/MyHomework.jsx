@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ClipboardList, Clock, CheckCircle2, Upload, Paperclip, AlertTriangle, ListChecks, Search, RotateCcw } from 'lucide-react'
+import { Clock, CheckCircle2, Upload, Paperclip, AlertTriangle, ListChecks, Search, RotateCcw } from 'lucide-react'
 import api, { fileUrl } from '../../../lib/api'
 import { fmtDate } from '../../../lib/format'
 import { timeLeft } from '../../../lib/csv'
-import { ILLUSTRATIONS } from '../../../lib/illustrations'
 import { EmptyState, ErrorState, SkeletonList } from '../../../components/ui'
 import AssessmentHeader from '../../assessment/AssessmentHeader'
 import PillTab from '../PillTab'
@@ -18,14 +17,14 @@ export default function MyHomework() {
   const [items, setItems] = useState(null), [active, setActive] = useState(null), [filter, setFilter] = useState('all'), [query, setQuery] = useState(''), [error, setError] = useState(''), [now, setNow] = useState(Date.now())
   const load = () => api.get('/homework/my').then((r) => { setItems(r.data); setError('') }).catch(() => setError('تعذّر تحميل الواجبات'))
   useEffect(() => { load(); const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t) }, [])
-  if (!items) return error ? <div className="card"><ErrorState message={error} onRetry={load} /></div> : <SkeletonList rows={3} className="h-40" />
+  if (!items) return <div className="space-y-5"><AssessmentHeader title="واجباتي، خطوة بخطوة" description="راجع المطلوب ومعايير التصحيح، صوّر كراستك أو ارفع ملفك، وتابع تأكيد الاستلام وملاحظات مدرسك ودرجتك هنا." />{error ? <div className="card"><ErrorState message={error} onRetry={load} /></div> : <SkeletonList rows={3} className="h-40" />}</div>
   const todo = needsAction
   const visible = items.filter(a => (filter === 'all' || (filter === 'todo' ? todo(a) : a.myStatus === filter)) && `${a.title} ${a.courseTitle}`.includes(query)).sort((a, b) => (todo(a) === todo(b) ? 0 : todo(a) ? -1 : 1) || ((Date.parse(a.deadline) || Infinity) - (Date.parse(b.deadline) || Infinity)))
   return (
     <div className="space-y-5">
       <AssessmentHeader title="واجباتي، خطوة بخطوة" description="راجع المطلوب ومعايير التصحيح، صوّر كراستك أو ارفع ملفك، وتابع تأكيد الاستلام وملاحظات مدرسك ودرجتك هنا." stats={[['كل الواجبات', items.length], ['مطلوب تسليمها', items.filter(a => ['PENDING', 'MISSING'].includes(a.myStatus)).length], ['مطلوب تعديلها', items.filter(a => a.myStatus === 'RETURNED').length], ['تم تصحيحها', items.filter(a => a.myStatus === 'GRADED').length]]} />
       <div className="flex flex-wrap gap-2"><label className="relative w-full sm:w-auto"><Search size={15} className="absolute start-3 top-3 text-ink-500" /><input aria-label="ابحث في واجباتك" className="input w-full ps-9 sm:w-56" placeholder="اسم الواجب أو الكورس" value={query} onChange={e => setQuery(e.target.value)} /></label>{FILTERS.map(([k, v]) => <PillTab key={k} active={filter === k} onClick={() => setFilter(k)}>{v}</PillTab>)}</div>
-      {items.length === 0 ? <div className="card"><EmptyState icon={ClipboardList} art={ILLUSTRATIONS.emptyGeneric} title="لا توجد واجبات بعد" hint="هتلاقي هنا كل واجب ينشره مدرسك في كورساتك." /></div> : visible.length === 0 ? <div className="card"><EmptyState icon={Search} title="لا توجد واجبات تطابق بحثك" action={<button type="button" className="btn-soft" onClick={() => { setFilter('all'); setQuery('') }}>إلغاء التصفية</button>} /></div> : (
+      {items.length === 0 ? <div className="card"><EmptyState topic="exams" title="لا توجد واجبات بعد" hint="هتلاقي هنا كل واجب ينشره مدرسك في كورساتك." /></div> : visible.length === 0 ? <div className="card"><EmptyState topic="search" title="لا توجد واجبات تطابق بحثك" action={<button type="button" className="btn-soft" onClick={() => { setFilter('all'); setQuery('') }}>إلغاء التصفية</button>} /></div> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{visible.map((a) => <StudentCard key={a.id} a={a} now={now} onOpen={() => setActive(a)} />)}</div>
       )}
       {active && <SubmitHomeworkModal assignment={active} onClose={() => { setActive(null); load() }} />}

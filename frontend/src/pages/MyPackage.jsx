@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, BookOpen, Layers } from 'lucide-react'
+import { ArrowLeft, BookOpen } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useResource } from '../hooks/useResource'
 import { apiErrorMessage } from '../lib/apiError'
-import { Avatar, EmptyState, InkBanner, Resource, Skeleton } from '../components/ui'
+import { Avatar, Card, EmptyState, Resource, Skeleton } from '../components/ui'
+import PageHero from '../components/shell/PageHero'
 
 const num = (n) => n.toLocaleString('ar-EG')
 const FILTER_BASE = 'inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition'
@@ -13,7 +14,7 @@ const FILTER_STATE = { on: 'border-brand-600 bg-brand-600 text-white', off: 'bor
 function PackageSkeleton() {
   return (
     <div className="space-y-6" role="status" aria-label="جارٍ التحميل">
-      <Skeleton className="h-40 w-full rounded-3xl" />
+      <Skeleton className="h-60 w-full rounded-3xl" />
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-64 w-full" />)}</div>
     </div>
   )
@@ -22,8 +23,8 @@ function PackageSkeleton() {
 function CourseCard({ course, busy, onOpen }) {
   const { t } = course
   return (
-    <button type="button" onClick={() => onOpen(course)} disabled={busy} aria-busy={busy}
-      className={`card-interactive block w-full overflow-hidden text-start ${busy ? 'opacity-60' : ''}`}>
+    <Card as="button" type="button" interactive mark ink="brand" padding="" onClick={() => onOpen(course)} disabled={busy} aria-busy={busy}
+      className={`block w-full text-start ${busy ? 'opacity-60' : ''}`}>
       <span className="relative block aspect-[16/10] bg-brand-800">
         {course.coverUrl
           ? <img src={course.coverUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
@@ -39,7 +40,7 @@ function CourseCard({ course, busy, onOpen }) {
         {course.description && <span className="mt-1 line-clamp-2 block text-xs leading-6 text-ink-600">{course.description}</span>}
         <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-brand-700">ابدأ الكورس<ArrowLeft size={14} aria-hidden="true" /></span>
       </span>
-    </button>
+    </Card>
   )
 }
 
@@ -52,9 +53,10 @@ export default function MyPackage() {
   return (
     <Resource resource={packages} skeleton={<PackageSkeleton />}>
       {(list) => (list?.[0] ? <PackageView pkg={list[0]} /> : (
-        <div className="card">
-          <EmptyState icon={Layers} title="مفيش باقة مفعّلة على حسابك" hint="اشترك في باقة مدرسين وكل فيديوهاتهم هتتجمع هنا في مكان واحد."
-            action={<Link to="/#packages" className="btn-primary">شوف باقات المدرسين</Link>} />
+        <div className="space-y-6">
+          <PageHero />
+          <div className="card"><EmptyState topic="courses" title="مفيش باقة مفعّلة على حسابك" hint="اشترك في باقة مدرسين وكل فيديوهاتهم هتتجمع هنا في مكان واحد."
+            action={<Link to="/#packages" className="btn-primary">شوف باقات المدرسين</Link>} /></div>
         </div>
       ))}
     </Resource>
@@ -82,7 +84,7 @@ function PackageView({ pkg }) {
 
   return (
     <div className="space-y-6">
-      <InkBanner title={pkg.name} description={`${num(teachers.length)} مدرسين · ${num(cards.length)} كورس مفتوح لك`}>
+      <PageHero title={pkg.name} description={`${num(teachers.length)} مدرسين · ${num(cards.length)} كورس مفتوح لك`}>
         <ul className="flex -space-x-3 space-x-reverse" aria-label="مدرسو الباقة">
           {teachers.map((t) => (
             <li key={t.slug} title={t.subject} className="rounded-full ring-2 ring-white">
@@ -91,7 +93,7 @@ function PackageView({ pkg }) {
             </li>
           ))}
         </ul>
-      </InkBanner>
+      </PageHero>
 
       <div role="group" aria-label="تصفية حسب المدرس" className="flex gap-2 overflow-x-auto pb-1">
         <button type="button" onClick={() => setTeacher('all')} aria-pressed={teacher === 'all'}
@@ -108,7 +110,7 @@ function PackageView({ pkg }) {
       {error && <div role="alert" className="rounded-2xl bg-rose-50 p-4 text-sm font-semibold text-rose-700">{error}</div>}
 
       {shown.length === 0
-        ? <div className="card"><EmptyState icon={BookOpen} title="مفيش كورسات هنا لسه" /></div>
+        ? <div className="card"><EmptyState topic="courses" title="مفيش كورسات هنا لسه" /></div>
         : (
           <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((c) => <li key={c.id}><CourseCard course={c} busy={busy === c.id} onOpen={open} /></li>)}

@@ -63,7 +63,7 @@ export default function ActionMenu({ items, label = 'خيارات' }) {
       {open && createPortal(
         <div ref={menu} role="menu" aria-label={label} dir="rtl"
           style={{ position: 'fixed', left: pos.left, width: WIDTH, ...(pos.up ? { bottom: pos.bottom } : { top: pos.top }) }}
-          className="z-[70] rounded-2xl border border-ink-200 bg-white p-1.5 shadow-lift">
+          className="z-[70] rounded-2xl border border-ink-200 bg-white p-1.5 shadow-float">
           {shown.map(({ label: text, icon: Icon, onClick, danger, disabled }) => (
             <button key={text} type="button" role="menuitem" disabled={disabled} onClick={(e) => { hold(e); close(false); onClick() }}
               className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-semibold outline-none transition disabled:opacity-40 ${danger ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50' : 'text-ink-800 hover:bg-brand-50 focus:bg-brand-50'}`}>

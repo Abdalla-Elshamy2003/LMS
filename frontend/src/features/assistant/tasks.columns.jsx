@@ -26,7 +26,7 @@ function TaskCell({ task }) {
 
 /** Columns of the tasks table. `onStatus(task, status)` moves a task; `pending` locks the buttons while a change is saving. */
 export const taskColumns = ({ onStatus, pending }) => [
-  { key: 'title', header: 'المهمة', sortable: true, cell: (t) => <TaskCell task={t} /> },
+  { key: 'title', header: 'المهمة', primary: true, sortable: true, cell: (t) => <TaskCell task={t} /> },
   { key: 'priority', header: 'الأولوية', cell: (t) => <Tag tone={PRIORITIES[t.priority]?.tone}>{PRIORITIES[t.priority]?.label}</Tag> },
   { key: 'status', header: 'الحالة', cell: (t) => <Tag tone={TASK_STATUSES[t.status]?.tone}>{TASK_STATUSES[t.status]?.label || t.status}</Tag> },
   { key: 'dueDate', header: 'الموعد النهائي', sortable: true, className: 'whitespace-nowrap', cell: (t) => (t.dueDate ? <DueDate task={t} /> : '—') },

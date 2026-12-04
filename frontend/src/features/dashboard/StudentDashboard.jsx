@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
-import { BookOpen, Play } from 'lucide-react'
+import { ArrowLeft, BookOpen, Medal, Play, Sparkles, Trophy } from 'lucide-react'
 import { useResource } from '../../hooks/useResource'
-import { ProgressRing, Section, Skeleton } from '../../components/ui'
+import { HeroFact, ProgressRing, Section, Skeleton } from '../../components/ui'
 import LearningHub from '../../components/LearningHub'
 import StudentCatalog from '../student-catalog/StudentCatalog'
 import DashboardBanner from './DashboardBanner'
@@ -9,6 +9,7 @@ import TodayBoard, { TodayRow } from './TodayBoard'
 import { LEVEL_LABEL, STUDENT_RINGS, STUDENT_SHORTCUTS } from './dashboard.config'
 import { fmtCount, ringColors } from './chartTheme'
 import { useToday } from './useToday'
+import { hubCopy } from '../learning/hub/hub.config'
 
 /** The lesson to continue, read from the same `/learning` payload the library below uses. */
 function NextLessonRow({ learning }) {
@@ -28,14 +29,20 @@ export default function StudentDashboard({ user, data }) {
   const g = data?.gamification || {}
   const today = useToday()
   const learning = useResource('/learning')
-  const standing = [
-    d.rank != null && `ترتيبك ${fmtCount(d.rank)} من ${fmtCount(d.totalStudents)}`,
-    `${fmtCount(g.points || 0)} نقطة (${LEVEL_LABEL[g.level] || LEVEL_LABEL.BRONZE})`,
-  ].filter(Boolean).join(' · ')
+  const next = (learning.data || []).find((c) => c.nextLessonId)
 
   return (
     <div className="space-y-6">
-      <DashboardBanner user={user} description={standing} />
+      <DashboardBanner user={user} description={hubCopy('STUDENT').title}
+        actions={(
+          <Link to={next ? `/app/courses/${next.summary.id}?lesson=${next.nextLessonId}` : '/app/courses'} className="btn-primary">
+            <Play size={16} aria-hidden="true" /> {next ? 'كمّل تعلّمك' : 'استكشف الكورسات'} <ArrowLeft size={15} aria-hidden="true" />
+          </Link>
+        )}>
+        {d.rank != null && <HeroFact icon={Trophy} label="ترتيبك" value={`${fmtCount(d.rank)} من ${fmtCount(d.totalStudents)}`} />}
+        <HeroFact icon={Sparkles} label="نقاطك" value={`${fmtCount(g.points || 0)} نقطة`} />
+        <HeroFact icon={Medal} label="مستواك" value={LEVEL_LABEL[g.level] || LEVEL_LABEL.BRONZE} />
+      </DashboardBanner>
       <TodayBoard today={today}>
         <NextLessonRow learning={learning} />
       </TodayBoard>

@@ -11,7 +11,7 @@ import PaymentSubmissions from './PaymentSubmissions'
 const moneyCell = (value) => <Ltr>{fmtMoney(value)}</Ltr>
 
 const TEACHER_COLUMNS = [
-  { key: 'teacher', header: 'المدرس', sortable: true, cell: (t) => <span className="font-semibold text-ink-900">{t.teacher}</span> },
+  { key: 'teacher', header: 'المدرس', primary: true, sortable: true, cell: (t) => <span className="font-semibold text-ink-900">{t.teacher}</span> },
   { key: 'payments', header: 'عدد الدفعات', align: 'end', sortable: true, cell: (t) => fmtNum(t.payments) },
   { key: 'thisMonth', header: 'الشهر ده', align: 'end', sortable: true, sortValue: (t) => Number(t.thisMonth), cell: (t) => moneyCell(t.thisMonth) },
   { key: 'total', header: 'كله', align: 'end', sortable: true, sortValue: (t) => Number(t.total), cell: (t) => moneyCell(t.total) },
@@ -56,8 +56,8 @@ export default function PaymentsAdmin() {
 
       {totals?.teachers?.length > 0 && (
         <section className="space-y-3">
-          <h3 className="section-title">المحصّل لكل مدرس</h3>
-          <DataTable caption="المحصّل لكل مدرس" columns={TEACHER_COLUMNS} rows={totals.teachers} rowKey={(t) => t.teacher} dense />
+          <h2 className="section-title">المحصّل لكل مدرس</h2>
+          <DataTable caption="المحصّل لكل مدرس" columns={TEACHER_COLUMNS} rows={totals.teachers} rowKey={(t) => t.teacher} dense topic="payments" />
         </section>
       )}
     </div>

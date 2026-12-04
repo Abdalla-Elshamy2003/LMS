@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Paperclip, AlertTriangle, ListChecks, Send } from 'lucide-react'
+import { CheckCircle2, Paperclip, AlertTriangle, ListChecks, Send, Upload } from 'lucide-react'
 import api, { fileUrl } from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { useAuth } from '../../../lib/auth'
@@ -36,8 +36,11 @@ export default function SubmitHomeworkModal({ assignment, onClose }) {
     } catch (e) { setErr(apiErrorMessage(e, 'تعذّر التسليم. إجابتك والملفات المرفوعة محفوظة للمحاولة مرة أخرى.')) }
     finally { setSaving(false); setProgress('') }
   }
-  return <Modal open wide title={'تسليم · ' + assignment.title} onClose={() => !saving && onClose()}>
-    {receipt ? <div className="py-6 text-center"><CheckCircle2 size={56} className="mx-auto text-emerald-600" /><h3 className="mt-4 text-xl font-extrabold">وصل واجبك بنجاح</h3><p className="mt-3 text-sm text-ink-500">رقم التسليم: {receipt.id} · {new Date(receipt.submittedAt).toLocaleString('ar-EG')}</p><p className="mt-2 text-sm text-ink-500">{receipt.files?.length ? `${receipt.files.length} ملف مرفق` : 'إجابة نصية'}{receipt.text && receipt.files?.length ? ' + إجابة نصية' : ''}</p><p className="mt-3 text-sm">{receipt.status === 'LATE' ? `تم قبول التسليم وتسجيله متأخراً${assignment.latePenaltyPercent ? ` (قد يُطبَّق خصم ${assignment.latePenaltyPercent}٪ لكل يوم تأخير)` : ''}.` : 'واجبك الآن بانتظار تصحيح المدرس. ستصلك درجتك وملاحظاته هنا.'}</p><button onClick={onClose} className="btn-primary mt-6">العودة لواجباتي</button></div> : <div className="space-y-4">
+  const footer = receipt
+    ? <button onClick={onClose} className="btn-primary">العودة لواجباتي</button>
+    : <><button onClick={submit} disabled={saving || (left?.late && !assignment.allowLate)} className="btn-primary"><Send size={15} /> {saving ? 'جارٍ التسليم...' : 'تأكيد تسليم الواجب'}</button><button disabled={saving} onClick={onClose} className="btn-ghost">أكمل لاحقاً</button></>
+  return <Modal open wide icon={Upload} tone="mint" title={'تسليم · ' + assignment.title} onClose={() => !saving && onClose()} footer={footer}>
+    {receipt ? <div className="py-6 text-center"><CheckCircle2 size={56} className="mx-auto text-emerald-600" /><h3 className="mt-4 text-xl font-extrabold">وصل واجبك بنجاح</h3><p className="mt-3 text-sm text-ink-500">رقم التسليم: {receipt.id} · {new Date(receipt.submittedAt).toLocaleString('ar-EG')}</p><p className="mt-2 text-sm text-ink-500">{receipt.files?.length ? `${receipt.files.length} ملف مرفق` : 'إجابة نصية'}{receipt.text && receipt.files?.length ? ' + إجابة نصية' : ''}</p><p className="mt-3 text-sm">{receipt.status === 'LATE' ? `تم قبول التسليم وتسجيله متأخراً${assignment.latePenaltyPercent ? ` (قد يُطبَّق خصم ${assignment.latePenaltyPercent}٪ لكل يوم تأخير)` : ''}.` : 'واجبك الآن بانتظار تصحيح المدرس. ستصلك درجتك وملاحظاته هنا.'}</p></div> : <div className="space-y-4">
       <div className="rounded-2xl bg-ink-50 p-4"><p className="text-sm font-bold">المطلوب منك</p><p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-ink-600">{assignment.description || 'أجب عن أسئلة الواجب وأرفق خطوات الحل.'}</p><p className="mt-2 text-xs text-ink-500">الدرجة: {assignment.maxScore} · الموعد: {assignment.deadline ? new Date(assignment.deadline).toLocaleString('ar-EG') : 'بدون موعد نهائي'}</p>{assignment.fileKey && <a className="btn-soft mt-3" href={fileUrl(assignment.fileKey)} target="_blank" rel="noreferrer"><Paperclip size={15} /> ملف الأسئلة</a>}</div>
       {assignment.rubric?.length > 0 && <div className="rounded-2xl border border-brand-100 p-4"><p className="inline-flex items-center gap-1.5 text-sm font-bold"><ListChecks size={16} className="text-brand-600" /> كيف سيُصحَّح واجبك</p><ul className="mt-2 space-y-1 text-xs leading-6 text-ink-600">{assignment.rubric.map(c => <li key={c.id} className="flex justify-between gap-2"><span>{c.title}{c.description ? <span className="text-ink-500"> · {c.description}</span> : ''}</span><b className="shrink-0">{c.maxPoints}</b></li>)}</ul></div>}
       {assignment.myStatus === 'RETURNED' && assignment.myFeedback && <p className="rounded-xl bg-grape-50 p-3 text-sm leading-7 text-grape-900"><b>مدرسك طلب تعديل:</b> {assignment.myFeedback}</p>}
@@ -47,7 +50,6 @@ export default function SubmitHomeworkModal({ assignment, onClose }) {
       <p className="text-xs leading-6 text-ink-500">النص يُحفظ مؤقتاً في علامة التبويب دي. التسليم الجديد يستبدل السابق قبل التصحيح، ويصلك رقم استلام فور وصوله.</p>
       {saving && <p role="status" className="text-sm text-brand-700">{progress || 'جارٍ التسليم...'}</p>}
       {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</p>}
-      <div className="flex justify-end gap-2"><button disabled={saving} onClick={onClose} className="btn-ghost">أكمل لاحقاً</button><button onClick={submit} disabled={saving || (left?.late && !assignment.allowLate)} className="btn-primary"><Send size={15} /> {saving ? 'جارٍ التسليم...' : 'تأكيد تسليم الواجب'}</button></div>
     </div>}
   </Modal>
 }

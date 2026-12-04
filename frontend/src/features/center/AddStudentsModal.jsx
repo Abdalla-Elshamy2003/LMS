@@ -30,8 +30,13 @@ export default function AddStudentsModal({ groups, initialGroup, onClose, onAdde
   const error = emptyError || save.error
 
   return (
-    <Modal open onClose={onClose} title="إضافة طلاب لمجموعة" wide>
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} title="إضافة طلاب لمجموعة" icon={UserPlus} wide
+      footer={(
+        <SubmitButton form="center-add-students-form" pending={save.pending} disabled={!group} className="w-full sm:w-auto">
+          <UserPlus size={17} aria-hidden="true" /> ضيف {rows.length ? num(rows.length) : ''} طالب
+        </SubmitButton>
+      )}>
+      <form id="center-add-students-form" onSubmit={submit} className="space-y-4">
         <div>
           <Field label="المجموعة">
             {(p) => (
@@ -46,14 +51,13 @@ export default function AddStudentsModal({ groups, initialGroup, onClose, onAdde
           {(p) => <textarea {...p} rows={9} className="input leading-8" value={text} onChange={(e) => setText(e.target.value)} placeholder={PLACEHOLDER} />}
         </Field>
         {rows.length > 0 && (
-          <ul aria-label="الطلاب اللي هيتضافوا" className="max-h-40 space-y-1 overflow-y-auto rounded-2xl bg-ink-50 p-3 text-xs text-ink-700">
+          <ul aria-label="الطلاب اللي هيتضافوا" className="space-y-1 rounded-2xl bg-ink-50 p-3 text-xs text-ink-700">
             {rows.map((r, i) => (
               <li key={i}><b className="font-semibold text-ink-900">{r.name}</b>{r.phone && <> · <Phone value={r.phone} /></>}{r.parentPhone && <> · <Phone value={r.parentPhone} /></>}</li>
             ))}
           </ul>
         )}
         {error && <Notice tone="danger">{error}</Notice>}
-        <SubmitButton pending={save.pending} disabled={!group}><UserPlus size={17} aria-hidden="true" /> ضيف {rows.length ? num(rows.length) : ''} طالب</SubmitButton>
       </form>
     </Modal>
   )

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { Award } from 'lucide-react'
 import api from '../../../lib/api'
 import { useResource, useAction } from '../../../hooks/useResource'
 import { Field, Modal } from '../../../components/ui'
@@ -18,8 +19,14 @@ export default function IssueCertificateModal({ student, onClose, onIssued }) {
   }
 
   return (
-    <Modal open onClose={onClose} title={`إصدار شهادة — ${student.fullName}`}>
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} icon={Award} tone="sun" title={`إصدار شهادة — ${student.fullName}`}
+      footer={(
+        <>
+          <button type="submit" form="issue-certificate-form" disabled={issue.pending} className="btn-primary">{issue.pending ? 'جارٍ الإصدار...' : 'إصدار الشهادة'}</button>
+          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+        </>
+      )}>
+      <form id="issue-certificate-form" onSubmit={submit} className="space-y-4">
         <Field label="الكورس (اختياري)">
           {(p) => (
             <select {...p} className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
@@ -36,10 +43,6 @@ export default function IssueCertificateModal({ student, onClose, onIssued }) {
           )}
         </Field>
         {issue.error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{issue.error}</p>}
-        <div className="flex flex-wrap justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-          <button type="submit" disabled={issue.pending} className="btn-primary">{issue.pending ? 'جارٍ الإصدار...' : 'إصدار الشهادة'}</button>
-        </div>
       </form>
     </Modal>
   )

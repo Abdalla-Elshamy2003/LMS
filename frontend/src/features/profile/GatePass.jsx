@@ -6,10 +6,18 @@ import { qrDataUrl } from '../../lib/qr'
 import { studentVerifyUrl } from '../student-verification/studentVerificationApi'
 import { fmtDateTime } from '../../lib/format'
 import { Tag } from '../../components/ui'
+import DataTable from '../_shared/DataTable'
 import InfoItem from './InfoItem'
 
 const DIRECTION = { IN: { label: 'دخول', tone: 'success' }, OUT: { label: 'خروج', tone: 'warning' } }
 const directionOf = (d) => DIRECTION[d] || DIRECTION.OUT
+
+const HISTORY_COLUMNS = [
+  { key: 'direction', header: 'الحركة', primary: true, cell: (h) => <Tag tone={directionOf(h.direction).tone}>{directionOf(h.direction).label}</Tag> },
+  // With several teachers, each entry says whose class it was.
+  { key: 'teacher', header: 'الحصة', cell: (h) => h.teacher || '—' },
+  { key: 'at', header: 'الوقت', cell: (h) => fmtDateTime(h.at) },
+]
 
 /**
  * The student's personal entry/exit pass. The QR encodes the public /student/verify/<token> URL so
@@ -41,45 +49,34 @@ export default function GatePass() {
   const last = pass.lastDirection && directionOf(pass.lastDirection)
 
   return (
-    <section className="card grid gap-6 p-5 sm:p-6 lg:grid-cols-[260px_1fr]">
-      <div className="text-center">
-        <div className="mx-auto max-w-[260px] rounded-2xl border border-ink-200 bg-white p-4">
-          {qr ? <img src={qr} alt="كود الدخول الخاص بك" width="220" height="220" className="mx-auto w-full max-w-[220px]" /> : <div className="skeleton mx-auto aspect-square w-full max-w-[220px]" aria-hidden="true" />}
-        </div>
-        <p className="mt-3 text-xs leading-6 text-ink-500">اعرض الكود ده عند الدخول والخروج.<br />كود ثابت خاص بيك.</p>
-        {qr && <a href={qr} download={`gate-pass-${pass.code}.png`} className="btn-soft mt-3 w-full"><QrCode size={16} aria-hidden="true" />تحميل الكود</a>}
-      </div>
-
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="section-title">كارت الدخول</h3>
-          <Tag><bdi dir="ltr">{pass.code}</bdi></Tag>
-          {last && <Tag tone={last.tone}>آخر حركة: {last.label} · {fmtDateTime(pass.lastAt)}</Tag>}
+    <div className="space-y-3">
+      <section className="card grid gap-6 p-5 sm:p-6 lg:grid-cols-[260px_1fr]">
+        <div className="text-center">
+          <div className="mx-auto max-w-[260px] rounded-2xl border border-ink-200 bg-white p-4">
+            {qr ? <img src={qr} alt="كود الدخول الخاص بك" width="220" height="220" className="mx-auto w-full max-w-[220px]" /> : <div className="skeleton mx-auto aspect-square w-full max-w-[220px]" aria-hidden="true" />}
+          </div>
+          <p className="mt-3 text-xs leading-6 text-ink-500">اعرض الكود ده عند الدخول والخروج.<br />كود ثابت خاص بيك.</p>
+          {qr && <a href={qr} download={`gate-pass-${pass.code}.png`} className="btn-soft mt-3 w-full"><QrCode size={16} aria-hidden="true" />تحميل الكود</a>}
         </div>
 
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-          <InfoItem icon={UserRound} label="الاسم" value={pass.fullName} />
-          <InfoItem icon={GraduationCap} label="الصف" value={pass.grade || pass.gradeLevel || '—'} />
-          <InfoItem icon={BookOpen} label="المدرسة" value={pass.school || '—'} />
-          <InfoItem icon={Phone} label="رقم الهاتف" value={pass.phone || '—'} ltr={Boolean(pass.phone)} />
-        </dl>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="section-title">كارت الدخول</h2>
+            <Tag><bdi dir="ltr">{pass.code}</bdi></Tag>
+            {last && <Tag tone={last.tone}>آخر حركة: {last.label} · {fmtDateTime(pass.lastAt)}</Tag>}
+          </div>
 
-        <h4 className="mt-6 text-sm font-bold text-ink-800">آخر حركات الدخول والخروج</h4>
-        {history.length === 0
-          ? <p className="muted mt-2">لسه مفيش حركات مسجّلة.</p>
-          : (
-            <ul className="mt-2 divide-y divide-ink-100 rounded-xl border border-ink-200">
-              {history.slice(0, 6).map((h) => (
-                <li key={h.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs">
-                  <span className={`font-bold ${h.direction === 'IN' ? 'text-emerald-700' : 'text-amber-700'}`}>{directionOf(h.direction).label}</span>
-                  {/* With several teachers, each entry says whose class it was. */}
-                  {h.teacher && <span className="min-w-0 flex-1 truncate text-center font-semibold text-ink-700">{h.teacher}</span>}
-                  <span className="text-ink-600">{fmtDateTime(h.at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-      </div>
-    </section>
+          <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+            <InfoItem icon={UserRound} label="الاسم" value={pass.fullName} />
+            <InfoItem icon={GraduationCap} label="الصف" value={pass.grade || pass.gradeLevel || '—'} />
+            <InfoItem icon={BookOpen} label="المدرسة" value={pass.school || '—'} />
+            <InfoItem icon={Phone} label="رقم الهاتف" value={pass.phone || '—'} ltr={Boolean(pass.phone)} />
+          </dl>
+        </div>
+      </section>
+      <h2 className="section-title pt-2">آخر حركات الدخول والخروج</h2>
+      <DataTable caption="آخر حركات الدخول والخروج" columns={HISTORY_COLUMNS} rows={history.slice(0, 6)} topic="attendance"
+        empty={{ title: 'لسه مفيش حركات مسجّلة.' }} dense maxHeight={null} />
+    </div>
   )
 }

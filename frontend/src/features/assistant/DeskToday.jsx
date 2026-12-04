@@ -1,6 +1,6 @@
 import api from '../../lib/api'
 import { useAction, useResource } from '../../hooks/useResource'
-import { PageHeader, Resource, Skeleton, SkeletonList } from '../../components/ui'
+import { Resource, Skeleton, SkeletonList } from '../../components/ui'
 import { Notice } from '../_shared'
 import DeskCounts from './DeskCounts'
 import DeskLists from './DeskLists'
@@ -14,7 +14,6 @@ export default function DeskToday({ user, onTab }) {
 
   return (
     <>
-      <PageHeader title={`أهلاً ${user.fullName}`} description="ده اللي مستنّي حد النهاردة." />
       <Resource resource={desk} skeleton={LOADING}>
         {(data) => (
           <div className="space-y-5">

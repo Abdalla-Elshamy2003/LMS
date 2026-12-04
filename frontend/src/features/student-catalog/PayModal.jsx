@@ -33,7 +33,18 @@ export default function PayModal({ course, plan, payment, teacher, platform, onP
     <button type="button" onClick={onHaveCode} className={className}><KeyRound size={15} aria-hidden="true" /> {label}</button>
   )
   return (
-    <Modal open onClose={onClose} title={plan ? 'طلب الاشتراك اتبعت — فاضل الدفع' : 'الكورس اتضاف لحسابك — فاضل الدفع'}>
+    <Modal open onClose={onClose} icon={Wallet} title={plan ? 'طلب الاشتراك اتبعت — فاضل الدفع' : 'الكورس اتضاف لحسابك — فاضل الدفع'}
+      footer={viaPlatform ? (
+        <>
+          <button type="button" onClick={() => onPayNow(plan)} className="btn-primary"><Wallet size={16} aria-hidden="true" /> ادفع دلوقتي</button>
+          {codeButton('btn-ghost', 'معايا كود اشتراك')}
+        </>
+      ) : (
+        <>
+          {codeButton('btn-primary', 'معايا الكود')}
+          <button type="button" onClick={onClose} className="btn-ghost">بعدين</button>
+        </>
+      )}>
       <div className="space-y-4">
         <div className="rounded-xl bg-brand-50 p-4">
           <p className="font-bold text-ink-900">{plan ? `اشتراك ${planLabel(plan)}` : course.title}</p>
@@ -54,8 +65,6 @@ export default function PayModal({ course, plan, payment, teacher, platform, onP
               </ul>
               <p className="mt-2 text-xs leading-6 text-ink-600">بتختار المدة وطريقة الدفع وبتطلعلك فاتورة برقم — بكود فوري تدفع بيه في أي فرع، أو برقم التحويل.</p>
             </div>
-            <button type="button" onClick={() => onPayNow(plan)} className="btn-primary btn-lg w-full"><Wallet size={16} aria-hidden="true" /> ادفع دلوقتي</button>
-            {codeButton('btn-ghost w-full', 'معايا كود اشتراك')}
           </>
         ) : (
           <>
@@ -77,10 +86,6 @@ export default function PayModal({ course, plan, payment, teacher, platform, onP
               <li>المدرس هيبعتلك <b>كود اشتراك</b> — اكتبه هنا و{plan ? 'الاشتراك يبدأ' : 'الكورس يتفتح'} على طول.</li>
               <li>أو المدرس يفعّله من عنده، ويوصلك إشعار.</li>
             </ol>
-            <div className="flex gap-2">
-              {codeButton('btn-primary flex-1', 'معايا الكود')}
-              <button type="button" onClick={onClose} className="btn-ghost">بعدين</button>
-            </div>
           </>
         )}
       </div>

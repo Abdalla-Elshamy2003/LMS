@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Trash2, Users } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { Tag } from '../../components/ui'
 import { fmtNum } from '../../lib/format'
 import { DataTable, Ltr } from '../_shared'
@@ -9,7 +9,7 @@ import StudentAccountForm from './StudentAccountForm'
 const SHARED_HINT = 'الطالب بيدخل بحسابه اللي مشترك بيه مع مدرس تاني، وكلمة المرور بيغيّرها هو'
 
 const COLUMNS = [
-  { key: 'fullName', header: 'الطالب', sortable: true, cell: (s) => <span className="font-semibold text-ink-900">{s.fullName}</span> },
+  { key: 'fullName', header: 'الطالب', primary: true, sortable: true, cell: (s) => <span className="font-semibold text-ink-900">{s.fullName}</span> },
   {
     key: 'username', header: 'اسم المستخدم',
     cell: (s) => (
@@ -39,9 +39,9 @@ export default function StudentsTab({ students, courses, busy, onSave, onRemove 
       <StudentAccountForm account={account} setAccount={setAccount} editing={editing} courses={courses} busy={busy}
         onSubmit={() => onSave(account, editing, reset)} onCancel={reset} />
       <div className="min-w-0 space-y-3">
-        <h3 className="section-title">حسابات الطلاب <span className="tabular text-sm font-normal text-ink-500">({fmtNum(students.length)})</span></h3>
+        <h2 className="section-title">حسابات الطلاب <span className="tabular text-sm font-normal text-ink-500">({fmtNum(students.length)})</span></h2>
         <DataTable caption="حسابات الطلاب" columns={COLUMNS} rows={students} minWidth="min-w-[460px]" actionsLabel={(s) => `خيارات حساب ${s.fullName}`}
-          empty={{ icon: Users, title: 'لا توجد حسابات طلاب بعد', hint: 'ابدأ بإضافة أول طالب للمستر من النموذج المجاور.' }}
+          topic="students" empty={{ title: 'لا توجد حسابات طلاب بعد', hint: 'ابدأ بإضافة أول طالب للمستر من النموذج المجاور.' }}
           rowActions={(s) => [
             { label: 'تعديل الإتاحة', icon: Pencil, onClick: () => edit(s) },
             { label: 'حذف الحساب', icon: Trash2, danger: true, disabled: busy, onClick: () => remove(s) },

@@ -3,9 +3,11 @@ import { BookMarked, Building2, Download, HandCoins, Wallet } from 'lucide-react
 import api from '../../lib/api'
 import { downloadCsv } from '../../lib/csv'
 import { useResource } from '../../hooks/useResource'
+import PageHero from '../../components/shell/PageHero'
 import { Resource, Skeleton, Spinner, StatTile } from '../../components/ui'
+import DataTable from '../_shared/DataTable'
 import AccountsTable from './AccountsTable'
-import { ActionNotice, Code, Money, Notice, Panel, TogglePill } from './centerUi'
+import { ActionNotice, Code, Money, TogglePill } from './centerUi'
 import { useDeskAction } from './useDeskAction'
 import { cairoToday, fmtDay, num, shiftDay } from './centerUtils'
 
@@ -37,10 +39,31 @@ export default function CenterAccounts() {
     setRange(index === 0 ? [e.target.value, range[1]] : [range[0], e.target.value])
   }
   const collect = (u) => desk.run({ key: u.attendanceId, call: () => api.put(`/center/attendance/${u.attendanceId}/paid`, { paid: true }), fail: 'تعذّر الحفظ' })
+  const unpaidColumns = [
+    {
+      key: 'student', header: 'الطالب', primary: true,
+      cell: (u) => <p className="font-semibold text-ink-900">{u.studentName} <Code className="text-xs font-normal text-ink-600">{u.code}</Code></p>,
+    },
+    { key: 'group', header: 'المدرس والمجموعة', cell: (u) => <span className="text-xs text-ink-600">{u.teacherName} · {u.groupName}</span> },
+    { key: 'date', header: 'اليوم', cell: (u) => <span className="text-xs text-ink-600">{fmtDay(u.date)}</span> },
+    { key: 'amount', header: 'المبلغ', cell: (u) => <Money value={u.amount} className="font-bold text-amber-800" /> },
+    {
+      key: 'collect', header: <span className="sr-only">استلام</span>, align: 'end',
+      cell: (u) => {
+        const collecting = desk.busyKey === u.attendanceId
+        return (
+          <button type="button" disabled={collecting} onClick={() => collect(u)} className="btn-soft px-4">
+            {collecting ? <Spinner className="h-4 w-4" /> : <HandCoins size={16} aria-hidden="true" />} استلمت
+          </button>
+        )
+      },
+    },
+  ]
   const exportCsv = () => downloadCsv(`center-accounts-${range[0]}-${range[1]}.csv`, CSV_HEADERS, [...data.teachers, data.generalBooks, data.totals].map(csvRow))
 
   return (
     <div className="space-y-5">
+      <PageHero actions={data && <button type="button" onClick={exportCsv} className="btn-ghost"><Download size={16} aria-hidden="true" /> Excel</button>} />
       <div className="card flex flex-wrap items-end gap-x-4 gap-y-3 p-3 sm:p-4">
         <div role="group" aria-label="الفترة" className="flex flex-wrap gap-2">
           {PRESETS.map((p) => <TogglePill key={p.key} pressed={preset === p.key} onClick={() => pick(p)}>{p.label}</TogglePill>)}
@@ -53,7 +76,6 @@ export default function CenterAccounts() {
             <input type="date" className="input w-auto" value={range[1]} min={range[0]} max={today} onChange={setBound(1)} />
           </label>
         </div>
-        {data && <button type="button" onClick={exportCsv} className="btn-ghost ms-auto"><Download size={16} aria-hidden="true" /> Excel</button>}
       </div>
 
       <ActionNotice notice={desk.notice} />
@@ -67,31 +89,16 @@ export default function CenterAccounts() {
               <StatTile icon={BookMarked} tone="mint" label="دخل الكتب" value={t.booksIncome} format={asMoney} hint={`${num(t.booksDelivered)} كتاب اتسلم`} />
             </div>
 
-            <Panel title="حساب كل مدرس" flush>
+            <section className="space-y-3" aria-labelledby="accounts-teachers">
+              <h2 id="accounts-teachers" className="section-title">حساب كل مدرس</h2>
               <AccountsTable teachers={teachers} generalBooks={generalBooks} totals={t} />
-            </Panel>
+            </section>
 
-            <Panel title={`لسه متحصّلش (${num(unpaid.length)})`}>
-              {unpaid.length === 0 ? <Notice tone="success">كله دفع في الفترة دي.</Notice> : (
-                <ul className="divide-y divide-ink-100">
-                  {unpaid.map((u) => {
-                    const collecting = desk.busyKey === u.attendanceId
-                    return (
-                      <li key={u.attendanceId} className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                        <div className="min-w-0 flex-1 basis-48">
-                          <p className="font-semibold text-ink-900">{u.studentName} <Code className="text-xs font-normal text-ink-600">{u.code}</Code></p>
-                          <p className="text-xs text-ink-600">{u.teacherName} · {u.groupName} · {fmtDay(u.date)}</p>
-                        </div>
-                        <Money value={u.amount} className="font-bold text-amber-800" />
-                        <button type="button" disabled={collecting} onClick={() => collect(u)} className="btn-soft px-4">
-                          {collecting ? <Spinner className="h-4 w-4" /> : <HandCoins size={16} aria-hidden="true" />} استلمت
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </Panel>
+            <section className="space-y-3" aria-labelledby="accounts-unpaid">
+              <h2 id="accounts-unpaid" className="section-title">لسه متحصّلش ({num(unpaid.length)})</h2>
+              <DataTable caption="لسه متحصّلش" columns={unpaidColumns} rows={unpaid} rowKey={(u) => u.attendanceId} topic="payments"
+                empty={{ title: 'كله دفع في الفترة دي.' }} />
+            </section>
           </div>
         )}
       </Resource>

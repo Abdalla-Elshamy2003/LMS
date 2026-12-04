@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Trash2, CheckCircle2, ImagePlus, X } from 'lucide-react'
+import { Plus, Pencil, Trash2, CheckCircle2, ImagePlus, X } from 'lucide-react'
 import api, { fileUrl } from '../../lib/api'
 import { Modal } from '../../components/ui'
 import { apiErrorMessage } from '../../lib/apiError'
@@ -34,7 +34,8 @@ export default function QuestionEditor({ question, onClose, onSaved }) {
     try { const r = question ? await api.put(`/exams/questions/${question.id}`, body) : await api.post('/exams/questions', body); onSaved(r.data) }
     catch (e) { setErr(apiErrorMessage(e, 'تعذّر حفظ السؤال')) } finally { setSaving(false) }
   }
-  return <Modal open onClose={onClose} title={question ? 'تعديل سؤال' : 'سؤال جديد في البنك'} wide>
+  return <Modal open onClose={onClose} icon={question ? Pencil : Plus} title={question ? 'تعديل سؤال' : 'سؤال جديد في البنك'} wide
+    footer={<><button onClick={save} disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : question ? 'حفظ التعديل' : 'إضافة للبنك'}</button><button onClick={onClose} className="btn-ghost">إلغاء</button></>}>
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="sm:col-span-2"><label className="label">نوع السؤال</label><div className="flex flex-wrap gap-1.5">{TYPES.map(([k, v]) => <button key={k} type="button" onClick={() => setType(k)} className={`chip border ${form.type === k ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600'}`}>{v}</button>)}</div></div>
@@ -46,7 +47,7 @@ export default function QuestionEditor({ question, onClose, onSaved }) {
         {form.imageKey ? <div className="relative inline-block">
           <img src={fileUrl(form.imageKey)} alt="صورة السؤال" className="max-h-56 rounded-xl border border-ink-200" />
           <button type="button" aria-label="إزالة الصورة" onClick={() => setForm(f => ({ ...f, imageKey: '' }))}
-            className="absolute end-2 top-2 rounded-lg bg-white/90 p-1.5 text-ink-500 shadow hover:text-rose-600"><X size={15} /></button>
+            className="absolute end-2 top-2 rounded-lg bg-white/90 p-1.5 text-ink-500 ring-1 ring-ink-200 hover:text-rose-600"><X size={15} /></button>
         </div> : <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ink-300 p-5 text-sm text-ink-500 hover:bg-ink-50">
           <ImagePlus size={18} /> {uploading ? 'جارٍ رفع الصورة…' : 'اختر صورة (PNG / JPG / WEBP)'}
           <input type="file" className="hidden" accept=".png,.jpg,.jpeg,.webp" disabled={uploading}
@@ -71,7 +72,6 @@ export default function QuestionEditor({ question, onClose, onSaved }) {
       <div><label className="label">شرح الإجابة (يظهر للطالب في المراجعة)</label><textarea dir="auto" className="input" rows={2} value={form.explanation} onChange={set('explanation')} placeholder="لماذا هذه هي الإجابة الصحيحة؟" /></div>
       {question?.usedInExams > 0 && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">هذا السؤال مستخدم في {question.usedInExams} امتحان. التعديل مرفوض إذا كان أحدها قد بدأ فيه طلاب.</p>}
       {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</p>}
-      <div className="flex justify-end gap-2"><button onClick={onClose} className="btn-ghost">إلغاء</button><button onClick={save} disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : question ? 'حفظ التعديل' : 'إضافة للبنك'}</button></div>
     </div>
   </Modal>
 }

@@ -14,16 +14,18 @@ export default function DeleteCourseModal({ open, course, onClose, onDeleted, fa
     fail, fallback: 'تعذّر حذف الكورس', onError: onClose, onSuccess: () => onDeleted(),
   })
   return (
-    <Modal open={open} onClose={onClose} title={`حذف ${course?.title || 'الكورس'}؟`}>
+    <Modal open={open} onClose={onClose} title={`حذف ${course?.title || 'الكورس'}؟`} icon={Trash2} tone="danger"
+      footer={(
+        <>
+          <PendingButton type="button" pending={remove.pending} icon={Trash2} onClick={() => remove.run()} className="btn-danger">احذف الكورس</PendingButton>
+          <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
+        </>
+      )}>
       <div className="space-y-4 text-sm leading-7 text-ink-700">
         <p>الكورس هيختفي من صفحة المدرس والموقع ولوحة التحكم ولوحة المدرس، والأكواد اللي لسه متستخدمتش هتتلغي.</p>
         {course?.students > 0
           ? <Notice tone="danger">فيه {fmtNum(course.students)} طالب مشترك فيه هيفقدوا الوصول ليه. لو عايزهم يفضلوا شايفينه، اخفيه بدل ما تحذفه.</Notice>
           : <Notice tone="info">مفيش طلاب مشتركين فيه دلوقتي.</Notice>}
-        <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
-          <PendingButton type="button" pending={remove.pending} icon={Trash2} onClick={() => remove.run()} className="btn-danger">احذف الكورس</PendingButton>
-        </div>
       </div>
     </Modal>
   )

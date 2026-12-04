@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Clock, RefreshCw } from 'lucide-react'
+import { Clock, QrCode, RefreshCw } from 'lucide-react'
 import api from '../../lib/api'
 import { qrDataUrl } from '../../lib/qr'
 import { fmtNum } from '../../lib/format'
@@ -28,7 +28,8 @@ export default function QrModal({ session, onClose }) {
   useEffect(() => { const id = setInterval(() => setLeft((l) => (l > 0 ? l - 1 : 0)), 1000); return () => clearInterval(id) }, [qr])
 
   return (
-    <Modal open onClose={onClose} title={`رمز الحضور — ${session.title}`}>
+    <Modal open onClose={onClose} title={`رمز الحضور — ${session.title}`} icon={QrCode} tone="mint"
+      footer={qr && <PendingButton type="button" pending={rotate.pending} icon={RefreshCw} className="btn-soft" onClick={() => rotate.run()}>تحديث الرمز</PendingButton>}>
       {!qr && rotate.error && <ErrorState message={rotate.error} onRetry={rotate.run} />}
       {!qr && !rotate.error && <PageLoader />}
       {qr && (
@@ -41,10 +42,7 @@ export default function QrModal({ session, onClose }) {
           <p className="mt-4 font-semibold text-ink-900">امسح الرمز بكاميرا هاتفك لتسجيل الحضور</p>
           <p className="mt-1 text-sm text-ink-600">رمز ديناميكي يتغيّر كل دقيقتين لمنع الغش</p>
           {rotate.error && <p role="alert" className="mt-2 text-sm font-semibold text-rose-700">{rotate.error}</p>}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-            <Tag tone={left > 20 ? 'success' : 'danger'} icon={Clock}><span className="tabular">{fmtNum(left)}</span> ثانية</Tag>
-            <PendingButton type="button" pending={rotate.pending} icon={RefreshCw} className="btn-ghost" onClick={() => rotate.run()}>تحديث الرمز</PendingButton>
-          </div>
+          <Tag tone={left > 20 ? 'success' : 'danger'} icon={Clock} className="mt-4"><span className="tabular">{fmtNum(left)}</span> ثانية</Tag>
         </div>
       )}
     </Modal>

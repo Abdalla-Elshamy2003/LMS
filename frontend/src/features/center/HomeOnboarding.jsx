@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
-import { Panel } from './centerUi'
+import { Section } from '../../components/ui'
 
 const STEPS = [
   { to: '/app/center/teachers', title: 'ضيف المدرسين', text: 'اسم المدرس ومادته ونسبة السنتر من الحصة.' },
@@ -13,7 +13,7 @@ const STEPS = [
 /** A new center has no teachers yet: the five steps that set it up, in the order they are done. */
 export default function HomeOnboarding() {
   return (
-    <Panel title="يلا نجهّز السنتر في ٥ خطوات" description="ابدأ بالمدرسين، والباقي هيمشي ورا بعضه." className="max-w-3xl">
+    <Section title="يلا نجهّز السنتر في ٥ خطوات" description="ابدأ بالمدرسين، والباقي هيمشي ورا بعضه." className="max-w-3xl">
       <ol className="divide-y divide-ink-100">
         {STEPS.map(({ to, title, text }, i) => (
           <li key={title}>
@@ -30,6 +30,6 @@ export default function HomeOnboarding() {
           </li>
         ))}
       </ol>
-    </Panel>
+    </Section>
   )
 }

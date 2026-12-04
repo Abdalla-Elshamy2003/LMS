@@ -1,4 +1,4 @@
-import { ThumbsUp, TrendingDown, Lightbulb } from 'lucide-react'
+import { ThumbsUp, TrendingDown, Lightbulb, Sparkles } from 'lucide-react'
 import { useResource } from '../../hooks/useResource'
 import { ErrorState, Modal, Spinner } from '../../components/ui'
 
@@ -27,7 +27,7 @@ function InsightGroup({ icon: Icon, title, tint, items }) {
 export default function AiInsightModal({ studentId, studentName, onClose }) {
   const insight = useResource(`/students/${studentId}/ai-insight`)
   return (
-    <Modal open onClose={onClose} title={`تحليل الأداء بالذكاء الاصطناعي — ${studentName}`} wide>
+    <Modal open onClose={onClose} title={`تحليل الأداء بالذكاء الاصطناعي — ${studentName}`} icon={Sparkles} tone="grape" wide>
       {insight.loading ? (
         <div className="flex flex-col items-center gap-3 py-10">
           <Spinner className="h-8 w-8" />

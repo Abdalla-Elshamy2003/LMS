@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { CheckCircle2, NotebookPen } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtDateTime, fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
@@ -16,7 +16,7 @@ function FollowUp({ note }) {
 }
 
 const noteColumns = ({ onResolve, pending }) => [
-  { key: 'studentName', header: 'الطالب', sortable: true, cell: (n) => <Link to={`/app/students/${n.studentId}`} className="font-semibold text-brand-700 hover:underline">{n.studentName}</Link> },
+  { key: 'studentName', header: 'الطالب', primary: true, sortable: true, cell: (n) => <Link to={`/app/students/${n.studentId}`} className="font-semibold text-brand-700 hover:underline">{n.studentName}</Link> },
   { key: 'kind', header: 'النوع', cell: (n) => <Tag tone="brand">{NOTE_KINDS[n.kind] || n.kind}</Tag> },
   { key: 'followUpOn', header: 'موعد المتابعة', sortable: true, className: 'whitespace-nowrap', cell: (n) => <FollowUp note={n} /> },
   { key: 'body', header: 'الملاحظة', cell: (n) => <p className="min-w-[240px] max-w-lg whitespace-normal leading-relaxed">{n.body}</p> },
@@ -45,7 +45,7 @@ export default function OpenNotes() {
       </div>
       <Notice tone="danger">{resolve.error}</Notice>
       <DataTable caption="المتابعات المفتوحة" columns={noteColumns({ onResolve: resolve.run, pending: resolve.pending })} rows={notes.data || []}
-        loading={notes.loading} error={notes.error} onRetry={notes.reload} empty={{ icon: NotebookPen, title: 'مفيش متابعات مفتوحة' }} />
+        loading={notes.loading} error={notes.error} onRetry={notes.reload} topic="messages" empty={{ title: 'مفيش متابعات مفتوحة' }} />
     </div>
   )
 }

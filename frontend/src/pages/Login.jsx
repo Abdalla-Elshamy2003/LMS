@@ -17,7 +17,7 @@ const METHODS = [
   { id: 'password', label: 'اسم المستخدم وكلمة المرور', lead: 'ادخل ببيانات حسابك: طالب، مدرس، سنتر، أو إدارة.' },
 ]
 const HEAD_OFFICE_ROLES = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER']
-const TAB = { on: 'bg-white text-brand-800 shadow-soft', off: 'text-ink-600 hover:text-ink-900' }
+const TAB = { on: 'bg-white text-brand-800 ', off: 'text-ink-600 hover:text-ink-900' }
 
 export default function Login() {
   usePageMeta({ title: 'تسجيل الدخول', path: '/login', noindex: true })

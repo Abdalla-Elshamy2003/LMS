@@ -1,7 +1,8 @@
 import { Suspense, lazy } from 'react'
-import { AlertTriangle, BookOpen, GraduationCap, TrendingUp, Users, Wallet } from 'lucide-react'
-import { EmptyState, Section, Skeleton, StatTile } from '../../components/ui'
-import { ACADEMIC_STATUS, fmtMoney } from '../../lib/format'
+import { Link } from 'react-router-dom'
+import { AlertTriangle, ArrowLeft, BookOpen, GraduationCap, TrendingUp, Users, Wallet } from 'lucide-react'
+import { HeroFact, Section, Skeleton, StatTile } from '../../components/ui'
+import { ACADEMIC_STATUS, fmtMoney, fmtNum } from '../../lib/format'
 import LearningHub from '../../components/LearningHub'
 import PendingRequests from '../student-catalog/PendingRequests'
 import DashboardBanner from './DashboardBanner'
@@ -33,7 +34,14 @@ export default function AdminDashboard({ user, data }) {
 
   return (
     <div className="space-y-6">
-      <DashboardBanner user={user} description={accountant ? undefined : hubCopy(user.role).title} />
+      <DashboardBanner user={user} description={accountant ? undefined : hubCopy(user.role).title}
+        actions={accountant
+          ? <Link to="/app/payments" className="btn-primary"><Wallet size={16} aria-hidden="true" /> المدفوعات <ArrowLeft size={15} aria-hidden="true" /></Link>
+          : <Link to="/app/students" className="btn-primary"><Users size={16} aria-hidden="true" /> الطلاب <ArrowLeft size={15} aria-hidden="true" /></Link>}>
+        {k.students != null && <HeroFact icon={Users} label="الطلاب" value={fmtNum(k.students)} />}
+        {k.teachers != null && <HeroFact icon={GraduationCap} label="المدرسون" value={fmtNum(k.teachers)} />}
+        {k.courses != null && <HeroFact icon={BookOpen} label="الكورسات" value={fmtNum(k.courses)} />}
+      </DashboardBanner>
       <TodayBoard today={today}>
         {followUp.length > 0 && (
           <TodayRow icon={AlertTriangle} tone="danger" title="طلاب بحاجة لمتابعة"
@@ -69,17 +77,16 @@ export default function AdminDashboard({ user, data }) {
           </ul>
         </Section>
 
-        <Section title="الأعلى أداءً">
-          {data.topStudents.length
-            ? <RankedStudents students={data.topStudents.slice(0, 5)} />
-            : <EmptyState icon={TrendingUp} title="لا توجد نتائج بعد" hint="يظهر الترتيب هنا بعد تسجيل درجات الطلاب." />}
-        </Section>
+        <div>
+          <h2 className="section-title mb-3">الأعلى أداءً</h2>
+          <RankedStudents students={data.topStudents.slice(0, 5)}
+            empty={{ title: 'لا توجد نتائج بعد', hint: 'يظهر الترتيب هنا بعد تسجيل درجات الطلاب.' }} />
+        </div>
 
-        <Section title="طلاب بحاجة لمتابعة">
-          {followUp.length
-            ? <FollowUpStudents students={followUp.slice(0, 6)} />
-            : <EmptyState icon={TrendingUp} title="لا يوجد طلاب متعثرون" hint="جميع الطلاب في مستوى جيد" />}
-        </Section>
+        <div>
+          <h2 className="section-title mb-3">طلاب بحاجة لمتابعة</h2>
+          <FollowUpStudents students={followUp.slice(0, 6)} empty={{ title: 'لا يوجد طلاب متعثرون', hint: 'جميع الطلاب في مستوى جيد' }} />
+        </div>
       </div>
 
       {!accountant && <LearningHub compact />}

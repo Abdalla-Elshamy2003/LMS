@@ -20,7 +20,7 @@ export default function PackageOffer({ bundle, members, price, value, courseCoun
             {members.map((m, i) => <li key={m.id ?? i}><Avatar name={m.name || m.subject} src={m.photoUrl} size={52} color="bg-brand-600" className="object-top ring-2 ring-white" /></li>)}
           </ul>
         </div>
-        <div className="rounded-3xl bg-white p-6 text-ink-900 shadow-lift sm:p-8 lg:col-span-5">
+        <div className="rounded-3xl bg-white p-6 text-ink-900 shadow-float sm:p-8 lg:col-span-5">
           <p className="text-sm font-semibold text-ink-600">سعر الباقة</p>
           <p className="mt-1"><Money value={price} className="font-display text-5xl font-extrabold text-ink-900" /></p>
           {value > price && (

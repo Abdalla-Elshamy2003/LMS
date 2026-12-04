@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { ArrowRight, Users, Download, Sparkles } from 'lucide-react'
+import { ArrowRight, Download, Sparkles } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { EmptyState, Skeleton, Spinner } from '../components/ui'
 import { exportElementToPdf } from '../lib/pdf'
@@ -8,7 +8,8 @@ import StudentReportPrint from '../components/reports/StudentReportPrint'
 import StudentNotes from '../features/assistant/StudentNotes'
 import { useStudentProfile } from '../features/profile/useStudentProfile'
 import { GRADING_ROLES, NOTES_ROLES } from '../features/profile/studentProfile.config'
-import StudentHeader from '../features/profile/StudentHeader'
+import StudentHeader, { StudentHero } from '../features/profile/StudentHeader'
+import PageHero from '../components/shell/PageHero'
 import StudentTimeline from '../features/profile/StudentTimeline'
 import { RiskPanel, GuardiansPanel, EnrollmentsPanel } from '../features/profile/StudentSidePanels'
 import Gradebook from '../features/profile/Gradebook'
@@ -34,15 +35,18 @@ export default function StudentProfile() {
   const [showAi, setShowAi] = useState(false)
   const printRef = useRef(null)
 
-  if (profile.loading) return <ProfileSkeleton />
+  if (profile.loading) return <><PageHero group={routeId ? 'people' : 'assessment'} /><ProfileSkeleton /></>
   const d = profile.detail
   if (!d) {
     return (
-      <div className="card">
-        <EmptyState icon={Users} title="لم يتم العثور على الطالب"
-          hint="قد يكون الرابط غير صحيح أو تعذّر تحميل البيانات."
-          action={<button type="button" onClick={profile.retry} className="btn-soft">إعادة المحاولة</button>} />
-      </div>
+      <>
+        <PageHero group={routeId ? 'people' : 'assessment'} />
+        <div className="card">
+          <EmptyState topic="students" title="لم يتم العثور على الطالب"
+            hint="قد يكون الرابط غير صحيح أو تعذّر تحميل البيانات."
+            action={<button type="button" onClick={profile.retry} className="btn-soft">إعادة المحاولة</button>} />
+        </div>
+      </>
     )
   }
 
@@ -60,20 +64,20 @@ export default function StudentProfile() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link to={isStudent ? '/app' : '/app/students'} className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-ink-600 hover:text-brand-700">
-          <ArrowRight size={16} aria-hidden="true" />{isStudent ? 'عودة للرئيسية' : 'عودة للطلاب'}
-        </Link>
-        <div className="flex flex-wrap items-center gap-2">
+      <StudentHero detail={d} group={isStudent ? 'assessment' : 'people'} actions={(
+        <>
+          <button type="button" onClick={() => setShowAi(true)} className="btn-primary">
+            <Sparkles size={16} aria-hidden="true" />تحليل الأداء بالذكاء الاصطناعي
+          </button>
           <button type="button" onClick={exportReport} disabled={exporting} className="btn-soft">
             {exporting ? <Spinner className="h-4 w-4" /> : <Download size={16} aria-hidden="true" />}
             تصدير تقرير PDF
           </button>
-          <button type="button" onClick={() => setShowAi(true)} className="btn-primary">
-            <Sparkles size={16} aria-hidden="true" />تحليل الأداء بالذكاء الاصطناعي
-          </button>
-        </div>
-      </div>
+          <Link to={isStudent ? '/app' : '/app/students'} className="btn-ghost">
+            <ArrowRight size={16} aria-hidden="true" />{isStudent ? 'عودة للرئيسية' : 'عودة للطلاب'}
+          </Link>
+        </>
+      )} />
       {showAi && <AiInsightModal studentId={profile.resolvedId} studentName={s.fullName} onClose={() => setShowAi(false)} />}
 
       {/* Off-screen printable report — rasterized into the PDF above */}

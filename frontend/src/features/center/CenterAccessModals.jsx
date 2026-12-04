@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { Copy } from 'lucide-react'
+import { Building2, Copy, KeyRound } from 'lucide-react'
+
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { Field, Modal } from '../../components/ui'
@@ -31,8 +32,9 @@ export function NewCenterModal({ onClose, onSaved }) {
   const save = useAction(useCallback((body) => api.post('/admin/centers', body), []), { onSuccess: (row, body) => onSaved(row, body.password) })
   const submit = (e) => { e.preventDefault(); save.run(form) }
   return (
-    <Modal open onClose={onClose} title="سنتر جديد">
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} title="سنتر جديد" icon={Building2}
+      footer={<SubmitButton form="new-center-form" pending={save.pending} className="w-full sm:w-auto">افتح السنتر</SubmitButton>}>
+      <form id="new-center-form" onSubmit={submit} className="space-y-4">
         <Field label="اسم السنتر" required>{(p) => <input {...p} className="input" value={form.name} onChange={set('name')} placeholder="سنتر النور التعليمي" />}</Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="التليفون">{(p) => <input {...p} dir="ltr" type="tel" inputMode="tel" className="input" value={form.phone} onChange={set('phone')} />}</Field>
@@ -43,7 +45,6 @@ export function NewCenterModal({ onClose, onSaved }) {
           {(p) => <input {...p} dir="ltr" type="text" autoComplete="new-password" className="input" value={form.password} onChange={set('password')} />}
         </Field>
         {save.error && <Notice tone="danger">{save.error}</Notice>}
-        <SubmitButton pending={save.pending}>افتح السنتر</SubmitButton>
       </form>
     </Modal>
   )
@@ -55,14 +56,14 @@ export function CredentialsModal({ center, onClose, onSaved }) {
   const save = useAction(useCallback((body) => api.put(`/admin/centers/${center.id}/credentials`, body), [center.id]), { onSuccess: (row, body) => onSaved(row, body.password) })
   const submit = (e) => { e.preventDefault(); save.run(form) }
   return (
-    <Modal open onClose={onClose} title={`بيانات دخول ${center.name}`}>
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} title={`بيانات دخول ${center.name}`} icon={KeyRound}
+      footer={<SubmitButton form="center-credentials-form" pending={save.pending} className="w-full sm:w-auto">حفظ</SubmitButton>}>
+      <form id="center-credentials-form" onSubmit={submit} className="space-y-4">
         <Field label="اسم المستخدم" required>{(p) => <input {...p} dir="ltr" autoComplete="off" className="input" value={form.username} onChange={set('username')} />}</Field>
         <Field label="كلمة مرور جديدة" hint="سيبها فاضية لو مش عايز تغيّرها">
           {(p) => <input {...p} dir="ltr" type="text" autoComplete="new-password" className="input" value={form.password} onChange={set('password')} />}
         </Field>
         {save.error && <Notice tone="danger">{save.error}</Notice>}
-        <SubmitButton pending={save.pending}>حفظ</SubmitButton>
       </form>
     </Modal>
   )

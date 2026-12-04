@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Plus, Receipt, ShieldCheck } from 'lucide-react'
+import { Plus, ShieldCheck } from 'lucide-react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { apiErrorMessage } from '../lib/apiError'
-import { EmptyState, PageHeader, SkeletonList } from '../components/ui'
+import { SkeletonList } from '../components/ui'
 import NewPayment from '../features/payments/NewPayment'
 import { isOpen } from '../features/payments/invoices'
-import InvoiceRow from '../features/reports/InvoiceRow'
+import InvoiceTable from '../features/reports/InvoiceTable'
 import { EndingSoon, RunningSubscriptions } from '../features/reports/SubscriptionPanels'
+import PageHero from '../components/shell/PageHero'
 
 /**
  * «مدفوعاتي»: the student's subscriptions and when each ends (with a warning two days before), a new payment, and every
@@ -45,7 +46,14 @@ export default function MyPayments() {
     catch (e) { setError(apiErrorMessage(e, 'تعذّر فتح حساب المدرس')); setBusy(null) }
   }
 
-  if (!invoices) return <SkeletonList rows={4} className="h-20" />
+  const hero = (
+    <PageHero title="ادفع اشتراكك وتابع فواتيرك"
+      description="فوري بكود دفع، أو فودافون كاش وإنستاباي. كل دفعة ليها فاتورة برقم، والاشتراك بيفتحلك كل كورسات السنة طول المدة اللي دفعتها."
+      actions={invoices && !showNew && <button type="button" onClick={() => setShowNew(true)} className="btn-primary"><Plus size={18} aria-hidden="true" />دفع جديد</button>}>
+      <p className="flex items-center gap-1.5 text-xs text-brand-100"><ShieldCheck size={14} aria-hidden="true" />المبلغ بيحدده المدرس، ورسوم التحويل بتظهرلك قبل ما تدفع.</p>
+    </PageHero>
+  )
+  if (!invoices) return <div className="space-y-6">{hero}<SkeletonList rows={4} className="h-20" /></div>
   const open = invoices.filter(isOpen)
   const history = invoices.filter((i) => !isOpen(i))
   const running = subs.filter((s) => s.status === 'ACTIVE')
@@ -53,11 +61,7 @@ export default function MyPayments() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="ادفع اشتراكك وتابع فواتيرك"
-        description="فوري بكود دفع، أو فودافون كاش وإنستاباي. كل دفعة ليها فاتورة برقم، والاشتراك بيفتحلك كل كورسات السنة طول المدة اللي دفعتها."
-        actions={!showNew && <button type="button" onClick={() => setShowNew(true)} className="btn-primary"><Plus size={18} aria-hidden="true" />دفع جديد</button>}>
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-500"><ShieldCheck size={14} aria-hidden="true" />المبلغ بيحدده المدرس، ورسوم التحويل بتظهرلك قبل ما تدفع.</p>
-      </PageHeader>
+      {hero}
 
       {error && <p role="alert" className="rounded-2xl bg-rose-50 p-4 text-sm font-bold text-rose-700">{error}</p>}
 
@@ -69,16 +73,15 @@ export default function MyPayments() {
 
       {open.length > 0 && (
         <section>
-          <h3 className="section-title mb-3">فواتير مستنية</h3>
-          <div className="space-y-3">{open.map((i) => <InvoiceRow key={i.id} inv={i} />)}</div>
+          <h2 className="section-title mb-3">فواتير مستنية</h2>
+          <InvoiceTable caption="فواتير مستنية" invoices={open} />
         </section>
       )}
 
       <section>
-        <h3 className="section-title mb-3">سجل المدفوعات</h3>
-        {history.length === 0 ? (
-          <div className="card"><EmptyState icon={Receipt} title="لسه مفيش مدفوعات" hint="أول ما تدفع اشتراك هتلاقي فاتورته هنا." /></div>
-        ) : <div className="space-y-3">{history.map((i) => <InvoiceRow key={i.id} inv={i} />)}</div>}
+        <h2 className="section-title mb-3">سجل المدفوعات</h2>
+        <InvoiceTable caption="سجل المدفوعات" invoices={history}
+          empty={{ title: 'لسه مفيش مدفوعات', hint: 'أول ما تدفع اشتراك هتلاقي فاتورته هنا.' }} />
       </section>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { KeyRound, UserCheck, UserX, Users } from 'lucide-react'
+import { KeyRound, UserCheck, UserX } from 'lucide-react'
 import api from '../../lib/api'
 import { useResource } from '../../hooks/useResource'
 import { Tag } from '../../components/ui'
@@ -24,7 +24,7 @@ function StatusTag({ student }) {
 
 const COLUMNS = [
   {
-    key: 'fullName', header: 'الطالب', sortable: true,
+    key: 'fullName', header: 'الطالب', primary: true, sortable: true,
     cell: (s) => (
       <>
         <p className="font-semibold text-ink-900">{s.fullName}</p>
@@ -43,7 +43,7 @@ const COLUMNS = [
   { key: 'status', header: 'الحالة', cell: (s) => <StatusTag student={s} /> },
 ]
 
-const EMPTY = { icon: Users, title: 'مفيش طلاب مطابقين', hint: 'جرّب بحث تاني' }
+const EMPTY = { title: 'مفيش طلاب مطابقين', hint: 'جرّب بحث تاني' }
 const BLOCK_NOTE = 'مش هيقدر يفتح أي مدرس من مدرسينه، وهيشوف السبب لما يحاول يدخل.'
 
 export default function StudentsTab({ say, fail }) {
@@ -78,7 +78,7 @@ export default function StudentsTab({ say, fail }) {
       <FilterBar search={{ value: q, onChange: setQ, label: 'بحث في الطلاب', placeholder: 'ابحث بالاسم أو الإيميل أو الموبايل...' }}
         count={students.data ? `${fmtNum(students.data.length)} طالب` : null} active={!!q} onClear={() => setQ('')} />
       <DataTable caption="الطلاب" columns={COLUMNS} rows={students.data} rowKey={(s) => s.userId}
-        loading={students.loading} error={students.error} onRetry={students.reload} empty={EMPTY} rowActions={rowActions} />
+        loading={students.loading} error={students.error} onRetry={students.reload} empty={EMPTY} topic={q ? 'search' : 'students'} rowActions={rowActions} />
       <ResetPasswordModal student={reset} onClose={() => setReset(null)} onSaved={(msg) => { setReset(null); say(msg) }} />
       <BlockDialog target={blocking} onClose={() => setBlocking(null)} fail={fail}
         onDone={async (msg) => { setBlocking(null); await students.reload(); say(msg) }} />

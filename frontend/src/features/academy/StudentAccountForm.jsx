@@ -1,5 +1,5 @@
 import { Save } from 'lucide-react'
-import { Field, Section } from '../../components/ui'
+import { EmptyState, Field, Section } from '../../components/ui'
 import { PendingButton } from '../_shared'
 import { USERNAME_PATTERN } from './academy.config'
 import { CheckField, bindField } from './controls'
@@ -22,9 +22,9 @@ export default function StudentAccountForm({ account, setAccount, editing, cours
         <fieldset>
           <legend className="label">الكورسات المسموح بها</legend>
           {courses.length === 0 ? (
-            <p className="rounded-xl bg-ink-50 p-3 text-sm leading-relaxed text-ink-600">
-              لا توجد كورسات فعلية بعد. أضف كورساً من مساحة المستر، ثم حدد إتاحته للطالب.
-            </p>
+            <div className="rounded-xl border border-ink-200">
+              <EmptyState topic="courses" compact title="لا توجد كورسات فعلية بعد" hint="أضف كورساً من مساحة المستر، ثم حدد إتاحته للطالب." />
+            </div>
           ) : (
             <div className="max-h-64 overflow-auto rounded-xl border border-ink-200 px-3">
               {courses.map((c) => (

@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, Users } from 'lucide-react'
-import { EmptyState } from '../../components/ui'
-import { ACADEMIC_STATUS } from '../../lib/format'
+import { EmptyState, HeroFact } from '../../components/ui'
+import { ACADEMIC_STATUS, fmtNum } from '../../lib/format'
 import ParentReportPrint from '../../components/reports/ParentReportPrint'
 import DashboardBanner from './DashboardBanner'
 import TodayBoard, { TodayRow } from './TodayBoard'
@@ -36,12 +36,14 @@ export default function ParentDashboard({ user, data }) {
 
   return (
     <div className="space-y-6">
-      <DashboardBanner user={user} description={`متابعة أبنائك (${children.length}) من الدراسة وحتى التواصل مع المدرس`}>
-        {PARENT_SHORTCUTS.map(({ to, label, icon: Icon }, i) => (
-          <Link key={to} to={to} className={`btn ${i === PARENT_SHORTCUTS.length - 1 ? 'bg-white text-brand-800 hover:bg-brand-50' : 'bg-white/15 text-white hover:bg-white/25'}`}>
+      <DashboardBanner user={user} description="متابعة أبنائك من الدراسة وحتى التواصل مع المدرس"
+        actions={PARENT_SHORTCUTS.map(({ to, label, icon: Icon }, i) => (
+          <Link key={to} to={to} className={i === PARENT_SHORTCUTS.length - 1 ? 'btn-primary' : 'btn-soft'}>
             <Icon size={16} aria-hidden="true" /> {label}
           </Link>
-        ))}
+        ))}>
+        <HeroFact icon={Users} label="أبناؤك" value={fmtNum(children.length)} />
+        <HeroFact icon={AlertTriangle} label="يحتاج متابعة" value={fmtNum(followUp.length)} />
       </DashboardBanner>
       <TodayBoard today={today}>
         {followUp.map((c) => (
@@ -61,7 +63,7 @@ export default function ParentDashboard({ user, data }) {
       </div>
 
       {children.length === 0 ? (
-        <div className="card"><EmptyState icon={Users} title="لا يوجد أبناء مرتبطون بحسابك" /></div>
+        <div className="card"><EmptyState topic="students" title="لا يوجد أبناء مرتبطون بحسابك" /></div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
           {children.map((c) => (

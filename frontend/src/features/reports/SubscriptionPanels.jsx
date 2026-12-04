@@ -1,5 +1,5 @@
 import { AlarmClock, CalendarClock } from 'lucide-react'
-import { Spinner } from '../../components/ui'
+import { Card, Spinner } from '../../components/ui'
 import { fmtDay } from '../../lib/subscriptions'
 
 const subTitle = (s) => `${s.year}${s.subject ? ` — ${s.subject}` : ''}`
@@ -26,10 +26,10 @@ export function RunningSubscriptions({ subs, busyPlanId, onRenew }) {
   if (subs.length === 0) return null
   return (
     <section>
-      <h3 className="section-title mb-3">اشتراكاتك الشغالة</h3>
+      <h2 className="section-title mb-3">اشتراكاتك الشغالة</h2>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {subs.map((s) => (
-          <li key={s.planId} className="card p-4">
+          <Card as="li" key={s.planId} mark ink="mint" padding="p-4">
             <div className="flex items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><CalendarClock size={19} aria-hidden="true" /></span>
               <div className="min-w-0 flex-1">
@@ -45,7 +45,7 @@ export function RunningSubscriptions({ subs, busyPlanId, onRenew }) {
               <p className={`text-xs font-bold ${s.daysLeft <= 7 ? 'text-amber-700' : 'text-emerald-700'}`}>باقي {Number(s.daysLeft).toLocaleString('ar-EG')} يوم</p>
               {!s.renewalPending && <button type="button" disabled={busyPlanId === s.planId} onClick={() => onRenew(s)} className="btn-ghost btn-sm">جدّد بدري</button>}
             </div>
-          </li>
+          </Card>
         ))}
       </ul>
     </section>

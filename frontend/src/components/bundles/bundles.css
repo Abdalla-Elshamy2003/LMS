@@ -6,8 +6,8 @@
 /* A teacher's photo: a white-framed print held by a magnet in their ink. */
 .bx-arch {
   position: relative; display: block; padding: 5px; border-radius: 14px;
-  background: theme('colors.white'); border: 1px solid theme('colors.ink.200'); box-shadow: theme('boxShadow.pin');
-  transition: rotate .35s var(--ease-out), translate .35s var(--ease-out), box-shadow .35s var(--ease-out);
+  background: theme('colors.white'); border: 1px solid theme('colors.ink.200');
+  transition: rotate .35s var(--ease-out), translate .35s var(--ease-out);
 }
 .bx-arch::before {
   content: ''; position: absolute; z-index: 1; top: -8px; inset-inline-start: 50%; width: 16px; height: 16px; margin-inline-start: -8px;
@@ -26,7 +26,7 @@
 .bx-slot:nth-child(odd) .bx-arch { rotate: -2.2deg; }
 .bx-slot:nth-child(even) .bx-arch { rotate: 1.8deg; }
 .bx-slot:hover, .bx-slot:focus-within { z-index: 20; }
-.bx-slot:hover .bx-arch, .bx-slot:focus-within .bx-arch { rotate: 0deg; translate: 0 -8px; box-shadow: theme('boxShadow.lift'); }
+.bx-slot:hover .bx-arch, .bx-slot:focus-within .bx-arch { rotate: 0deg; translate: 0 -8px; border-color: theme('colors.brand.300'); }
 .bx-label { display: block; margin-top: .7rem; text-align: center; font-size: .8rem; font-weight: 700; line-height: 1.35; color: inherit; }
 .bx-label > i { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; margin-inline-end: .35rem; vertical-align: middle; background: var(--a); }
 .bx-label > small { display: block; margin-top: .1rem; font-size: .72rem; font-weight: 500; opacity: .8; }
@@ -36,9 +36,9 @@
   position: relative; isolation: isolate; overflow: hidden; border-radius: theme('borderRadius.3xl'); color: theme('colors.white');
   background-color: theme('colors.brand.950');
   background-image: radial-gradient(80% 100% at 0% 0%, rgb(10 108 255 / 0.45), transparent 62%);
-  box-shadow: theme('boxShadow.card'); transition: translate .35s var(--ease-out), box-shadow .35s var(--ease-out);
+  transition: translate .35s var(--ease-out);
 }
-a.bx-card:hover, a.bx-card:focus-visible { translate: 0 -4px; box-shadow: theme('boxShadow.lift'); }
+a.bx-card:hover, a.bx-card:focus-visible { translate: 0 -4px; border-color: theme('colors.brand.300'); }
 .bx-grid { position: absolute; inset: 0; z-index: -1; background-image: radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.14) 1px, transparent 0); background-size: 28px 28px; }
 .bx-card .bx-cta { transition: background-color .25s, color .25s; }
 .bx-card:hover .bx-cta { background: theme('colors.white'); color: theme('colors.brand.800'); }
@@ -60,10 +60,10 @@ a.bx-card:hover, a.bx-card:focus-visible { translate: 0 -4px; box-shadow: theme(
 /* A lesson or course card: cover, then what it is. */
 .bx-video {
   position: relative; display: block; overflow: hidden; border-radius: theme('borderRadius.2xl'); background: theme('colors.white');
-  border: 1px solid theme('colors.ink.200'); box-shadow: theme('boxShadow.soft');
+  border: 1px solid theme('colors.ink.200');
   transition: translate .3s var(--ease-out), box-shadow .3s var(--ease-out), border-color .3s;
 }
-.bx-video:hover, .bx-video:focus-visible { translate: 0 -4px; box-shadow: theme('boxShadow.lift'); border-color: theme('colors.ink.300'); }
+.bx-video:hover, .bx-video:focus-visible { translate: 0 -4px; border-color: theme('colors.brand.300'); border-color: theme('colors.ink.300'); }
 .bx-video-cover { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--b, theme('colors.brand.800')); }
 .bx-video-cover > img, .bx-video-cover > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .bx-video-glyph {
@@ -72,7 +72,7 @@ a.bx-card:hover, a.bx-card:focus-visible { translate: 0 -4px; box-shadow: theme(
 }
 .bx-play {
   position: absolute; z-index: 2; inset: 0; margin: auto; width: 3.25rem; height: 3.25rem; border-radius: 50%; display: grid; place-items: center;
-  background: theme('colors.white'); color: var(--b, theme('colors.brand.700')); box-shadow: theme('boxShadow.pin');
+  background: theme('colors.white'); color: var(--b, theme('colors.brand.700'));
   transition: scale .25s var(--ease-out);
 }
 .bx-video:hover .bx-play, button.bx-play:hover { scale: 1.08; }

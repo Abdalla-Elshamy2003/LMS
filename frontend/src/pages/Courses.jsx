@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BookOpen, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react'
 import { distinctYears, sameYear } from '../lib/schoolYears'
 import api from '../lib/api'
 import { apiErrorMessage } from '../lib/apiError'
 import { ADMIN_ROLES } from '../lib/roles'
 import { useAuth } from '../lib/auth'
-import { ILLUSTRATIONS } from '../lib/illustrations'
 import { courseHref } from '../lib/courseNavigation'
 import { courseTeacherOptions } from '../lib/courseFilters'
 import { useResource } from '../hooks/useResource'
 import { DeleteCourseModal } from './TeacherStudio'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui'
+import PageHero from '../components/shell/PageHero'
 import StudentCatalog from '../features/student-catalog/StudentCatalog'
 import CourseCard from '../features/learning/courses/CourseCard'
 import CourseFilters from '../features/learning/courses/CourseFilters'
@@ -66,9 +66,12 @@ function CourseList({ user }) {
   useEffect(() => { if (isParent) loadChildren() }, [isParent])
 
   const courses = coursesRes.data
-  if (coursesRes.error && !courses) return <div className="card"><ErrorState message={coursesRes.error} onRetry={load} /></div>
-  if (isParent && childrenError) return <div className="card"><ErrorState onRetry={loadChildren} /></div>
-  if (!courses || (isParent && !childrenCourseIds)) return <CourseGridSkeleton />
+  const hero = (
+    <PageHero actions={canManage && <button type="button" onClick={() => setShowNew(true)} className="btn-primary"><Plus size={18} aria-hidden="true" /> كورس جديد</button>} />
+  )
+  if (coursesRes.error && !courses) return <>{hero}<div className="card"><ErrorState message={coursesRes.error} onRetry={load} /></div></>
+  if (isParent && childrenError) return <>{hero}<div className="card"><ErrorState onRetry={loadChildren} /></div></>
+  if (!courses || (isParent && !childrenCourseIds)) return <>{hero}<CourseGridSkeleton /></>
 
   // Head office changes a teacher's course through its own endpoints (and edits it on the teacher's page); the teacher,
   // or head office in its own school, through the course's.
@@ -98,15 +101,15 @@ function CourseList({ user }) {
 
   return (
     <div className="space-y-5">
+      {hero}
       <CourseFilters filters={filters} onChange={setFilters} years={years} subjects={subjects} count={filtered.length}
-        teachers={courseTeacherOptions(scoped, teachers)} showTeachers={user.role !== 'TEACHER'}
-        action={canManage && <button type="button" onClick={() => setShowNew(true)} className="btn-primary"><Plus size={18} aria-hidden="true" /> كورس جديد</button>} />
+        teachers={courseTeacherOptions(scoped, teachers)} showTeachers={user.role !== 'TEACHER'} />
       {flash.error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm font-semibold text-rose-700">{flash.error}</p>}
       {flash.ok && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">{flash.ok}</p>}
 
       {filtered.length === 0 ? (
         <div className="card">
-          <EmptyState icon={BookOpen} art={ILLUSTRATIONS.emptyGeneric} title="لا توجد كورسات"
+          <EmptyState topic={filtering ? 'search' : 'courses'} title="لا توجد كورسات"
             action={filtering ? <button type="button" className="btn-soft" onClick={() => setFilters(NO_FILTERS)}>إلغاء التصفية</button> : undefined} />
         </div>
       ) : (

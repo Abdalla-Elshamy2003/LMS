@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { CalendarClock, CheckCircle2, Copy, Ticket } from 'lucide-react'
 import { publicApi } from '../../lib/api'
-import { Spinner, Tag } from '../../components/ui'
+import { EmptyState, Spinner, Tag } from '../../components/ui'
 import BookCover from './BookCover'
-import { ActionNotice, Code, EmptyLine, IconButton, Money } from './centerUi'
+import { ActionNotice, Code, IconButton, Money } from './centerUi'
 import { useDeskAction } from './useDeskAction'
 import { fmtDay } from './centerUtils'
 
@@ -26,7 +26,7 @@ export default function PassBooks({ pass, token, reload }) {
       <h2 id="pass-books" className="section-title">الكتب والملازم</h2>
       <p className="mt-0.5 text-sm text-ink-600">احجز نسختك وخد كود الحجز — ورّيه في السنتر وانت بتستلم.</p>
       <ActionNotice notice={desk.notice} className="mt-3" />
-      {pass.books.length === 0 ? <EmptyLine className="mt-4 bg-white">مفيش كتب متاحة دلوقتي.</EmptyLine> : (
+      {pass.books.length === 0 ? <div className="card mt-4"><EmptyState compact topic="courses" title="مفيش كتب متاحة دلوقتي." /></div> : (
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">
           {pass.books.map((b) => {
             const busy = desk.busyKey === b.id
@@ -60,7 +60,7 @@ export default function PassBooks({ pass, token, reload }) {
                         <p aria-live="polite" className="text-xs font-bold text-emerald-800">{copied === b.myCode ? 'اتنسخ' : ''}</p>
                       </div>
                     ) : b.soldOut ? (
-                      <EmptyLine className="p-3 font-semibold">النسخ خلصت</EmptyLine>
+                      <p className="rounded-2xl bg-ink-50 p-3 text-center text-sm font-semibold text-ink-600">النسخ خلصت</p>
                     ) : (
                       <button type="button" disabled={busy || !pass.active} onClick={() => reserve(b)} className="btn-primary w-full">
                         {busy ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <><Ticket size={17} aria-hidden="true" /> احجز نسختك</>}

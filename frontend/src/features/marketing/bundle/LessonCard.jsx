@@ -13,9 +13,9 @@ export default function LessonCard({ item, subject, href, onPlay }) {
     <>
       <span className="bx-video-cover block">
         {item.cover ? <img src={item.cover} alt="" loading="lazy" decoding="async" /> : <span className="bx-video-glyph" dir="ltr" aria-hidden="true">{glyphFor(subject)}</span>}
-        {item.year && <span className="absolute start-3 top-3 z-[1] rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-900 shadow-soft">{item.year}</span>}
+        {item.year && <span className="absolute start-3 top-3 z-[1] rounded-full bg-white px-3 py-1 text-xs font-bold text-ink-900 ">{item.year}</span>}
         {item.price != null && (
-          <span className="absolute bottom-3 end-3 z-[1] flex items-baseline gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-bold text-ink-900 shadow-soft">
+          <span className="absolute bottom-3 end-3 z-[1] flex items-baseline gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-bold text-ink-900 ">
             {paid ? <Money value={item.finalPrice ?? item.price} /> : 'مجاني'}
             {paid && Number(item.finalPrice) < Number(item.price) && <del className="text-xs font-medium text-ink-500"><Money value={item.price} /></del>}
           </span>

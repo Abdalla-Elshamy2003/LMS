@@ -3,26 +3,30 @@ import { Link } from 'react-router-dom'
 import { Save } from 'lucide-react'
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
-import { Field, Resource, Skeleton } from '../../components/ui'
+import PageHero from '../../components/shell/PageHero'
+import { Field, Resource, Section, Skeleton } from '../../components/ui'
 import { useCenterProfile } from './centerData'
-import { Code, Notice, Panel, SubmitButton } from './centerUi'
+import { Code, Notice, SubmitButton } from './centerUi'
 
 /** The center's name, phone and address (printed on cards and shown on students' pages) and how fees are collected. */
 export default function CenterSettings() {
   const profile = useCenterProfile()
   return (
-    <Resource resource={profile} skeleton={<Skeleton className="h-96 w-full max-w-3xl" />}>
-      {(center) => (
-        <div className="grid items-start gap-6 xl:grid-cols-[1.4fr_1fr]">
-          <SettingsForm center={center} />
-          <Panel title="الدخول">
-            <p className="text-sm text-ink-700">اسم المستخدم: <Code className="font-bold text-ink-900">{center.username || ''}</Code></p>
-            <p className="mt-2 text-sm leading-6 text-ink-600">غيّر كلمة المرور من الملف الشخصي. لو نسيتها، الإدارة تقدر تعملك واحدة جديدة.</p>
-            <Link to="/app/profile" className="btn-soft mt-4">تغيير كلمة المرور</Link>
-          </Panel>
-        </div>
-      )}
-    </Resource>
+    <div>
+      <PageHero />
+      <Resource resource={profile} skeleton={<Skeleton className="h-96 w-full max-w-3xl" />}>
+        {(center) => (
+          <div className="grid items-start gap-6 xl:grid-cols-[1.4fr_1fr]">
+            <SettingsForm center={center} />
+            <Section title="الدخول">
+              <p className="text-sm text-ink-700">اسم المستخدم: <Code className="font-bold text-ink-900">{center.username || ''}</Code></p>
+              <p className="mt-2 text-sm leading-6 text-ink-600">غيّر كلمة المرور من الملف الشخصي. لو نسيتها، الإدارة تقدر تعملك واحدة جديدة.</p>
+              <Link to="/app/profile" className="btn-soft mt-4">تغيير كلمة المرور</Link>
+            </Section>
+          </div>
+        )}
+      </Resource>
+    </div>
   )
 }
 
@@ -34,7 +38,7 @@ function SettingsForm({ center }) {
   const submit = (e) => { e.preventDefault(); setSaved(false); save.run(form) }
 
   return (
-    <Panel title="بيانات السنتر">
+    <Section title="بيانات السنتر">
       <form onSubmit={submit} className="space-y-5">
         <Field label="اسم السنتر" required>{(p) => <input {...p} className="input" value={form.name} onChange={set('name')} />}</Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -52,6 +56,6 @@ function SettingsForm({ center }) {
         {saved && <Notice tone="success">اتحفظت الإعدادات</Notice>}
         <SubmitButton pending={save.pending} className="w-full sm:w-auto"><Save size={17} aria-hidden="true" /> حفظ</SubmitButton>
       </form>
-    </Panel>
+    </Section>
   )
 }

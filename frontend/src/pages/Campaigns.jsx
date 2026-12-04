@@ -6,6 +6,7 @@ import CampaignForm from '../features/campaigns/CampaignForm'
 import CampaignHistory from '../features/campaigns/CampaignHistory'
 import CourseDiscount from '../features/campaigns/CourseDiscount'
 import { blankCampaign } from '../features/campaigns/campaigns.config'
+import PageHero from '../components/shell/PageHero'
 
 export default function Campaigns() {
   const campaigns = useResource('/communication/announcements')
@@ -22,11 +23,14 @@ export default function Campaigns() {
   }))
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-5">
-      <Notice tone="warning" className="lg:col-span-5">{courses.error && 'تعذّر تحميل الكورسات، فالخصومات مش متاحة دلوقتي.'}</Notice>
-      <CourseDiscount courses={courses.data} onChanged={replaceCourse} onApplied={draftDiscount} />
-      <CampaignForm form={form} setForm={setForm} onSent={campaigns.reload} />
-      <CampaignHistory campaigns={campaigns} />
-    </div>
+    <>
+      <PageHero />
+      <div className="grid items-start gap-6 lg:grid-cols-5">
+        <Notice tone="warning" className="lg:col-span-5">{courses.error && 'تعذّر تحميل الكورسات، فالخصومات مش متاحة دلوقتي.'}</Notice>
+        <CourseDiscount courses={courses.data} onChanged={replaceCourse} onApplied={draftDiscount} />
+        <CampaignForm form={form} setForm={setForm} onSent={campaigns.reload} />
+        <CampaignHistory campaigns={campaigns} />
+      </div>
+    </>
   )
 }

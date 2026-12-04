@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Paperclip } from 'lucide-react'
+import { ClipboardList, Paperclip } from 'lucide-react'
 import api, { fileUrl } from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { toLocalInput } from '../../../lib/csv'
@@ -33,7 +33,8 @@ export default function AssignmentForm({ courses, assignment, onClose, onSaved }
     } catch (e) { setErr(apiErrorMessage(e, 'تعذّر حفظ الواجب')) } finally { setSaving(false) }
   }
   return (
-    <Modal open onClose={onClose} title={assignment ? `تعديل · ${assignment.title}` : 'واجب جديد'} size="lg">
+    <Modal open onClose={onClose} icon={ClipboardList} tone="mint" title={assignment ? `تعديل · ${assignment.title}` : 'واجب جديد'} size="lg"
+      footer={<><button onClick={save} disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : assignment ? 'حفظ التعديلات' : 'نشر الواجب'}</button><button onClick={onClose} className="btn-ghost">إلغاء</button></>}>
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           <div><label className="label">الكورس</label><select className="input" value={form.courseId} onChange={set('courseId')} disabled={!!assignment}><option value="">— اختر —</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
@@ -51,7 +52,6 @@ export default function AssignmentForm({ courses, assignment, onClose, onSaved }
         </div>
       </div>
       {err && <p role="alert" className="mt-4 rounded-2xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-600">{err}</p>}
-      <div className="mt-5 flex justify-end gap-2"><button onClick={onClose} className="btn-ghost">إلغاء</button><button onClick={save} disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : assignment ? 'حفظ التعديلات' : 'نشر الواجب'}</button></div>
     </Modal>
   )
 }

@@ -4,7 +4,7 @@ import { Sparkles } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
-import { ErrorState, Skeleton, Tag } from '../../components/ui'
+import { EmptyState, ErrorState, Skeleton, Tag } from '../../components/ui'
 import PaymentIcon, { METHOD_META } from '../../components/payments/PaymentIcon'
 import { fmtDay, monthsLabel } from '../../lib/subscriptions'
 import { Ltr } from '../_shared'
@@ -76,9 +76,9 @@ export default function NewPayment({ planId, onCancel }) {
       </div>
 
       {data.plans.length === 0 ? (
-        <p className="p-6 text-sm leading-relaxed text-ink-700">{data.teacher} لسه ما حددش أسعار اشتراك. تواصل معاه أو جرّب بعدين.</p>
+        <EmptyState topic="payments" compact title={`${data.teacher} لسه ما حددش أسعار اشتراك`} hint="تواصل معاه أو جرّب بعدين." />
       ) : data.methods.length === 0 ? (
-        <p className="p-6 text-sm leading-relaxed text-ink-700">طرق الدفع مش متاحة دلوقتي. جرّب كمان شوية أو كلّم الدعم.</p>
+        <EmptyState topic="payments" compact title="طرق الدفع مش متاحة دلوقتي" hint="جرّب كمان شوية أو كلّم الدعم." />
       ) : (
         <div className="space-y-6 p-5">
           <Step n="١" title="اختار الاشتراك">

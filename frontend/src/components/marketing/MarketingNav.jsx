@@ -60,7 +60,7 @@ export default function MarketingNav() {
         </div>
       </div>
 
-      <nav id={menuId} aria-label="القائمة" hidden={!open} className="absolute inset-x-0 top-full max-h-[calc(100dvh-68px)] overflow-y-auto border-b border-ink-200 bg-white shadow-card lg:hidden">
+      <nav id={menuId} aria-label="القائمة" hidden={!open} className="absolute inset-x-0 top-full max-h-[calc(100dvh-68px)] overflow-y-auto border-b border-ink-200 bg-white lg:hidden">
         <ul className="mx-auto max-w-[82rem] px-5 py-3 sm:px-8">
           {[...NAV_LINKS, LOGIN].map((link) => (
             <li key={link.to} className="border-b border-ink-100 last:border-0">

@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CreditCard, Printer } from 'lucide-react'
+import { Printer } from 'lucide-react'
 import { useResource } from '../../hooks/useResource'
-import { EmptyState, PageHeader, Resource, SkeletonList } from '../../components/ui'
+import { EmptyState, Resource, SkeletonList } from '../../components/ui'
 import CenterCard from './CenterCard'
 import { groupLabel, useCenterGroups, useCenterProfile } from './centerData'
 import { num } from './centerUtils'
+import PageHero from '../../components/shell/PageHero'
 
 /**
  * Printing students' cards: a whole group at once, or the students picked on the students page. Ten CR80 cards fit on
@@ -30,7 +31,7 @@ export default function CenterCards() {
   return (
     <div className="space-y-5">
       <div className="print:hidden">
-        <PageHeader title="اطبع الكارتات واديها للطلاب"
+        <PageHero title="اطبع الكارتات واديها للطلاب"
           description="كل كارت عليه اسم الطالب وكوده، المدرس والمادة، أيام الحصة وميعادها، والقاعة — والـ QR اللي بيتمسح عند الباب. ١٠ كارتات في ورقة A4 — قصّها أو ابعتها لمطبعة الكارتات." />
       </div>
 
@@ -58,7 +59,7 @@ export default function CenterCards() {
               </div>
 
               {shown.length === 0 ? (
-                <div className="card print:hidden"><EmptyState icon={CreditCard} title="مفيش كارتات للطباعة" hint="اختار مجموعة فيها طلاب" /></div>
+                <div className="card print:hidden"><EmptyState topic="students" title="مفيش كارتات للطباعة" hint="اختار مجموعة فيها طلاب" /></div>
               ) : (
                 <div className="grid justify-center gap-4 overflow-x-auto sm:grid-cols-[repeat(auto-fill,85.6mm)] print:grid-cols-[85.6mm_85.6mm] print:gap-[4mm] print:overflow-visible">
                   {shown.map((s) => <CenterCard key={s.id} student={s} centerName={center.data?.name || ''} />)}

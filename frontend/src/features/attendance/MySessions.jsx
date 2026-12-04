@@ -1,6 +1,7 @@
-import { BookOpen, CalendarCheck, KeyRound } from 'lucide-react'
+import { KeyRound } from 'lucide-react'
 import { fmtDateTime, fmtNum } from '../../lib/format'
 import { EmptyState, Resource, SkeletonList, Tag } from '../../components/ui'
+import DataTable from '../_shared/DataTable'
 import { sessionStateLabel } from './attendance.config'
 
 function CoursePicker({ courses, selected, onSelect }) {
@@ -25,23 +26,24 @@ function CoursePicker({ courses, selected, onSelect }) {
   )
 }
 
+function sessionColumns(onCheckIn) {
+  return [
+    { key: 'title', header: 'الحصة', primary: true, cell: (s) => <span className="font-semibold text-ink-900">{s.title}</span> },
+    { key: 'scheduledStart', header: 'الموعد', cell: (s) => fmtDateTime(s.scheduledStart) },
+    {
+      key: 'status', header: 'الحضور',
+      cell: (s) => (s.status === 'OPEN'
+        ? <button type="button" onClick={() => onCheckIn(s)} className="btn-primary"><KeyRound size={16} aria-hidden="true" />تسجيل الحضور</button>
+        : <Tag>{sessionStateLabel(s.status)}</Tag>),
+    },
+  ]
+}
+
 function SessionList({ course, onCheckIn }) {
-  if (!course) return <div className="card"><EmptyState icon={CalendarCheck} title="اختر كورساً لعرض حصصه" /></div>
-  if (course.sessions.length === 0) return <div className="card"><EmptyState icon={CalendarCheck} title="لا توجد حصص مسجّلة لهذا الكورس بعد" /></div>
+  if (!course) return <div className="card"><EmptyState topic="attendance" title="اختر كورساً لعرض حصصه" /></div>
   return (
-    <ul className="card divide-y divide-ink-100" aria-label={`حصص ${course.courseTitle}`}>
-      {course.sessions.map((s) => (
-        <li key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold text-ink-900">{s.title}</p>
-            <p className="text-xs text-ink-600">{fmtDateTime(s.scheduledStart)}</p>
-          </div>
-          {s.status === 'OPEN'
-            ? <button type="button" onClick={() => onCheckIn(s)} className="btn-primary shrink-0"><KeyRound size={16} aria-hidden="true" />تسجيل الحضور</button>
-            : <Tag className="shrink-0">{sessionStateLabel(s.status)}</Tag>}
-        </li>
-      ))}
-    </ul>
+    <DataTable caption={`حصص ${course.courseTitle}`} columns={sessionColumns(onCheckIn)} rows={course.sessions} topic="attendance"
+      empty={{ title: 'لا توجد حصص مسجّلة لهذا الكورس بعد' }} pageSize={20} maxHeight={null} />
   )
 }
 
@@ -49,7 +51,7 @@ function SessionList({ course, onCheckIn }) {
 export default function MySessions({ resource, selected, onSelect, onCheckIn }) {
   return (
     <Resource resource={resource} skeleton={<SkeletonList rows={3} />}
-      empty={<div className="card"><EmptyState icon={BookOpen} title="لست مسجَّلاً في أي كورس بعد" hint="التحق بكورس من صفحة الكورسات أولاً" /></div>}>
+      empty={<div className="card"><EmptyState topic="courses" title="لست مسجَّلاً في أي كورس بعد" hint="التحق بكورس من صفحة الكورسات أولاً" /></div>}>
       {(courses) => {
         const current = selected ?? courses[0]?.courseId
         return (

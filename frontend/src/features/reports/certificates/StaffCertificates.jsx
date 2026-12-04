@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Award, Plus, Search } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { useResource } from '../../../hooks/useResource'
 import { Avatar, EmptyState, Resource, SkeletonList } from '../../../components/ui'
 import CertificateList from './CertificateList'
@@ -27,7 +27,7 @@ function StudentPicker({ students, selectedId, onSelect }) {
             </button>
           </li>
         ))}
-        {filtered.length === 0 && <li className="py-6 text-center text-sm text-ink-500">لا يوجد طلاب مطابقون</li>}
+        {filtered.length === 0 && <li><EmptyState compact topic="search" title="لا يوجد طلاب مطابقون" /></li>}
       </ul>
     </>
   )
@@ -50,7 +50,7 @@ export default function StaffCertificates({ canIssue }) {
 
       <div className="lg:col-span-2">
         {!selected ? (
-          <div className="card"><EmptyState icon={Award} title="اختر طالباً لعرض شهاداته" /></div>
+          <div className="card"><EmptyState topic="students" title="اختر طالباً لعرض شهاداته" /></div>
         ) : (
           <div className="space-y-5">
             <div className="card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">

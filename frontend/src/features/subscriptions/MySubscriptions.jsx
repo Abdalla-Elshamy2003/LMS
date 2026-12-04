@@ -5,7 +5,7 @@ import { GraduationCap, RefreshCw } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
 import { fmtMoney, fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
-import { ProgressBar, Tag, fadeUp } from '../../components/ui'
+import { Card, ProgressBar, Tag, fadeUp } from '../../components/ui'
 import { fmtDay, monthsLabel, planPrice } from '../../lib/subscriptions'
 import { Ltr, Notice, PendingButton } from '../_shared'
 import { subscriptionStatus } from './status'
@@ -58,7 +58,7 @@ function SubscriptionCard({ subscription: s, busy, onPay, onOpenCourses }) {
   const endingSoon = s.daysLeft <= ENDING_SOON_DAYS
   const price = planPrice({ finalPrice: s.price, months: s.months })
   return (
-    <article className="card p-4 sm:p-5">
+    <Card as="article" mark ink="mint" padding="p-4 sm:p-5">
       <div className="flex items-center gap-3">
         {s.teacherPhoto
           ? <img src={s.teacherPhoto} alt="" width="44" height="44" loading="lazy" decoding="async" className="h-11 w-11 rounded-xl bg-brand-50 object-cover object-top" />
@@ -107,6 +107,6 @@ function SubscriptionCard({ subscription: s, busy, onPay, onOpenCourses }) {
           </ul>
         </details>
       )}
-    </article>
+    </Card>
   )
 }

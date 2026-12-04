@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { KeyRound } from 'lucide-react'
 import api from '../../lib/api'
 import { Field, Modal } from '../../components/ui'
 import { Notice, PendingButton } from '../_shared'
@@ -14,8 +15,9 @@ export default function CredentialsModal({ teacher, onClose, onSaved }) {
   useEffect(() => { if (teacher) { setForm({ username: teacher.username || '', password: '' }); save.clearError() } }, [teacher]) // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   return (
-    <Modal open={!!teacher} onClose={onClose} title={`بيانات دخول ${teacher?.name || ''}`}>
-      <form onSubmit={(e) => { e.preventDefault(); save.run() }} className="space-y-4">
+    <Modal open={!!teacher} onClose={onClose} title={`بيانات دخول ${teacher?.name || ''}`} icon={KeyRound}
+      footer={<PendingButton form="teacher-credentials-form" pending={save.pending} className="btn-primary">حفظ</PendingButton>}>
+      <form id="teacher-credentials-form" onSubmit={(e) => { e.preventDefault(); save.run() }} className="space-y-4">
         <Field label="اسم المستخدم">
           {(p) => <input {...p} dir="ltr" className="input" autoComplete="off" value={form.username} onChange={set('username')} />}
         </Field>
@@ -23,7 +25,6 @@ export default function CredentialsModal({ teacher, onClose, onSaved }) {
           {(p) => <input {...p} dir="ltr" type="password" className="input" autoComplete="new-password" value={form.password} onChange={set('password')} />}
         </Field>
         <Notice tone="danger">{save.error}</Notice>
-        <PendingButton pending={save.pending} className="btn-primary w-full">حفظ</PendingButton>
       </form>
     </Modal>
   )

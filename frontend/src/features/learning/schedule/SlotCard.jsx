@@ -5,7 +5,7 @@ import { MODE, localTime } from './schedule.config'
 export default function SlotCard({ slot, compact = false, onEdit }) {
   const PlaceIcon = slot.deliveryMode === 'ONLINE' ? Video : MapPin
   return (
-    <article className={`rounded-2xl border border-ink-200 bg-white shadow-soft ${compact ? 'p-3' : 'p-4'}`}>
+    <article className={`rounded-2xl border border-ink-200 bg-white ${compact ? 'p-3' : 'p-4'}`}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-xs font-bold text-ink-600">

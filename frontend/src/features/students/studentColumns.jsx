@@ -15,7 +15,7 @@ const percent = (value) => <span className="font-semibold text-ink-900">{Math.ro
 
 export const STUDENT_COLUMNS = [
   {
-    key: 'fullName', header: 'الطالب',
+    key: 'fullName', header: 'الطالب', primary: true,
     cell: (s) => (
       <Link to={`/app/students/${s.id}`} className="group flex min-h-[44px] items-center gap-3">
         <Avatar name={s.fullName} size={36} />

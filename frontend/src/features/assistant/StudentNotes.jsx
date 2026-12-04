@@ -71,7 +71,7 @@ export default function StudentNotes({ studentId }) {
 
       {!list && notes.loading && <div className="mt-4"><SkeletonList rows={2} className="h-14" /></div>}
       {!list && notes.error && <ErrorState message={notes.error} onRetry={notes.reload} />}
-      {list?.length === 0 && <EmptyState icon={NotebookPen} title="لا توجد ملاحظات بعد" />}
+      {list?.length === 0 && <EmptyState topic="messages" compact title="لا توجد ملاحظات بعد" />}
       {list?.length > 0 && (
         <ul className="mt-4 divide-y divide-ink-100">
           {list.map((n) => <NoteRow key={n.id} note={n} pending={change.pending} onStatus={setStatus} onRemove={remove} />)}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Save } from 'lucide-react'
+import { Pencil, Save } from 'lucide-react'
 import api from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { GRADES } from '../../../lib/format'
@@ -34,9 +34,15 @@ export default function EditCourseModal({ course, onClose, onSaved }) {
     finally { setBusy(false) }
   }
   return (
-    <Modal open={!!course} onClose={onClose} title={`تعديل ${course?.title || 'الكورس'}`} wide>
+    <Modal open={!!course} onClose={onClose} title={`تعديل ${course?.title || 'الكورس'}`} icon={Pencil} wide
+      footer={form && (
+        <>
+          <button type="submit" form="edit-course-form" disabled={busy} className="btn-primary">{busy ? <Spinner className="h-4 w-4" /> : <><Save size={16} aria-hidden="true" /> حفظ</>}</button>
+          <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
+        </>
+      )}>
       {form && (
-        <form onSubmit={save} className="space-y-4" noValidate>
+        <form id="edit-course-form" onSubmit={save} className="space-y-4" noValidate>
           {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
           <Field label="اسم الكورس" required>{(p) => <input {...p} className="input" value={form.title} onChange={set('title')} maxLength={200} />}</Field>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -59,10 +65,6 @@ export default function EditCourseModal({ course, onClose, onSaved }) {
           </div>
           <Field label="وصف الكورس">{(p) => <textarea {...p} rows={3} className="input" value={form.description} onChange={set('description')} maxLength={5000} />}</Field>
           <div><p className="label">صورة الكورس</p><ImageUpload value={form.coverUrl} label="رفع صورة الكورس" onChange={(url) => setForm(f => ({ ...f, coverUrl: url }))} /></div>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
-            <button type="submit" disabled={busy} className="btn-primary">{busy ? <Spinner className="h-4 w-4" /> : <><Save size={16} aria-hidden="true" /> حفظ</>}</button>
-          </div>
         </form>
       )}
     </Modal>

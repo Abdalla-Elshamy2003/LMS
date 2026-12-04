@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { BarChart3 } from 'lucide-react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { EmptyState, PageHeader, Skeleton } from '../components/ui'
+import { EmptyState, Skeleton } from '../components/ui'
 import { exportElementToPdf } from '../lib/pdf'
 import { apiErrorMessage } from '../lib/apiError'
 import { REPORT_STAFF_ROLES } from '../features/reports/reports.config'
 import ReportFilters from '../features/reports/ReportFilters'
 import ReportSheet from '../features/reports/ReportSheet'
+import PageHero from '../components/shell/PageHero'
 
 /**
  * Periodic attendance + grade reports (monthly / term).
@@ -86,7 +86,7 @@ export default function Reports() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="تقارير الحضور والدرجات"
+      <PageHero title="تقارير الحضور والدرجات"
         description="اختار الفترة والنطاق، واطبع التقرير أو حمّله PDF لتسليمه لولي الأمر أو حفظه في الأرشيف." />
 
       <ReportFilters filters={filters} onChange={setFilter} staff={staff} isParent={isParent} courses={courses} students={students}
@@ -95,7 +95,7 @@ export default function Reports() {
 
       {busy && <Skeleton className="h-80 w-full" />}
       {!data && !busy && (
-        <div className="card"><EmptyState icon={BarChart3} title="اختار الفترة واضغط اعرض التقرير" hint="التقرير بيغطي الحضور والدرجات في الفترة المحددة" /></div>
+        <div className="card"><EmptyState topic="generic" title="اختار الفترة واضغط اعرض التقرير" hint="التقرير بيغطي الحضور والدرجات في الفترة المحددة" /></div>
       )}
       {data && <ReportSheet ref={sheet} data={data} />}
     </div>

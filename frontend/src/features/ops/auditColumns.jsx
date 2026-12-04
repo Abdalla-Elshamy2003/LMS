@@ -6,7 +6,7 @@ const ACTIONS = { CREATE_STUDENT: 'إنشاء طالب', UPDATE_STUDENT: 'تعد
 
 export const AUDIT_COLUMNS = [
   {
-    key: 'actorName', header: 'المستخدم',
+    key: 'actorName', header: 'المستخدم', primary: true,
     cell: (a) => <span className="flex items-center gap-3"><Avatar name={a.actorName} size={32} color="bg-ink-700" /><span className="font-semibold text-ink-900">{a.actorName}</span></span>,
   },
   { key: 'action', header: 'الإجراء', cell: (a) => ACTIONS[a.action] || <Ltr>{a.action}</Ltr> },

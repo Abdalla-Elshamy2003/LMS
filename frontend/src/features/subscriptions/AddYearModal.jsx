@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CalendarPlus } from 'lucide-react'
 import api from '../../lib/api'
 import { SCHOOL_YEARS } from '../../lib/format'
 import { useAction } from '../../hooks/useResource'
@@ -19,8 +20,9 @@ export default function AddYearModal({ existing, onClose, onSaved }) {
   }
 
   return (
-    <Modal open onClose={onClose} title="اشتراك لسنة تانية">
-      <form onSubmit={submit} className="space-y-4" noValidate>
+    <Modal open onClose={onClose} title="اشتراك لسنة تانية" icon={CalendarPlus}
+      footer={<PendingButton form="add-year-form" pending={save.pending} className="btn-primary">إضافة</PendingButton>}>
+      <form id="add-year-form" onSubmit={submit} className="space-y-4" noValidate>
         <Field label="السنة الدراسية" required error={yearError}>
           {(p) => (
             <select {...p} className="input" value={year} onChange={(e) => { setYear(e.target.value); setYearError('') }}>
@@ -33,7 +35,6 @@ export default function AddYearModal({ existing, onClose, onSaved }) {
           {(p) => <input {...p} className="input" value={subject} onChange={(e) => setSubject(e.target.value)} />}
         </Field>
         <Notice tone="danger">{save.error}</Notice>
-        <PendingButton pending={save.pending} className="btn-primary w-full">إضافة</PendingButton>
       </form>
     </Modal>
   )

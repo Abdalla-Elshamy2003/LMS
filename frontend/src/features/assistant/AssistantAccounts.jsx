@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ban, CheckCircle2, KeyRound, Trash2, UserPlus } from 'lucide-react'
+import { Ban, CheckCircle2, KeyRound, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtDateTime, fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
@@ -12,7 +12,7 @@ const ACCOUNT_STATUS = { ACTIVE: { label: 'نشط', tone: 'success' }, OTHER: { 
 const statusOf = (a) => ACCOUNT_STATUS[a.status] || ACCOUNT_STATUS.OTHER
 
 const COLUMNS = [
-  { key: 'fullName', header: 'المساعد', sortable: true, cell: (a) => <span className="font-semibold text-ink-900">{a.fullName}</span> },
+  { key: 'fullName', header: 'المساعد', primary: true, sortable: true, cell: (a) => <span className="font-semibold text-ink-900">{a.fullName}</span> },
   { key: 'email', header: 'البريد (اسم الدخول)', cell: (a) => <Ltr>{a.email}</Ltr> },
   { key: 'status', header: 'الحالة', cell: (a) => <Tag tone={statusOf(a).tone}>{statusOf(a).label}</Tag> },
   { key: 'lastLoginAt', header: 'آخر دخول', sortable: true, cell: (a) => (a.lastLoginAt ? fmtDateTime(a.lastLoginAt) : 'لم يدخل بعد') },
@@ -43,13 +43,13 @@ function Accounts({ academyId }) {
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
       <NewAssistantForm base={base} onCreated={created} />
       <div className="min-w-0 space-y-4">
-        <h3 className="section-title">المساعدون ({fmtNum(list.data?.length ?? 0)})</h3>
+        <h2 className="section-title">المساعدون ({fmtNum(list.data?.length ?? 0)})</h2>
         <Notice tone="success">{message}</Notice>
         <Notice tone="danger">{change.error}</Notice>
         {resetting && <ResetPasswordForm key={resetting.id} assistant={resetting} pending={change.pending} onSave={reset} onCancel={() => setResetting(null)} />}
         <DataTable caption="حسابات المساعدين" columns={COLUMNS} rows={list.data || []} loading={list.loading} error={list.error} onRetry={list.reload}
-          rowActions={rowActions} skeletonRows={3}
-          empty={{ icon: UserPlus, title: 'لا يوجد مساعدون بعد', hint: 'أنشئ حساباً لمساعدك من النموذج.' }} />
+          rowActions={rowActions} skeletonRows={3} topic="students"
+          empty={{ title: 'لا يوجد مساعدون بعد', hint: 'أنشئ حساباً لمساعدك من النموذج.' }} />
       </div>
     </div>
   )

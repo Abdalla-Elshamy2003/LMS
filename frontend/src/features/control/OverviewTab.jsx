@@ -1,7 +1,8 @@
 import { BookOpen, GraduationCap, Layers, Users } from 'lucide-react'
 import { useResource } from '../../hooks/useResource'
-import { ProgressBar, Resource, Section, Skeleton, StatTile } from '../../components/ui'
+import { ProgressBar, Resource, Skeleton, StatTile } from '../../components/ui'
 import { fmtDate, fmtNum } from '../../lib/format'
+import { DataTable } from '../_shared'
 import QuickLinks from './QuickLinks'
 
 const EMPTY = { kpis: {}, perTeacher: [], recentStudents: [] }
@@ -12,6 +13,29 @@ const tiles = (k) => [
   { tab: 'students', icon: Users, tone: 'mint', label: 'الطلاب', value: k.students, hint: 'كل طالب محسوب مرة واحدة' },
   { tab: 'courses', icon: BookOpen, tone: 'grape', label: 'الكورسات المتاحة', value: k.courses, hint: 'عند كل المدرسين' },
   { tab: 'packages', icon: Layers, tone: 'sun', label: 'الباقات', value: k.packages, hint: `${fmtNum(k.packageSubscribers)} مشترك في باقة` },
+]
+
+const teacherColumns = (max) => [
+  {
+    key: 'name', header: 'المدرس', primary: true, sortable: true,
+    cell: (t) => <><p className="font-semibold text-ink-900">{t.name}</p>{t.subject && <p className="text-xs text-ink-500">{t.subject}</p>}</>,
+  },
+  {
+    key: 'students', header: 'الطلاب', sortable: true,
+    cell: (t) => (
+      <div className="min-w-[7rem]">
+        <span className="tabular font-semibold text-ink-900">{fmtNum(t.students)}</span>
+        <ProgressBar className="mt-1.5" value={Math.max(4, (t.students / max) * 100)} label={`طلاب ${t.name}`} />
+      </div>
+    ),
+  },
+  { key: 'courses', header: 'الكورسات', align: 'end', sortable: true, cell: (t) => <span className="tabular">{fmtNum(t.courses)}</span> },
+]
+
+const RECENT_COLUMNS = [
+  { key: 'name', header: 'الطالب', primary: true, cell: (s) => <span className="font-semibold text-ink-900">{s.name}</span> },
+  { key: 'teacher', header: 'المدرس' },
+  { key: 'at', header: 'التسجيل', sortValue: (s) => s.at, sortable: true, cell: (s) => <span className="tabular text-ink-600">{fmtDate(s.at)}</span> },
 ]
 
 function OverviewSkeleton() {
@@ -30,7 +54,7 @@ export default function OverviewTab() {
   return (
     <Resource resource={overview} skeleton={<OverviewSkeleton />}>
       {(data) => {
-        const max = Math.max(1, ...data.perTeacher.map((t) => t.students))
+        const max = Math.max(1, ...data.perTeacher.map((t) => t.students || 0))
         return (
           <div className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -38,34 +62,19 @@ export default function OverviewTab() {
                 <StatTile key={tab} {...tile} value={Number(value || 0)} format={fmtNum} to={`?tab=${tab}`} />
               ))}
             </div>
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Section title="الطلاب عند كل مدرس">
-                {data.perTeacher.length === 0 ? <p className="text-sm text-ink-500">لسه مفيش مدرسين.</p> : (
-                  <ul className="space-y-4">
-                    {data.perTeacher.map((t) => (
-                      <li key={t.name}>
-                        <div className="flex flex-wrap justify-between gap-x-3 text-xs font-semibold text-ink-700">
-                          <span>{t.name} <span className="font-normal text-ink-500">· {t.subject}</span></span>
-                          <span className="tabular">{fmtNum(t.students)} طالب · {fmtNum(t.courses)} كورس</span>
-                        </div>
-                        <ProgressBar className="mt-1.5" value={Math.max(4, (t.students / max) * 100)} label={`طلاب ${t.name}`} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Section>
-              <Section title="آخر الطلاب المسجّلين">
-                {data.recentStudents.length === 0 ? <p className="text-sm text-ink-500">لسه مفيش طلاب.</p> : (
-                  <ul className="divide-y divide-ink-100">
-                    {data.recentStudents.map((s, i) => (
-                      <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 text-sm first:pt-0 last:pb-0">
-                        <span className="font-semibold text-ink-800">{s.name}</span>
-                        <span className="text-xs text-ink-500">{s.teacher} · {fmtDate(s.at)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Section>
+            <div className="grid items-start gap-6 lg:grid-cols-2">
+              <section className="min-w-0 space-y-3">
+                <h2 className="section-title">الطلاب عند كل مدرس</h2>
+                <DataTable caption="الطلاب عند كل مدرس" columns={teacherColumns(max)} rows={data.perTeacher} rowKey={(t) => t.name}
+                  topic="students" maxHeight={null} minWidth="min-w-[480px]" dense
+                  empty={{ title: 'لسه مفيش مدرسين' }} />
+              </section>
+              <section className="min-w-0 space-y-3">
+                <h2 className="section-title">آخر الطلاب المسجّلين</h2>
+                <DataTable caption="آخر الطلاب المسجّلين" columns={RECENT_COLUMNS} rows={data.recentStudents.map((s, i) => ({ ...s, row: i }))} rowKey={(s) => s.row}
+                  topic="students" maxHeight={null} minWidth="min-w-[420px]" dense
+                  empty={{ title: 'لسه مفيش طلاب' }} />
+              </section>
             </div>
             <QuickLinks />
           </div>

@@ -1,4 +1,3 @@
-import { Clock } from 'lucide-react'
 import { EmptyState, Section, Spinner } from '../../components/ui'
 import { timeAgo } from '../../lib/format'
 import { TIMELINE_ICONS, TIMELINE_FALLBACK } from './studentProfile.config'
@@ -7,7 +6,7 @@ import { TIMELINE_ICONS, TIMELINE_FALLBACK } from './studentProfile.config'
 export default function StudentTimeline({ events, hasMore, loadingMore, onLoadMore, className = '' }) {
   return (
     <Section title="النشاط الزمني" className={className}>
-      {events.length === 0 ? <EmptyState icon={Clock} title="لا يوجد نشاط بعد" hint="الحضور والواجبات والدرجات والمدفوعات ستظهر هنا بترتيب حدوثها." /> : (
+      {events.length === 0 ? <EmptyState topic="generic" title="لا يوجد نشاط بعد" hint="الحضور والواجبات والدرجات والمدفوعات ستظهر هنا بترتيب حدوثها." /> : (
         <ol className="relative space-y-5">
           <span className="absolute bottom-2 start-[17px] top-2 w-px bg-ink-200" aria-hidden="true" />
           {events.map((e) => {

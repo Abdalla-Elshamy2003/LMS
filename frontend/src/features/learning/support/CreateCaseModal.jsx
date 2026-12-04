@@ -26,12 +26,17 @@ export default function CreateCaseModal({ context, role, onClose, onSaved }) {
   const incomplete = form.subject.trim().length < 3 || form.message.trim().length < 3 || (toTeacher && !form.courseId)
 
   return (
-    <Modal open onClose={onClose} title="طلب تواصل جديد" wide>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!incomplete) save.run() }}>
-        <p className="flex items-start gap-2 rounded-xl bg-brand-50 p-4 text-sm leading-7 text-brand-800">
-          <LifeBuoy size={18} className="mt-1 shrink-0" aria-hidden="true" />
-          اختار الإدارة للاستفسارات العامة والشكاوى، أو مدرس المادة لسؤال دراسي مباشر.
-        </p>
+    <Modal open onClose={onClose} title="طلب تواصل جديد" icon={LifeBuoy} wide
+      description="اختار الإدارة للاستفسارات العامة والشكاوى، أو مدرس المادة لسؤال دراسي مباشر."
+      footer={(
+        <>
+          <button type="submit" form="create-case-form" disabled={save.pending || incomplete} className="btn-primary">
+            {save.pending ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <Send size={16} aria-hidden="true" />}إرسال الطلب
+          </button>
+          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+        </>
+      )}>
+      <form id="create-case-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!incomplete) save.run() }}>
         {role === 'PARENT' && (
           <Field label="الطالب">
             {(p) => (
@@ -66,12 +71,6 @@ export default function CreateCaseModal({ context, role, onClose, onSaved }) {
           {(p) => <textarea {...p} className="input" rows={5} maxLength={MAX_MESSAGE} value={form.message} onChange={set('message')} placeholder="اكتب كل التفاصيل التي تساعد المسؤول على الرد بسرعة..." />}
         </Field>
         <FormError>{save.error}</FormError>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-          <button type="submit" disabled={save.pending || incomplete} className="btn-primary">
-            {save.pending ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <Send size={16} aria-hidden="true" />}إرسال الطلب
-          </button>
-        </div>
       </form>
     </Modal>
   )

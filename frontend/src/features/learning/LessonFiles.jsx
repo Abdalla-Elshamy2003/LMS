@@ -6,7 +6,7 @@ import { attachments, mediaUrl } from './lessonMedia'
 export default function LessonFiles({ materials, staff }) {
   const files = attachments(materials)
   if (!files.length) return (
-    <EmptyState icon={Files} title="لا توجد ملفات لهذا الدرس بعد"
+    <EmptyState compact topic="courses" title="لا توجد ملفات لهذا الدرس بعد"
       hint={staff ? 'أضف مذكرة PDF أو عرضاً أو صوراً من زر فيديو / ملف جديد.' : 'ستظهر مرفقات المدرس هنا عند إضافتها.'} />
   )
   return (

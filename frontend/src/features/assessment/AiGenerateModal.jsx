@@ -35,7 +35,10 @@ export default function AiGenerateModal({ onClose, onSaved }) {
     try { for (const i of selected) await api.post('/exams/questions', drafts[i]); onSaved() }
     catch (e) { setErr(apiErrorMessage(e, 'تعذّر حفظ بعض الأسئلة')) } finally { setSaving(false) }
   }
-  return <Modal open onClose={onClose} title="توليد أسئلة بالذكاء الاصطناعي" wide>
+  const footer = phase === 'form'
+    ? <><button onClick={generate} disabled={loading || (!form.subject && !file)} className="btn-primary">{loading ? <><Spinner className="h-5 w-5 border-white/40 border-t-white" /> {file ? (file.size > 15 * 1024 * 1024 ? 'بيرفع الملف ويقرأه… (قد يأخذ دقيقة أو أكثر)' : 'بيقرأ الملف…') : ''}</> : <><Sparkles size={16} /> توليد</>}</button><button onClick={onClose} className="btn-ghost">إلغاء</button></>
+    : <><button onClick={saveSelected} disabled={saving || selected.size === 0} className="btn-primary">{saving ? <Spinner className="h-5 w-5 border-white/40 border-t-white" /> : <>حفظ ({selected.size}) في بنك الأسئلة</>}</button><button onClick={() => setPhase('form')} className="btn-ghost">رجوع</button></>
+  return <Modal open onClose={onClose} icon={Sparkles} tone="grape" title="توليد أسئلة بالذكاء الاصطناعي" wide footer={footer}>
     {phase === 'form' ? <div className="space-y-4">
       <div>
         <label className="label">من ملف (اختياري) · PDF أو صورة صفحة من الكتاب أو المذكرة</label>
@@ -55,10 +58,9 @@ export default function AiGenerateModal({ onClose, onSaved }) {
         <div><label className="label">عدد الأسئلة</label><input type="number" min="1" max={file ? 20 : 10} className="input" value={form.count} onChange={set('count')} /></div>
       </div>
       {err && <p className="rounded-2xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-600">{err}</p>}
-      <div className="flex justify-end gap-2 pt-1"><button onClick={onClose} className="btn-ghost">إلغاء</button><button onClick={generate} disabled={loading || (!form.subject && !file)} className="btn-primary">{loading ? <><Spinner className="h-5 w-5 border-white/40 border-t-white" /> {file ? (file.size > 15 * 1024 * 1024 ? 'بيرفع الملف ويقرأه… (قد يأخذ دقيقة أو أكثر)' : 'بيقرأ الملف…') : ''}</> : <><Sparkles size={16} /> توليد</>}</button></div>
     </div> : <div className="space-y-3">
       <p className="text-sm text-ink-400">راجع الأسئلة المقترحة، عدّل ما تحتاجه، وألغِ تحديد ما لا تريد حفظه.</p>
-      <div className="max-h-[50vh] space-y-3 overflow-y-auto pe-1">{drafts.map((d, i) => <div key={i} className={`rounded-2xl border p-4 transition ${selected.has(i) ? 'border-brand-300 bg-brand-50/40' : 'border-ink-100'}`}>
+      <div className="space-y-3">{drafts.map((d, i) => <div key={i} className={`rounded-2xl border p-4 transition ${selected.has(i) ? 'border-brand-300 bg-brand-50/40' : 'border-ink-100'}`}>
         <div className="flex items-start gap-3"><input type="checkbox" checked={selected.has(i)} onChange={() => toggleSelected(i)} className="mt-1.5" />
           <div className="flex-1 space-y-2"><textarea dir="auto" className="input" rows={2} value={d.stem} onChange={(e) => editDraft(i, { stem: e.target.value })} />
             {d.options?.length > 0 && <div className="space-y-1.5">{d.options.map((o, oi) => <div key={oi} className="flex items-center gap-2"><input type="checkbox" checked={o.correct} onChange={(e) => editOption(i, oi, { correct: e.target.checked })} title="إجابة صحيحة" /><input dir="auto" className="input py-1.5 text-sm" value={o.text} onChange={(e) => editOption(i, oi, { text: e.target.value })} />{o.correct && <CheckCircle2 size={16} className="shrink-0 text-emerald-500" />}</div>)}</div>}
@@ -66,7 +68,6 @@ export default function AiGenerateModal({ onClose, onSaved }) {
           <button onClick={() => { setDrafts((d) => d.filter((_, idx) => idx !== i)); setSelected((s) => new Set([...s].filter((x) => x !== i).map((x) => x > i ? x - 1 : x))) }} className="text-ink-300 hover:text-rose-500"><Trash2 size={16} /></button></div>
       </div>)}</div>
       {err && <p className="rounded-2xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-600">{err}</p>}
-      <div className="flex justify-between gap-2 pt-1"><button onClick={() => setPhase('form')} className="btn-ghost">رجوع</button><button onClick={saveSelected} disabled={saving || selected.size === 0} className="btn-primary">{saving ? <Spinner className="h-5 w-5 border-white/40 border-t-white" /> : <>حفظ ({selected.size}) في بنك الأسئلة</>}</button></div>
     </div>}
   </Modal>
 }

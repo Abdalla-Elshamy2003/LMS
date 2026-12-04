@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, XCircle, Clock, Lightbulb, MessageSquare, ArrowRight } from 'lucide-react'
 import api, { fileUrl } from '../../lib/api'
-import { PageLoader } from '../../components/ui'
+import { PageLoader, EmptyState } from '../../components/ui'
 import { apiErrorMessage } from '../../lib/apiError'
 
 /** A student's own post-exam review (Moodle "review options" style): what they answered, what was right, and why. */
@@ -30,6 +30,6 @@ export default function StudentExamReview({ examId, onBack }) {
       {a.explanation && <p className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm leading-7 text-amber-900"><Lightbulb size={17} className="mt-1 shrink-0" /><span><b className="block text-xs">لماذا؟</b>{a.explanation}</span></p>}
       {a.feedback && <p className="mt-3 flex gap-2 rounded-xl bg-brand-50 p-3 text-sm leading-7 text-brand-900"><MessageSquare size={17} className="mt-1 shrink-0" /><span><b className="block text-xs">ملاحظة المدرس</b>{a.feedback}</span></p>}
     </div>)}
-    {!rows.length && <p className="py-8 text-center text-sm text-ink-400">لا توجد أسئلة في هذا التصنيف</p>}
+    {!rows.length && <EmptyState compact topic="search" title="لا توجد أسئلة في هذا التصنيف" />}
   </div>
 }

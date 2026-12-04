@@ -1,24 +1,23 @@
 import { Mail, Phone, ShieldCheck, Pencil } from 'lucide-react'
-import { Avatar, Tag } from '../../components/ui'
+import { HeroFact } from '../../components/ui'
+import PageHero from '../../components/shell/PageHero'
 import InfoItem from './InfoItem'
 
-/** The account's identity: photo, name, role and contact details, with the edit action. */
-export default function AccountSummary({ profile, onEdit }) {
+/** The page header for one's own account: name, role and the edit action. */
+export function AccountHero({ profile, onEdit }) {
   return (
-    <section className="card p-5 sm:p-6">
-      <div className="flex flex-wrap items-center gap-4">
-        <Avatar name={profile.fullName} src={profile.photoUrl} size={88} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="page-title">{profile.fullName}</h2>
-            <Tag tone="brand">{profile.roleArabic}</Tag>
-          </div>
-          <p className="mt-1 truncate text-sm text-ink-600">{profile.title || <bdi dir="ltr">{profile.email}</bdi>}</p>
-        </div>
-        <button type="button" onClick={onEdit} className="btn-primary w-full sm:w-auto"><Pencil size={16} aria-hidden="true" />تعديل الملف</button>
-      </div>
+    <PageHero title={profile.fullName} description={profile.title || undefined}
+      actions={<button type="button" onClick={onEdit} className="btn-primary"><Pencil size={16} aria-hidden="true" />تعديل الملف</button>}>
+      <HeroFact icon={ShieldCheck} label="نوع الحساب" value={profile.roleArabic} />
+    </PageHero>
+  )
+}
 
-      <dl className="mt-6 grid gap-4 border-t border-ink-100 pt-5 sm:grid-cols-3">
+/** The account's contact details, and a teacher's subjects and hours. */
+export default function AccountSummary({ profile }) {
+  return (
+    <section className="card p-5 sm:p-6" aria-label="بيانات الحساب">
+      <dl className="grid gap-4 sm:grid-cols-3">
         <InfoItem icon={Mail} label="البريد الإلكتروني" value={profile.email} ltr />
         <InfoItem icon={Phone} label="رقم الهاتف" value={profile.phone || 'أضف رقم هاتفك'} ltr={Boolean(profile.phone)} />
         <InfoItem icon={ShieldCheck} label="نوع الحساب" value={profile.roleArabic} />

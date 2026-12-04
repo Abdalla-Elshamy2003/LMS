@@ -1,19 +1,21 @@
 import { Link } from 'react-router-dom'
-import { AlertTriangle, CalendarX2, CheckCircle2, NotebookPen } from 'lucide-react'
-import { EmptyState, Section, Tag } from '../../components/ui'
-import { PendingButton } from '../_shared'
+import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { Tag } from '../../components/ui'
+import { DataTable, PendingButton } from '../_shared'
 import { NOTE_KINDS, PRIORITIES, dayLabel } from './labels'
 import { ROW_BTN } from './desk.config'
 
 const STUDENT_LINK = 'font-semibold text-brand-700 hover:underline'
+const studentLink = (id, name) => <Link to={`/app/students/${id}`} className={STUDENT_LINK}>{name}</Link>
 
-function ListSection({ title, items, empty, keyOf = (item) => item.id, children }) {
+/** One titled list of the desk, as a table. Rows carry their position so repeated entries still get their own key. */
+function DeskTable({ title, caption, columns, rows, topic, empty }) {
   return (
-    <Section title={title}>
-      {items.length === 0
-        ? <EmptyState {...empty} />
-        : <ul className="divide-y divide-ink-100">{items.map((item, i) => <li key={keyOf(item, i)} className="py-3 first:pt-0 last:pb-0">{children(item)}</li>)}</ul>}
-    </Section>
+    <section className="min-w-0 space-y-3">
+      <h2 className="section-title flex items-center gap-2">{title}</h2>
+      <DataTable caption={caption} columns={columns} rows={rows.map((row, i) => ({ ...row, rowIndex: i }))} rowKey={(r) => r.rowIndex}
+        topic={topic} empty={{ compact: true, ...empty }} maxHeight={null} minWidth="min-w-[440px]" dense />
+    </section>
   )
 }
 
@@ -25,60 +27,55 @@ export function DueDate({ task }) {
     : <span>{dayLabel(task.dueDate)}</span>
 }
 
+const taskColumns = (onFinish, finishing) => [
+  { key: 'title', header: 'المهمة', primary: true, cell: (t) => <span className="font-semibold text-ink-900">{t.title}</span> },
+  { key: 'priority', header: 'الأولوية', cell: (t) => <Tag tone={PRIORITIES[t.priority]?.tone}>أولوية {PRIORITIES[t.priority]?.label}</Tag> },
+  { key: 'dueDate', header: 'الموعد', className: 'whitespace-nowrap text-xs', cell: (t) => (t.dueDate ? <DueDate task={t} /> : '—') },
+  { key: 'studentName', header: 'الطالب', cell: (t) => (t.studentName ? studentLink(t.studentId, t.studentName) : '—') },
+  {
+    key: 'finish', header: 'إجراء', align: 'end',
+    cell: (t) => (
+      <PendingButton type="button" pending={finishing} icon={CheckCircle2} className={`btn-soft shrink-0 ${ROW_BTN}`}
+        aria-label={`تمت: ${t.title}`} onClick={() => onFinish(t)}>تمت</PendingButton>
+    ),
+  },
+]
+
+const FOLLOW_UP_COLUMNS = [
+  { key: 'studentName', header: 'الطالب', primary: true, cell: (n) => studentLink(n.studentId, n.studentName) },
+  { key: 'kind', header: 'النوع', cell: (n) => <Tag tone="brand">{NOTE_KINDS[n.kind] || n.kind}</Tag> },
+  { key: 'followUpOn', header: 'الموعد', className: 'whitespace-nowrap text-xs', cell: (n) => dayLabel(n.followUpOn) },
+  { key: 'body', header: 'الملاحظة', cell: (n) => <p className="min-w-[12rem] whitespace-normal leading-relaxed text-ink-700">{n.body}</p> },
+]
+
+const ABSENT_COLUMNS = [
+  { key: 'studentName', header: 'الطالب', primary: true, cell: (a) => studentLink(a.studentId, a.studentName) },
+  { key: 'session', header: 'الحصة', cell: (a) => <span className="text-ink-600">{a.session}</span> },
+]
+
+const AT_RISK_COLUMNS = [
+  { key: 'name', header: 'الطالب', primary: true, cell: (s) => studentLink(s.id, s.name) },
+  { key: 'overallPercent', header: 'الأداء', align: 'end', cell: (s) => <span className="tabular">{Math.round(s.overallPercent)}٪</span> },
+  { key: 'attendanceRate', header: 'الحضور', align: 'end', cell: (s) => <span className="tabular">{Math.round(s.attendanceRate)}٪</span> },
+]
+
 /** The four lists under the desk figures: open tasks, due follow-ups, today's absences, students at risk. */
 export default function DeskLists({ desk, isTeacher, onFinish, finishing }) {
+  const title = isTeacher ? 'مهام المساعد المفتوحة' : 'مهامي'
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <ListSection title={isTeacher ? 'مهام المساعد المفتوحة' : 'مهامي'} items={desk.tasks}
-        empty={{ icon: CheckCircle2, title: 'مفيش مهام مفتوحة', hint: 'كل حاجة خلصانة.' }}>
-        {(t) => (
-          <div className="flex items-start gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold text-ink-900">{t.title}</p>
-              <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-600">
-                <Tag tone={PRIORITIES[t.priority]?.tone}>أولوية {PRIORITIES[t.priority]?.label}</Tag>
-                <DueDate task={t} />
-                {t.studentName && <Link to={`/app/students/${t.studentId}`} className={STUDENT_LINK}>{t.studentName}</Link>}
-              </p>
-            </div>
-            <PendingButton type="button" pending={finishing} icon={CheckCircle2} className={`btn-soft shrink-0 ${ROW_BTN}`}
-              aria-label={`تمت: ${t.title}`} onClick={() => onFinish(t)}>تمت</PendingButton>
-          </div>
-        )}
-      </ListSection>
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <DeskTable title={title} caption={title} columns={taskColumns(onFinish, finishing)} rows={desk.tasks}
+        topic="generic" empty={{ title: 'مفيش مهام مفتوحة', hint: 'كل حاجة خلصانة.' }} />
 
-      <ListSection title="متابعات مستحقة" items={desk.followUps} empty={{ icon: NotebookPen, title: 'مفيش متابعات مستحقة' }}>
-        {(n) => (
-          <>
-            <p className="flex flex-wrap items-center gap-2 text-sm">
-              <Link to={`/app/students/${n.studentId}`} className={STUDENT_LINK}>{n.studentName}</Link>
-              <Tag tone="brand">{NOTE_KINDS[n.kind] || n.kind}</Tag>
-              <span className="text-xs text-ink-600">{dayLabel(n.followUpOn)}</span>
-            </p>
-            <p className="mt-1.5 text-sm leading-relaxed text-ink-700">{n.body}</p>
-          </>
-        )}
-      </ListSection>
+      <DeskTable title="متابعات مستحقة" caption="متابعات مستحقة" columns={FOLLOW_UP_COLUMNS} rows={desk.followUps}
+        topic="messages" empty={{ title: 'مفيش متابعات مستحقة' }} />
 
-      <ListSection title="غياب النهاردة" items={desk.absentToday} keyOf={(a, i) => `${a.studentId}-${i}`}
-        empty={{ icon: CalendarX2, title: 'مفيش غياب متسجّل النهاردة' }}>
-        {(a) => (
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <Link to={`/app/students/${a.studentId}`} className={STUDENT_LINK}>{a.studentName}</Link>
-            <span className="text-xs text-ink-600">{a.session}</span>
-          </div>
-        )}
-      </ListSection>
+      <DeskTable title="غياب النهاردة" caption="غياب النهاردة" columns={ABSENT_COLUMNS} rows={desk.absentToday}
+        topic="attendance" empty={{ title: 'مفيش غياب متسجّل النهاردة' }} />
 
-      <ListSection items={desk.atRisk} empty={{ icon: CheckCircle2, title: 'مفيش طلاب متعثّرين' }}
-        title={<span className="inline-flex items-center gap-2"><AlertTriangle size={18} aria-hidden="true" className="text-amber-600" />طلاب يحتاجون اهتماماً</span>}>
-        {(s) => (
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <Link to={`/app/students/${s.id}`} className={STUDENT_LINK}>{s.name}</Link>
-            <span className="tabular text-xs text-ink-600">أداء {Math.round(s.overallPercent)}٪ · حضور {Math.round(s.attendanceRate)}٪</span>
-          </div>
-        )}
-      </ListSection>
+      <DeskTable caption="طلاب يحتاجون اهتماماً" columns={AT_RISK_COLUMNS} rows={desk.atRisk}
+        title={<><AlertTriangle size={18} aria-hidden="true" className="text-amber-600" />طلاب يحتاجون اهتماماً</>}
+        topic="students" empty={{ title: 'مفيش طلاب متعثّرين' }} />
     </div>
   )
 }

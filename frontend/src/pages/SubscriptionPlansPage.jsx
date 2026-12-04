@@ -1,9 +1,10 @@
 import { Link, Navigate } from 'react-router-dom'
-import { ArrowLeft, GraduationCap } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { ADMIN_ROLES } from '../lib/roles'
-import { EmptyState, PageHeader } from '../components/ui'
+import { EmptyState } from '../components/ui'
 import SubscriptionPlans from '../features/subscriptions/SubscriptionPlans'
+import PageHero from '../components/shell/PageHero'
 
 const ALLOWED = [...ADMIN_ROLES, 'TEACHER', 'ASSISTANT']
 
@@ -15,11 +16,11 @@ export default function SubscriptionPlansPage() {
 
   return (
     <>
-      <PageHeader title="أسعار الاشتراك بالسنة"
+      <PageHero title="أسعار الاشتراك بالسنة"
         description="حدّد سعر ومدة كل سنة دراسية، وتابع المشتركين وأكواد الاشتراك من مكان واحد." />
       {needsAcademy ? (
         <div className="card">
-          <EmptyState icon={GraduationCap} title="اختار صفحة المستر الأول" hint="عشان تعدّل اشتراكاتها."
+          <EmptyState topic="courses" title="اختار صفحة المستر الأول" hint="عشان تعدّل اشتراكاتها."
             action={<Link to="/app/academy" className="btn-primary">صفحات المدرسين<ArrowLeft size={16} aria-hidden="true" /></Link>} />
         </div>
       ) : <SubscriptionPlans />}

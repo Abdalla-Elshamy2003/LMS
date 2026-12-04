@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { UserPlus } from 'lucide-react'
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { Field, Modal } from '../../components/ui'
@@ -24,8 +25,14 @@ export default function NewTeacherForm({ open, onClose, onSaved }) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="إضافة مدرس جديد" wide>
-      <form className="space-y-4" onSubmit={submit}>
+    <Modal open={open} onClose={onClose} title="إضافة مدرس جديد" icon={UserPlus} wide
+      footer={(
+        <>
+          <PendingButton form="new-teacher-form" pending={save.pending} disabled={!form.fullName || !form.email}>حفظ المدرس</PendingButton>
+          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
+        </>
+      )}>
+      <form id="new-teacher-form" className="space-y-4" onSubmit={submit}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="الاسم الكامل" required>{(p) => <input {...p} {...bind('fullName')} className="input" placeholder="أ. محمد أحمد" autoComplete="off" />}</Field>
           <Field label="اللقب">{(p) => <input {...p} {...bind('title')} className="input" placeholder="خبير الرياضيات" />}</Field>
@@ -48,10 +55,6 @@ export default function NewTeacherForm({ open, onClose, onSaved }) {
         </div>
         <Field label="نبذة">{(p) => <textarea {...p} {...bind('bio')} className="input" rows={2} placeholder="خبرة ونبذة عن المدرس" />}</Field>
         <Notice tone="danger">{problem || save.error}</Notice>
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-          <PendingButton pending={save.pending} disabled={!form.fullName || !form.email}>حفظ المدرس</PendingButton>
-        </div>
       </form>
     </Modal>
   )

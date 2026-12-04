@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ClipboardList, FileCheck, Clock, Plus, Paperclip, Pencil, Trash2, ListChecks, Search, Users } from 'lucide-react'
+import { FileCheck, Clock, Plus, Paperclip, Pencil, Trash2, ListChecks, Search, Users } from 'lucide-react'
 import api, { fileUrl } from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { fmtDate } from '../../../lib/format'
-import { ILLUSTRATIONS } from '../../../lib/illustrations'
 import { Modal, EmptyState, ErrorState, SkeletonList, ProgressBar } from '../../../components/ui'
 import AssessmentHeader from '../../assessment/AssessmentHeader'
 import SubmissionReview from '../../assessment/SubmissionReview'
@@ -16,22 +15,22 @@ export default function StaffHomework({ isStaff }) {
   const [active, setActive] = useState(null), [editor, setEditor] = useState(null), [confirm, setConfirm] = useState(null), [notice, setNotice] = useState('')
   const load = () => api.get('/homework/assignments').then((r) => { setItems(r.data); setError('') }).catch(() => setError('تعذّر تحميل الواجبات'))
   useEffect(() => { load(); api.get('/courses').then((r) => setCourses(r.data)).catch(() => {}) }, [])
-  if (!items) return error ? <div className="card"><ErrorState message={error} onRetry={load} /></div> : <SkeletonList rows={3} className="h-40" />
+  const newAssignment = isStaff && <button onClick={() => setEditor({})} className="btn-primary"><Plus size={16} /> واجب جديد</button>
+  if (!items) return <div className="space-y-5"><AssessmentHeader title="الواجبات والتصحيح" description="انشر المطلوب مع معايير واضحة وسياسة تأخير، ثم صحّح من استوديو واحد: معاينة التسليم، معايير بنقرة، وبنك ملاحظاتك." actions={newAssignment} />{error ? <div className="card"><ErrorState message={error} onRetry={load} /></div> : <SkeletonList rows={3} className="h-40" />}</div>
   const now = Date.now()
   const stateOf = a => a.deadline && Date.parse(a.deadline) < now ? 'CLOSED' : a.startAt && Date.parse(a.startAt) > now ? 'SCHEDULED' : 'OPEN'
   const filtered = items.filter((a) => `${a.title} ${a.courseTitle}`.includes(query) && (!courseFilter || String(a.courseId) === courseFilter) && (!status || (status === 'PENDING' ? a.submitted - a.graded > 0 : stateOf(a) === status))).sort((x, y) => (y.submitted - y.graded) - (x.submitted - x.graded))
   const remove = async () => { try { await api.delete(`/homework/assignments/${confirm.id}`); setNotice('تم حذف الواجب'); load() } catch (e) { setNotice(apiErrorMessage(e, 'تعذّر الحذف')) } finally { setConfirm(null) } }
   return (
     <div className="space-y-5">
-      <AssessmentHeader title="الواجبات والتصحيح" description="انشر المطلوب مع معايير واضحة وسياسة تأخير، ثم صحّح من استوديو واحد: معاينة التسليم، معايير بنقرة، وبنك ملاحظاتك." stats={[['واجبات منشورة', items.length], ['بانتظار التصحيح', items.reduce((n, a) => n + a.submitted - a.graded, 0)], ['تم تصحيحها', items.reduce((n, a) => n + a.graded, 0)], ['لم يسلّموا', items.reduce((n, a) => n + a.missing, 0)]]} />
+      <AssessmentHeader title="الواجبات والتصحيح" description="انشر المطلوب مع معايير واضحة وسياسة تأخير، ثم صحّح من استوديو واحد: معاينة التسليم، معايير بنقرة، وبنك ملاحظاتك." actions={newAssignment} stats={[['واجبات منشورة', items.length], ['بانتظار التصحيح', items.reduce((n, a) => n + a.submitted - a.graded, 0)], ['تم تصحيحها', items.reduce((n, a) => n + a.graded, 0)], ['لم يسلّموا', items.reduce((n, a) => n + a.missing, 0)]]} />
       <div className="flex flex-wrap items-center gap-2"><label className="relative w-full sm:w-auto"><Search size={15} className="absolute start-3 top-3 text-ink-500" /><input aria-label="بحث الواجبات" className="input w-full ps-9 sm:w-56" value={query} onChange={e => setQuery(e.target.value)} placeholder="ابحث عن واجب أو كورس" /></label>
         <select aria-label="الكورس" className="input max-w-[200px]" value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}><option value="">كل الكورسات</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
         <select aria-label="الحالة" className="input max-w-[170px]" value={status} onChange={e => setStatus(e.target.value)}><option value="">كل الحالات</option><option value="PENDING">فيها تصحيح معلّق</option><option value="OPEN">مفتوحة للتسليم</option><option value="SCHEDULED">مجدولة</option><option value="CLOSED">انتهى موعدها</option></select>
         <p className="text-sm text-ink-500">{filtered.length} واجب</p>
-        {isStaff && <button onClick={() => setEditor({})} className="btn-primary ms-auto"><Plus size={16} /> واجب جديد</button>}
       </div>
       {notice && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800">{notice}</p>}
-      {filtered.length === 0 ? <div className="card"><EmptyState icon={ClipboardList} art={items.length === 0 ? ILLUSTRATIONS.emptyGeneric : undefined} title="لا توجد واجبات" hint={isStaff ? 'أنشئ واجباً بملف أو تعليمات، وحدّد معايير التصحيح ليعرف الطالب المطلوب بالضبط.' : undefined} /></div> : (
+      {filtered.length === 0 ? <div className="card"><EmptyState topic={items.length === 0 ? 'exams' : 'search'} title="لا توجد واجبات" hint={isStaff ? 'أنشئ واجباً بملف أو تعليمات، وحدّد معايير التصحيح ليعرف الطالب المطلوب بالضبط.' : undefined} /></div> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((a) => { const s = stateOf(a); const pending = a.submitted - a.graded; return (
             <div key={a.id} className={`card flex flex-col p-5 ${pending > 0 ? 'border-brand-200' : ''}`}>
@@ -52,7 +51,7 @@ export default function StaffHomework({ isStaff }) {
       )}
       {active && <SubmissionReview assignment={active} onClose={() => { setActive(null); load() }} />}
       {editor && <AssignmentForm courses={courses} assignment={editor.assignment} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setNotice(editor.assignment ? 'تم حفظ التعديلات' : 'نُشر الواجب لطلاب الكورس'); load() }} />}
-      {confirm && <Modal open onClose={() => setConfirm(null)} title="حذف الواجب"><p className="text-sm leading-7">سيُحذف «{confirm.title}» وكل التسليمات غير المصحَّحة المرتبطة به. الواجبات التي لها درجات معتمدة لا يمكن حذفها.</p><div className="mt-5 flex gap-2"><button className="btn-danger" onClick={remove}>حذف</button><button className="btn-ghost" onClick={() => setConfirm(null)}>تراجع</button></div></Modal>}
+      {confirm && <Modal open onClose={() => setConfirm(null)} icon={Trash2} tone="danger" title="حذف الواجب" footer={<><button className="btn-danger" onClick={remove}>حذف</button><button className="btn-ghost" onClick={() => setConfirm(null)}>تراجع</button></>}><p className="text-sm leading-7">سيُحذف «{confirm.title}» وكل التسليمات غير المصحَّحة المرتبطة به. الواجبات التي لها درجات معتمدة لا يمكن حذفها.</p></Modal>}
     </div>
   )
 }

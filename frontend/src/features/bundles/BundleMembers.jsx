@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Trash2, UserPlus } from 'lucide-react'
 import { fmtNum } from '../../lib/format'
-import { Field } from '../../components/ui'
+import { Card, Field } from '../../components/ui'
 import ImageUpload from '../../components/ImageUpload'
 
 const ICON_BUTTON = 'btn-ghost h-11 w-11 !px-0'
@@ -13,7 +13,7 @@ export default function BundleMembers({ members, academies, onAdd, onChange, onL
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="section-title">مدرسين الباقة ({fmtNum(members.length)})</h3>
+        <h2 className="section-title">مدرسين الباقة ({fmtNum(members.length)})</h2>
         <button type="button" className="btn-soft" onClick={onAdd}><UserPlus size={16} aria-hidden="true" />إضافة مدرس</button>
       </div>
       <p className="max-w-3xl text-sm leading-relaxed text-ink-600">
@@ -23,9 +23,9 @@ export default function BundleMembers({ members, academies, onAdd, onChange, onL
       {members.map((m, i) => {
         const position = fmtNum(i + 1)
         return (
-          <div key={i} role="group" aria-label={`مدرس ${position}`} className="card p-5">
+          <Card key={i} role="group" aria-label={`مدرس ${position}`} mark ink="grape" padding="p-5">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="font-display text-base font-bold text-ink-900">مدرس {position}</h4>
+              <h3 className="font-display text-base font-bold text-ink-900">مدرس {position}</h3>
               <div className="flex gap-1">
                 <button type="button" className={ICON_BUTTON} disabled={i === 0} onClick={() => onMove(i, -1)} aria-label={`حرّك مدرس ${position} لفوق`}><ArrowUp size={16} aria-hidden="true" /></button>
                 <button type="button" className={ICON_BUTTON} disabled={i === members.length - 1} onClick={() => onMove(i, 1)} aria-label={`حرّك مدرس ${position} لتحت`}><ArrowDown size={16} aria-hidden="true" /></button>
@@ -55,7 +55,7 @@ export default function BundleMembers({ members, academies, onAdd, onChange, onL
               <p className="label">صورة المدرس في الباقة <span className="font-normal text-ink-600">(لو فاضية بتتاخد صورة صفحته)</span></p>
               <ImageUpload value={m.photoUrl} onChange={(url) => onChange(i, { photoUrl: url })} label="رفع صورة" />
             </div>
-          </div>
+          </Card>
         )
       })}
     </section>

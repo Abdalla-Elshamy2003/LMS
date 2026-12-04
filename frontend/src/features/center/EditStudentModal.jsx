@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { UserCog } from 'lucide-react'
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { Field, Modal } from '../../components/ui'
@@ -14,8 +15,9 @@ export default function EditStudentModal({ student, groups, onClose, onSaved }) 
   const options = groups.filter((g) => g.active || String(g.id) === String(student.groupId))
 
   return (
-    <Modal open onClose={onClose} title={`تعديل ${student.name}`}>
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} title={`تعديل ${student.name}`} icon={UserCog}
+      footer={<SubmitButton form="center-student-form" pending={save.pending} className="w-full sm:w-auto">حفظ</SubmitButton>}>
+      <form id="center-student-form" onSubmit={submit} className="space-y-4">
         <Field label="الاسم" required>{(p) => <input {...p} className="input" value={form.name} onChange={set('name')} />}</Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="موبايل الطالب">{(p) => <input {...p} dir="ltr" type="tel" inputMode="tel" className="input" value={form.phone} onChange={set('phone')} />}</Field>
@@ -30,7 +32,6 @@ export default function EditStudentModal({ student, groups, onClose, onSaved }) 
         </Field>
         {moved && <Notice tone="warning">نقل الطالب بيغيّر بيانات كارته — اطبعله كارت جديد.</Notice>}
         {save.error && <Notice tone="danger">{save.error}</Notice>}
-        <SubmitButton pending={save.pending}>حفظ</SubmitButton>
       </form>
     </Modal>
   )

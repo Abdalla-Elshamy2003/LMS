@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, Image as ImageIcon, Wallet, XCircle } from 'lucide-react'
+import { CheckCircle2, Image as ImageIcon, XCircle } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtNum, timeAgo } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
@@ -21,13 +21,13 @@ const STATUS = {
   REJECTED: { label: 'اترفض', tone: 'danger' },
 }
 const EMPTY = {
-  SUBMITTED: { icon: Wallet, title: 'مفيش مدفوعات مستنية مراجعة', hint: 'أول ما طالب يبعت إيصال تحويل هيظهر هنا عشان تأكّده أو ترفضه.' },
-  OTHER: { icon: Wallet, title: 'مفيش حاجة هنا لسه' },
+  SUBMITTED: { title: 'مفيش مدفوعات مستنية مراجعة', hint: 'أول ما طالب يبعت إيصال تحويل هيظهر هنا عشان تأكّده أو ترفضه.' },
+  OTHER: { title: 'مفيش حاجة هنا لسه' },
 }
 
 const BASE_COLUMNS = [
   {
-    key: 'studentName', header: 'الطالب', sortable: true,
+    key: 'studentName', header: 'الطالب', primary: true, sortable: true,
     cell: (r) => (
       <>
         <p className="font-semibold text-ink-900">{r.studentName}</p>
@@ -126,14 +126,14 @@ export default function PaymentSubmissions({ refresh, onChanged }) {
 
   return (
     <section className="space-y-3">
-      <h3 className="section-title">المدفوعات</h3>
+      <h2 className="section-title">المدفوعات</h2>
       <FilterBar count={payments.data && !stale ? `${fmtNum(rows.length)} دفعة` : null}>
         <FilterChips label="حالة المدفوعات" value={status} onChange={setStatus} options={TABS} />
       </FilterBar>
       <Notice tone="danger">{decide.error}</Notice>
       <DataTable
         caption={`المدفوعات: ${STATUS[status].label}`} columns={columns} rows={stale ? [] : rows}
-        loading={payments.loading} error={payments.error} onRetry={payments.reload}
+        loading={payments.loading} error={payments.error} onRetry={payments.reload} topic="payments"
         empty={status === 'SUBMITTED' ? EMPTY.SUBMITTED : EMPTY.OTHER}
         actionsLabel={(r) => `خيارات دفعة ${r.studentName}`}
         rowActions={(r) => [

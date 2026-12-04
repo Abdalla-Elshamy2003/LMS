@@ -98,7 +98,7 @@ export default function ExamAttempt({ exam, onClose }) {
   const mins = Math.floor(left / 60), secs = String(left % 60).padStart(2, '0')
   const timerTone = left <= 60 ? 'bg-rose-600 text-white' : left <= 300 ? 'bg-amber-400 text-ink-900' : 'bg-white/10 text-white'
 
-  return <div ref={hall} dir="rtl" className={`fixed inset-0 z-[70] flex flex-col bg-ink-50 text-ink-900 ${running && attempt.disableCopy ? 'select-none' : ''}`}
+  return <div ref={hall} dir="rtl" data-exam-hall className={`fixed inset-0 z-[65] flex flex-col bg-ink-50 text-ink-900 ${running && attempt.disableCopy ? 'select-none' : ''}`}
     onCopy={guard} onCut={guard} onPaste={guard} onContextMenu={e => { if (running && attempt.disableCopy) e.preventDefault() }} onDragStart={e => { if (running && attempt.disableCopy) e.preventDefault() }}>
     <header className="flex items-center justify-between gap-3 bg-brand-950 px-4 py-3 text-white sm:px-6">
       <div className="min-w-0"><h2 className="truncate text-base font-extrabold sm:text-lg">{exam.title}</h2><p className="truncate text-xs text-brand-100">{exam.courseTitle || 'دروس'} · قاعة الامتحان</p></div>

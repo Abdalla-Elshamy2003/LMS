@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Bell, Download, TrendingUp, Wallet } from 'lucide-react'
+import { AlertTriangle, Bell, Download, TrendingUp } from 'lucide-react'
 import api from '../lib/api'
 import { useAction, useResource } from '../hooks/useResource'
 import { StatTile } from '../components/ui'
@@ -8,6 +8,7 @@ import { exportElementToPdf } from '../lib/pdf'
 import FinancialReportPrint from '../components/reports/FinancialReportPrint'
 import { DataTable, FilterBar, FilterChips, FilterSelect, Notice, PendingButton } from '../features/_shared'
 import { INVOICE_COLUMNS, INVOICE_STATUS_FILTERS, sumInvoices } from '../features/payments/invoiceColumns'
+import PageHero from '../components/shell/PageHero'
 
 const NOTICE_MS = 4000
 // The printable report is rendered off-screen so html2canvas can capture it without it ever showing.
@@ -48,12 +49,14 @@ export default function Payments() {
     <div className="space-y-4">
       {invoices.data && <div style={OFFSCREEN} aria-hidden="true"><FinancialReportPrint ref={printRef} invoices={all} /></div>}
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <PendingButton type="button" className="btn-soft" icon={Download} pending={exportReport.pending} disabled={!invoices.data} onClick={() => exportReport.run()}>
-          تصدير التقرير المالي PDF
-        </PendingButton>
-        <PendingButton type="button" icon={Bell} pending={reminders.pending} onClick={() => reminders.run()}>إرسال تذكيرات الأقساط</PendingButton>
-      </div>
+      <PageHero actions={(
+        <>
+          <PendingButton type="button" icon={Bell} pending={reminders.pending} onClick={() => reminders.run()}>إرسال تذكيرات الأقساط</PendingButton>
+          <PendingButton type="button" className="btn-soft" icon={Download} pending={exportReport.pending} disabled={!invoices.data} onClick={() => exportReport.run()}>
+            تصدير التقرير المالي PDF
+          </PendingButton>
+        </>
+      )} />
       <Notice tone="success">{sent}</Notice>
       <Notice tone="danger">{reminders.error || exportReport.error}</Notice>
 
@@ -69,10 +72,10 @@ export default function Payments() {
       </FilterBar>
 
       <DataTable caption="الفواتير" columns={INVOICE_COLUMNS} rows={filtered} loading={invoices.loading}
-        error={invoices.error} onRetry={invoices.reload}
+        error={invoices.error} onRetry={invoices.reload} topic={isFiltered ? 'search' : 'payments'}
         empty={isFiltered
-          ? { icon: Wallet, title: 'لا توجد فواتير بهذه المواصفات', hint: 'جرّب كلمة بحث أخرى أو امسح الفلاتر.', action: <button type="button" className="btn-soft" onClick={clear}>مسح الفلاتر</button> }
-          : { icon: Wallet, title: 'لا توجد فواتير', hint: 'الفواتير تظهر هنا فور تسجيل اشتراك أو قسط لطالب.' }} />
+          ? { title: 'لا توجد فواتير بهذه المواصفات', hint: 'جرّب كلمة بحث أخرى أو امسح الفلاتر.', action: <button type="button" className="btn-soft" onClick={clear}>مسح الفلاتر</button> }
+          : { title: 'لا توجد فواتير', hint: 'الفواتير تظهر هنا فور تسجيل اشتراك أو قسط لطالب.' }} />
     </div>
   )
 }

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import api from '../lib/api'
-import { PageHeader } from '../components/ui'
+
 import { apiErrorMessage } from '../lib/apiError'
 import ScanHistory from '../features/cards/ScanHistory'
 import ScanResult from '../features/cards/ScanResult'
+import PageHero from '../components/shell/PageHero'
 
 /**
  * Door station for physical PVC cards.
@@ -72,7 +73,7 @@ export default function CardScanner() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="قارئ كارتات الحضور والانصراف"
+      <PageHero title="قارئ كارتات الحضور والانصراف"
         description="سيب الصفحة دي مفتوحة على جهاز الاستقبال ومرّر كارت الطالب على القارئ. أول قراءة في اليوم تُسجَّل دخولاً، واللي بعدها تبدّل بين خروج ودخول تلقائياً، من غير ما حد يختار." />
 
       <form onSubmit={submit} className="card p-5 sm:p-6">

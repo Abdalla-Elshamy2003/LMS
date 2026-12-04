@@ -26,7 +26,7 @@ export default function TaskForm({ onCreated, onCancel }) {
 
   return (
     <form onSubmit={submit} className="card grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
-      <h3 className="section-title sm:col-span-2">مهمة جديدة للمساعد</h3>
+      <h2 className="section-title sm:col-span-2">مهمة جديدة للمساعد</h2>
       <Field label="عنوان المهمة" required className="sm:col-span-2">
         {(p) => <input {...p} maxLength={150} className="input" value={form.title} onChange={set('title')} placeholder="مثال: اتصل بأولياء أمور الغايبين" />}
       </Field>

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, XCircle, GraduationCap } from 'lucide-react'
 import api from '../lib/api'
 import { Skeleton, Spinner } from '../components/ui'
+import PageHero from '../components/shell/PageHero'
 import { fmtMoney } from '../lib/format'
 import { apiErrorMessage } from '../lib/apiError'
 
@@ -24,6 +25,15 @@ const BACK_TO_COURSES = <Link to="/app/courses" className="btn-primary">العو
  *  seconds after this redirect — so this page polls the order briefly instead of trusting the
  *  redirect alone. */
 export default function PaymentReturn() {
+  return (
+    <>
+      <PageHero title="نتيجة الدفع" description="بنتأكد من بوابة الدفع إن العملية تمت." group="money" />
+      <PaymentOutcome />
+    </>
+  )
+}
+
+function PaymentOutcome() {
   const [params] = useSearchParams()
   const reference = params.get('ref')
   const [order, setOrder] = useState(null)

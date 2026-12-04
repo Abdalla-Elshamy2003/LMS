@@ -3,7 +3,7 @@ import { fmtDateTime, fmtNum } from '../../lib/format'
 import { Ltr } from '../_shared'
 
 export const LEAD_COLUMNS = [
-  { key: 'fullName', header: 'الاسم', sortable: true, cell: (l) => <span className="font-semibold text-ink-900">{l.fullName}</span> },
+  { key: 'fullName', header: 'الاسم', sortable: true, primary: true, cell: (l) => <span className="font-semibold text-ink-900">{l.fullName}</span> },
   {
     key: 'contact', header: 'التواصل',
     cell: (l) => (

@@ -9,7 +9,7 @@ const DIRECTION = {
 }
 
 export const GATE_COLUMNS = [
-  { key: 'fullName', header: 'الطالب', sortable: true, cell: (r) => <span className="font-semibold text-ink-900">{r.fullName}</span> },
+  { key: 'fullName', header: 'الطالب', sortable: true, primary: true, cell: (r) => <span className="font-semibold text-ink-900">{r.fullName}</span> },
   { key: 'code', header: 'الكود', cell: (r) => (r.code ? <Ltr>{r.code}</Ltr> : '—') },
   { key: 'grade', header: 'الصف', cell: (r) => r.grade || '—' },
   { key: 'teacher', header: 'المدرس', sortable: true, cell: (r) => r.teacher || '—' },

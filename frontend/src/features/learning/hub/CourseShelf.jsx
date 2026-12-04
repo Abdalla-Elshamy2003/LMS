@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Files, Video } from 'lucide-react'
 import { courseHref } from '../../../lib/courseNavigation'
-import { ProgressBar } from '../../../components/ui'
+import { Card, ProgressBar } from '../../../components/ui'
 
 /** Flat ink covers, cycled so neighbouring courses are easy to tell apart. */
 const COVERS = ['bg-brand-800', 'bg-grape-700', 'bg-mint-800', 'bg-ink-900']
+const INKS = ['brand', 'grape', 'mint', 'brand']
 
 const percentDone = (c) => (c.lessonCount ? (c.completedCount / c.lessonCount) * 100 : 0)
 
@@ -18,10 +19,10 @@ function CourseTile({ course: c, index, role }) {
   const done = percentDone(c)
   return (
     <li>
-      <Link to={courseHref(c.summary, role, student ? c.nextLessonId : null)} className="card-interactive flex h-full flex-col overflow-hidden">
+      <Card as={Link} to={courseHref(c.summary, role, student ? c.nextLessonId : null)} interactive mark ink={INKS[index % INKS.length]} padding="" className="flex h-full flex-col">
         <div className={`flex min-h-[7rem] flex-col justify-between gap-3 p-5 text-white ${COVERS[index % COVERS.length]}`}>
           <span className="chip self-start bg-white/15 text-white">{c.summary.subject || 'مسار تعليمي'}</span>
-          <h4 className="font-display text-lg font-bold leading-snug">{c.summary.title}</h4>
+          <h3 className="font-display text-lg font-bold leading-snug">{c.summary.title}</h3>
         </div>
         <div className="flex flex-1 flex-col p-5">
           <p className="text-xs text-ink-500">{c.summary.teacherName || 'فريق دروس'} · {c.summary.gradeLevel || 'كل المستويات'}</p>
@@ -48,7 +49,7 @@ function CourseTile({ course: c, index, role }) {
             </p>
           </div>
         </div>
-      </Link>
+      </Card>
     </li>
   )
 }

@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 import { BookOpen, EyeOff, Users2 } from 'lucide-react'
 import ActionMenu from '../../../components/ActionMenu'
-import { Tag } from '../../../components/ui'
+import { Card, Tag } from '../../../components/ui'
 import { fmtMoney } from '../../../lib/format'
 
 /** Flat ink covers for courses without a picture; the course's place in the list picks one. */
 const COVER_INKS = ['bg-brand-800', 'bg-grape-700', 'bg-mint-700', 'bg-sun-700', 'bg-brand-950', 'bg-grape-900']
+const CARD_INKS = ['brand', 'grape', 'mint', 'sun', 'brand', 'grape']
 
 function Price({ course }) {
   const price = Number(course.finalPrice ?? course.price)
@@ -23,11 +24,11 @@ function Price({ course }) {
 
 export default function CourseCard({ course: c, index, href, actions }) {
   return (
-    <li className="card-interactive relative overflow-hidden">
+    <Card as="li" interactive mark ink={CARD_INKS[index % CARD_INKS.length]} padding="">
       {actions && (
         <div className="absolute end-3 top-3 z-10 flex items-center gap-1.5">
-          {c.status === 'HIDDEN' && <span className="chip bg-white text-ink-700 shadow-soft"><EyeOff size={13} aria-hidden="true" /> مخفي من الموقع</span>}
-          <span className="rounded-full bg-white shadow-soft"><ActionMenu label={`خيارات ${c.title}`} items={actions} /></span>
+          {c.status === 'HIDDEN' && <span className="chip bg-white text-ink-700"><EyeOff size={13} aria-hidden="true" /> مخفي من الموقع</span>}
+          <span className="rounded-full bg-white"><ActionMenu label={`خيارات ${c.title}`} items={actions} /></span>
         </div>
       )}
       <Link to={href} className="block h-full">
@@ -52,6 +53,6 @@ export default function CourseCard({ course: c, index, href, actions }) {
           </div>
         </div>
       </Link>
-    </li>
+    </Card>
   )
 }

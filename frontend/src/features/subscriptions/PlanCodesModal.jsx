@@ -6,7 +6,7 @@ import { Modal, Tag } from '../../components/ui'
 import { monthsLabel, planLabel } from '../../lib/subscriptions'
 import { DataTable, Ltr, Notice, PendingButton } from '../_shared'
 
-const EMPTY = { icon: KeyRound, title: 'لسه مفيش أكواد', hint: 'اعمل كود جديد وابعته للطالب اللي دفعلك.' }
+const EMPTY = { title: 'لسه مفيش أكواد', hint: 'اعمل كود جديد وابعته للطالب اللي دفعلك.' }
 
 /** One-time codes for a plan: the teacher makes one for a student who paid and sends it over. */
 export default function PlanCodesModal({ plan, onClose }) {
@@ -17,7 +17,7 @@ export default function PlanCodesModal({ plan, onClose }) {
 
   const columns = [
     {
-      key: 'code', header: 'الكود',
+      key: 'code', header: 'الكود', primary: true,
       cell: (c) => <Ltr className={`font-mono ${c.status === 'UNUSED' ? 'font-semibold text-ink-900' : 'text-ink-600 line-through'}`}>{c.code}</Ltr>,
     },
     {
@@ -37,14 +37,12 @@ export default function PlanCodesModal({ plan, onClose }) {
   ]
 
   return (
-    <Modal open onClose={onClose} title={`أكواد اشتراك — ${planLabel(plan)}`} size="lg">
-      <p className="text-sm leading-relaxed text-ink-600">
-        اعمل كود لطالب دفعلك وابعتهوله. أول ما يكتبه في لوحته (أو وهو بيسجّل) يتفتحله الاشتراك {monthsLabel(plan.months)} على طول. كل كود بيستخدم مرة واحدة.
-      </p>
-      <PendingButton type="button" pending={make.pending} icon={KeyRound} onClick={() => make.run()} className="btn-primary mt-4 w-full">اعمل كود جديد</PendingButton>
-      <Notice tone="danger" className="mt-3">{make.error}</Notice>
-      <DataTable className="mt-4" caption={`أكواد ${planLabel(plan)}`} columns={columns} rows={codes.data}
-        loading={codes.loading} error={codes.error} onRetry={codes.reload} empty={EMPTY} maxHeight="max-h-72" dense />
+    <Modal open onClose={onClose} title={`أكواد اشتراك — ${planLabel(plan)}`} size="lg" icon={KeyRound}
+      description={`اعمل كود لطالب دفعلك وابعتهوله. أول ما يكتبه في لوحته (أو وهو بيسجّل) يتفتحله الاشتراك ${monthsLabel(plan.months)} على طول. كل كود بيستخدم مرة واحدة.`}
+      footer={<PendingButton type="button" pending={make.pending} icon={KeyRound} onClick={() => make.run()} className="btn-primary">اعمل كود جديد</PendingButton>}>
+      <Notice tone="danger" className="mb-3">{make.error}</Notice>
+      <DataTable caption={`أكواد ${planLabel(plan)}`} columns={columns} rows={codes.data} topic="payments"
+        loading={codes.loading} error={codes.error} onRetry={codes.reload} empty={EMPTY} maxHeight={null} dense />
     </Modal>
   )
 }

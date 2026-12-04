@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Receipt } from 'lucide-react'
 import api from '../../lib/api'
 import { Modal, Skeleton } from '../../components/ui'
 import { Notice } from '../_shared'
@@ -17,10 +18,10 @@ export default function ReceiptModal({ payment, onClose }) {
     return () => { if (objectUrl) URL.revokeObjectURL(objectUrl) }
   }, [payment.id])
   return (
-    <Modal open onClose={onClose} title={`إيصال ${payment.studentName}`}>
+    <Modal open onClose={onClose} title={`إيصال ${payment.studentName}`} icon={Receipt}>
       {error ? <Notice tone="danger">{error}</Notice>
         : !url ? <div role="status" aria-label="جارٍ تحميل الإيصال"><Skeleton className="h-72 w-full" /></div>
-          : <img src={url} alt="إيصال التحويل" className="mx-auto max-h-[70vh] rounded-2xl" />}
+          : <img src={url} alt="إيصال التحويل" className="mx-auto rounded-2xl" />}
     </Modal>
   )
 }

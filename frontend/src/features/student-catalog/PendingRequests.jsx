@@ -3,7 +3,7 @@ import { CheckCircle2, Clock3, Mail, Phone, X } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtMoney, timeAgo } from '../../lib/format'
 import { apiErrorMessage } from '../../lib/apiError'
-import { Section, Spinner, Tag } from '../../components/ui'
+import { EmptyState, Section, Spinner, Tag } from '../../components/ui'
 import { monthsLabel } from '../../lib/subscriptions'
 import { METHOD_META } from '../../components/payments/PaymentIcon'
 
@@ -12,7 +12,7 @@ import { METHOD_META } from '../../components/payments/PaymentIcon'
  * those existed, single courses). Once the money arrives the teacher opens it with one click — or sends a code; a
  * request that was never paid can be dropped.
  */
-export default function PendingRequests() {
+export default function PendingRequests({ onCount }) {
   const [rows, setRows] = useState(null)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState('')
@@ -27,6 +27,8 @@ export default function PendingRequests() {
       email: c.email, phone: c.phone, what: `كورس ${c.courseTitle}`, price: c.price, requestedAt: c.requestedAt })),
   ].sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt)))))
   useEffect(() => { load() }, [])
+  // The dashboard header shows how many wait; it reads the count from here instead of asking again.
+  useEffect(() => { if (rows) onCount?.(rows.length) }, [rows, onCount])
 
   const act = async (row, kind) => {
     if (kind === 'reject' && !window.confirm(`إلغاء طلب ${row.studentName} (${row.what})؟`)) return
@@ -54,7 +56,7 @@ export default function PendingRequests() {
       action={rows.length > 0 && <Tag tone="warning" icon={Clock3}>{rows.length.toLocaleString('ar-EG')} طلب</Tag>}>
       {error && <p role="alert" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
       {rows.length === 0 ? (
-        <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">مفيش طلبات مستنية دلوقتي.</p>
+        <EmptyState compact topic="payments" title="مفيش طلبات مستنية دلوقتي." />
       ) : (
         <ul className="divide-y divide-ink-100">
           {rows.map((r) => (

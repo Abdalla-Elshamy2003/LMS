@@ -39,7 +39,7 @@ export default function TeacherHeader({ profile, home, links, action }) {
           </div>
         </div>
         {menu && (
-          <nav id="teacher-menu" aria-label="القائمة الرئيسية" className="absolute inset-x-0 top-full z-30 border-b border-ink-200 bg-white px-5 py-3 shadow-card lg:hidden">
+          <nav id="teacher-menu" aria-label="القائمة الرئيسية" className="absolute inset-x-0 top-full z-30 border-b border-ink-200 bg-white px-5 py-3 lg:hidden">
             {links.map(([href, label]) => <a key={href} href={href} onClick={close} className="flex min-h-[44px] items-center font-semibold text-ink-900">{label}</a>)}
           </nav>
         )}

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { BookOpen, Download } from 'lucide-react'
-import { Avatar, ProgressBar, Spinner, Tag } from '../../components/ui'
+import { Avatar, Card, ProgressBar, Spinner, Tag } from '../../components/ui'
 import { ACADEMIC_STATUS } from '../../lib/format'
 import { ACADEMIC_TONE } from './dashboard.config'
 
@@ -19,7 +19,7 @@ const COUNTS = [
 export default function ChildCard({ child: c, detail, exporting, onOpen, onExport }) {
   const status = ACADEMIC_STATUS[c.academicStatus]
   return (
-    <article className="card p-5">
+    <Card as="article" mark ink="mint" padding="p-5">
       <Link to={`/app/students/${c.id}`} className="group block">
         <div className="flex items-center gap-3">
           <Avatar name={c.fullName} size={52} />
@@ -55,6 +55,6 @@ export default function ChildCard({ child: c, detail, exporting, onOpen, onExpor
           {exporting ? <Spinner className="h-4 w-4 border-ink-300 border-t-ink-600" /> : <Download size={16} aria-hidden="true" />}
         </button>
       </div>
-    </article>
+    </Card>
   )
 }

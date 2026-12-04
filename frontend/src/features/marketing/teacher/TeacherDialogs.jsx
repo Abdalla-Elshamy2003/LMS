@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, Megaphone, PlayCircle } from 'lucide-react'
 import { Modal } from '../../../components/ui'
 import { embedUrl } from '../../../lib/videoEmbed'
 
@@ -6,7 +6,7 @@ import { embedUrl } from '../../../lib/videoEmbed'
 export function LessonDialog({ lesson, onClose }) {
   const embed = lesson?.url ? embedUrl(lesson.url) : null
   return (
-    <Modal open={Boolean(lesson)} onClose={onClose} title={lesson?.title || ''} size={lesson?.url ? 'lg' : 'wide'}>
+    <Modal open={Boolean(lesson)} onClose={onClose} title={lesson?.title || ''} icon={PlayCircle} size={lesson?.url ? 'lg' : 'wide'}>
       {lesson && (
         <>
           <p className="text-sm font-semibold text-ink-600">{lesson.url ? `درس بالفيديو${lesson.category ? ` · ${lesson.category}` : ''}` : `مثال تعليمي للمعاينة · ${lesson.tag}`}</p>
@@ -31,7 +31,7 @@ export function LessonDialog({ lesson, onClose }) {
 /** One of the teacher's posters, enlarged. */
 export function PosterDialog({ src, name, onClose }) {
   return (
-    <Modal open={Boolean(src)} onClose={onClose} title="إعلان المستر">
+    <Modal open={Boolean(src)} onClose={onClose} title="إعلان المستر" icon={Megaphone}>
       {src && <img src={src} alt={`إعلان مستر ${name}`} className="mx-auto max-h-[72vh] w-auto rounded-2xl object-contain" />}
     </Modal>
   )

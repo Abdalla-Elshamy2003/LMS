@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ShieldAlert } from 'lucide-react'
-import { Avatar, Section } from '../../components/ui'
+import { Avatar, EmptyState, Section } from '../../components/ui'
 import { RISK_LEVEL } from '../../lib/format'
 
 /** Why the student is flagged. Hidden when there is no risk. */
@@ -11,7 +11,7 @@ export function RiskPanel({ risk }) {
     <section className="rounded-2xl border border-rose-200 bg-rose-50 p-5 sm:p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <ShieldAlert size={18} className="text-rose-700" aria-hidden="true" />
-        <h3 className="section-title">تقييم المخاطر</h3>
+        <h2 className="section-title">تقييم المخاطر</h2>
         <span className={`chip ms-auto ${level.color || ''}`}>{level.label}</span>
       </div>
       <ul className="list-disc space-y-1.5 ps-5 text-sm text-ink-700 marker:text-rose-500">
@@ -24,7 +24,7 @@ export function RiskPanel({ risk }) {
 export function GuardiansPanel({ guardians }) {
   return (
     <Section title="أولياء الأمور">
-      {guardians.length === 0 ? <p className="muted">لا يوجد ولي أمر مرتبط بهذا الطالب.</p> : (
+      {guardians.length === 0 ? <EmptyState compact topic="students" title="لا يوجد ولي أمر مرتبط بهذا الطالب." /> : (
         <ul className="space-y-3">
           {guardians.map((g) => (
             <li key={g.id} className="flex items-center gap-3">
@@ -44,7 +44,7 @@ export function GuardiansPanel({ guardians }) {
 export function EnrollmentsPanel({ enrollments }) {
   return (
     <Section title="الكورسات المسجّلة">
-      {enrollments.length === 0 ? <p className="muted">غير مسجَّل في أي كورس بعد.</p> : (
+      {enrollments.length === 0 ? <EmptyState compact topic="courses" title="غير مسجَّل في أي كورس بعد." /> : (
         <ul className="space-y-2">
           {enrollments.map((e) => (
             <li key={e.id}>

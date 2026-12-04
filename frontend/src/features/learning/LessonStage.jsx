@@ -22,7 +22,7 @@ function EmptyStage({ staff, onAddMaterial }) {
 export default function LessonStage({ lesson, course, videos, materials, selected, showPreview, staff, player, onStart, onSelectVideo, onAddMaterial }) {
   return (
     <>
-      <div className="overflow-hidden rounded-3xl bg-ink-950 text-white shadow-card">
+      <div className="overflow-hidden rounded-3xl bg-ink-950 text-white">
         <div className="relative flex aspect-video items-center justify-center">
           {showPreview
             ? <LessonPreview lesson={lesson} course={course} videos={videos} materials={materials} onStart={onStart} />

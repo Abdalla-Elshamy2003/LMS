@@ -5,7 +5,8 @@ import { useAuth } from '../lib/auth'
 import { useResource } from '../hooks/useResource'
 import { Resource, Skeleton } from '../components/ui'
 import MySubscriptions from '../features/subscriptions/MySubscriptions'
-import AccountSummary from '../features/profile/AccountSummary'
+import AccountSummary, { AccountHero } from '../features/profile/AccountSummary'
+import PageHero from '../components/shell/PageHero'
 import EditProfileModal from '../features/profile/EditProfileModal'
 import PasswordModal from '../features/profile/PasswordModal'
 import GatePass from '../features/profile/GatePass'
@@ -14,7 +15,7 @@ import { ROLE_LINKS, DEFAULT_LINKS } from '../features/profile/accountLinks.conf
 function AccountSkeleton() {
   return (
     <div className="space-y-6" role="status" aria-label="جارٍ التحميل">
-      <Skeleton className="h-52 w-full" />
+      <Skeleton className="h-28 w-full" />
       <Skeleton className="h-16 w-full" />
     </div>
   )
@@ -28,10 +29,11 @@ export default function AccountProfile() {
   const close = () => setDialog(null)
 
   return (
-    <Resource resource={account} skeleton={<AccountSkeleton />}>
+    <Resource resource={account} skeleton={<><PageHero /><AccountSkeleton /></>}>
       {(profile) => (
         <div className="space-y-6">
-          <AccountSummary profile={profile} onEdit={() => setDialog('edit')} />
+          <AccountHero profile={profile} onEdit={() => setDialog('edit')} />
+          <AccountSummary profile={profile} />
 
           <nav aria-label="اختصارات حسابك">
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -50,7 +52,7 @@ export default function AccountProfile() {
             <div className="flex items-center gap-3">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-grape-50 text-grape-700"><LockKeyhole size={19} aria-hidden="true" /></span>
               <div>
-                <h3 className="section-title">الأمان وكلمة المرور</h3>
+                <h2 className="section-title">الأمان وكلمة المرور</h2>
                 <p className="text-xs text-ink-500">حدّث كلمة المرور بانتظام لحماية حسابك</p>
               </div>
             </div>

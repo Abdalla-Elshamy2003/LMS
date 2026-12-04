@@ -10,7 +10,7 @@ const IDLE = 'text-brand-100 hover:bg-white/10 hover:text-white'
 function Tooltip({ label, anchor }) {
   return (
     <span role="tooltip" style={{ position: 'fixed', top: anchor.top, right: anchor.right, transform: 'translateY(-50%)' }}
-      className="pointer-events-none z-[60] whitespace-nowrap rounded-lg bg-ink-950 px-3 py-1.5 text-xs font-bold text-white shadow-lift">
+      className="pointer-events-none z-[60] whitespace-nowrap rounded-lg bg-ink-950 px-3 py-1.5 text-xs font-bold text-white shadow-float">
       {label}
     </span>
   )

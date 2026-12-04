@@ -8,11 +8,11 @@ import { fmtDay, monthsLabel, planLabel } from '../../lib/subscriptions'
 import { DataTable, Ltr, Notice, PendingButton } from '../_shared'
 import { subscriptionStatus } from './status'
 
-const EMPTY = { icon: Users, title: 'لسه مفيش مشتركين', hint: 'فعّل الطلبات من «طلبات الاشتراك» أو ادّي الطالب كود.' }
+const EMPTY = { title: 'لسه مفيش مشتركين', hint: 'فعّل الطلبات من «طلبات الاشتراك» أو ادّي الطالب كود.' }
 
 const COLUMNS = [
   {
-    key: 'studentName', header: 'الطالب', sortable: true,
+    key: 'studentName', header: 'الطالب', primary: true, sortable: true,
     cell: (r) => (
       <>
         <p className="font-semibold text-ink-900">{r.studentName}</p>
@@ -66,10 +66,10 @@ export default function SubscribersModal({ plan, onClose }) {
   }]
 
   return (
-    <Modal open onClose={onClose} title={`المشتركين — ${planLabel(plan)}`} size="lg">
+    <Modal open onClose={onClose} title={`المشتركين — ${planLabel(plan)}`} size="lg" icon={Users}>
       <Notice tone="danger" className="mb-3">{act.error}</Notice>
       <DataTable caption={`مشتركين ${planLabel(plan)}`} columns={columns} rows={subscribers.data} rowKey={(r) => r.studentId}
-        loading={subscribers.loading} error={subscribers.error} onRetry={subscribers.reload} empty={EMPTY} maxHeight="max-h-[60vh]" dense />
+        loading={subscribers.loading} error={subscribers.error} onRetry={subscribers.reload} empty={EMPTY} topic="students" maxHeight={null} dense />
     </Modal>
   )
 }

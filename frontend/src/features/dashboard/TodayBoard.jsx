@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CalendarDays, Clock3, ExternalLink } from 'lucide-react'
 import Pinned from '../../components/board/Pinned'
-import { Skeleton } from '../../components/ui'
+import { EmptyState, Skeleton } from '../../components/ui'
 import AgendaList from '../learning/schedule/AgendaList'
 import { DAYS, MODE, localTime } from '../learning/schedule/schedule.config'
 
@@ -65,7 +65,7 @@ export default function TodayBoard({ note, today, children, scheduleLink = true 
   const showAgenda = Boolean(today) && !today.loading && !today.error
   return (
     <div className="grid gap-x-5 gap-y-7 pt-3 lg:grid-cols-3">
-      <Pinned as="section" magnet="sun" aria-labelledby="today-title" className={`p-5 sm:p-6 ${today ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+      <Pinned flat as="section" magnet="sun" aria-labelledby="today-title" className={`p-5 sm:p-6 ${today ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="today-title" className="font-display text-xl font-extrabold text-ink-900 sm:text-2xl">النهارده، {todayLabel()}</h2>
@@ -80,12 +80,12 @@ export default function TodayBoard({ note, today, children, scheduleLink = true 
       </Pinned>
 
       {today && (
-        <Pinned as="section" magnet="grape" aria-labelledby="agenda-title" className="p-5 sm:p-6">
+        <Pinned flat as="section" magnet="grape" aria-labelledby="agenda-title" className="p-5 sm:p-6">
           <h2 id="agenda-title" className="section-title">تسليمات واختبارات قادمة</h2>
           {today.loading && <Skeleton className="mt-4 h-24 w-full" />}
           {showAgenda && (today.upcoming.length
             ? <div className="mt-1"><AgendaList items={today.upcoming} /></div>
-            : <p className="mt-3 text-sm text-ink-500">لا توجد تسليمات أو اختبارات قادمة.</p>)}
+            : <EmptyState compact topic="exams" title="لا توجد تسليمات أو اختبارات قادمة." />)}
         </Pinned>
       )}
     </div>

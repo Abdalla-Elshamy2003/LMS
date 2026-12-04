@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GraduationCap, KeyRound } from 'lucide-react'
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { SCHOOL_YEARS } from '../../lib/format'
@@ -21,13 +22,13 @@ export function CodeModal({ course, onClose, onDone }) {
     setMissing(false); redeem.run()
   }
   return (
-    <Modal open onClose={onClose} title={`تفعيل كود — ${course.title}`}>
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} icon={KeyRound} title={`تفعيل كود — ${course.title}`}
+      footer={<button type="submit" form="redeem-code-form" disabled={redeem.pending} className="btn-primary">{redeem.pending ? <Busy /> : 'فعّل الكورس'}</button>}>
+      <form id="redeem-code-form" onSubmit={submit} className="space-y-4">
         <Field label="كود الاشتراك" hint="اكتب الكود اللي المدرس بعتهولك بعد ما أكّد التحويل."
           error={missing ? 'اكتب الكود اللي استلمته من المدرس' : redeem.error}>
           {(p) => <input {...p} dir="ltr" autoFocus autoComplete="off" className="input text-center font-mono tracking-widest" value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX" />}
         </Field>
-        <button type="submit" disabled={redeem.pending} className="btn-primary btn-lg w-full">{redeem.pending ? <Busy /> : 'فعّل الكورس'}</button>
       </form>
     </Modal>
   )
@@ -45,8 +46,9 @@ export function YearModal({ current, years, onClose, onSaved }) {
     setMissing(false); save.run()
   }
   return (
-    <Modal open onClose={onClose} title="سنتك الدراسية">
-      <form onSubmit={submit} className="space-y-4">
+    <Modal open onClose={onClose} icon={GraduationCap} title="سنتك الدراسية"
+      footer={<button type="submit" form="catalog-year-form" disabled={save.pending} className="btn-primary">{save.pending ? <Busy /> : 'حفظ'}</button>}>
+      <form id="catalog-year-form" onSubmit={submit} className="space-y-4">
         <Field label="السنة الدراسية" error={missing ? 'اختار سنتك' : save.error}
           hint="بنعرضلك كورسات سنتك بس، والكورسات اللي إنت مشترك فيها بتفضل معاك. السنة بتتغيّر عند كل مدرسينك.">
           {(p) => (
@@ -56,7 +58,6 @@ export function YearModal({ current, years, onClose, onSaved }) {
             </select>
           )}
         </Field>
-        <button type="submit" disabled={save.pending} className="btn-primary w-full">{save.pending ? <Busy /> : 'حفظ'}</button>
       </form>
     </Modal>
   )

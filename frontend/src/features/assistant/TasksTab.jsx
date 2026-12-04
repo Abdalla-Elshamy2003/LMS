@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ListTodo, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
@@ -40,7 +40,7 @@ export default function TasksTab({ user }) {
       <DataTable caption="مهام المساعد" columns={columns} rows={visible} loading={tasks.loading} error={tasks.error} onRetry={tasks.reload}
         actionsLabel={(t) => `خيارات ${t.title}`}
         rowActions={isTeacher ? (t) => [{ label: 'حذف المهمة', icon: Trash2, danger: true, disabled: change.pending, onClick: () => remove(t) }] : undefined}
-        empty={{ icon: ListTodo, title: 'لا توجد مهام هنا', hint: isTeacher ? 'كلّف مساعدك بمهمة من زر "كلّف المساعد بمهمة".' : 'لسه المدرس ما كلّفكش بمهام.' }} />
+        topic="generic" empty={{ title: 'لا توجد مهام هنا', hint: isTeacher ? 'كلّف مساعدك بمهمة من زر "كلّف المساعد بمهمة".' : 'لسه المدرس ما كلّفكش بمهام.' }} />
     </div>
   )
 }

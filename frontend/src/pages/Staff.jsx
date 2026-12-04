@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { BookOpen, ExternalLink, GraduationCap, LayoutDashboard, Plus } from 'lucide-react'
+import { BookOpen, ExternalLink, LayoutDashboard, Plus } from 'lucide-react'
 import { useResource } from '../hooks/useResource'
 import { fmtNum } from '../lib/format'
 import { DataTable, FilterBar, FilterSelect } from '../features/_shared'
 import { subjectsOf, teacherColumns } from '../features/staff/teacherColumns'
 import TeacherDetail from '../features/staff/TeacherDetail'
 import NewTeacherForm from '../features/staff/NewTeacherForm'
+import PageHero from '../components/shell/PageHero'
 
 // Switches the whole app into that teacher's academy workspace: the same mechanism the academy
 // settings page uses (api.js turns this into the X-Academy-Id header on every later request).
@@ -42,16 +43,17 @@ export default function Staff() {
 
   return (
     <div className="space-y-4">
+      <PageHero actions={addButton} />
       <FilterBar search={{ value: q, onChange: setQ, placeholder: 'ابحث عن مدرس أو مادة', label: 'بحث في المدرسين' }}
-        count={teachers.data ? `${fmtNum(filtered.length)} مدرس` : null} active={isFiltered} onClear={clear} actions={addButton}>
+        count={teachers.data ? `${fmtNum(filtered.length)} مدرس` : null} active={isFiltered} onClear={clear}>
         <FilterSelect label="المادة" value={subject} onChange={setSubject} options={subjectOptions} />
       </FilterBar>
 
       <DataTable caption="قائمة المدرسين" columns={columns} rows={filtered} loading={teachers.loading}
-        error={teachers.error} onRetry={teachers.reload} rowActions={rowActions}
+        error={teachers.error} onRetry={teachers.reload} rowActions={rowActions} topic={isFiltered ? 'search' : 'students'}
         empty={isFiltered
-          ? { icon: GraduationCap, title: 'لا يوجد مدرسون بهذه المواصفات', hint: 'جرّب كلمة بحث أخرى أو امسح الفلاتر.', action: <button type="button" className="btn-soft" onClick={clear}>مسح الفلاتر</button> }
-          : { icon: GraduationCap, title: 'لا يوجد مدرسون بعد', hint: 'أضف أول مدرس ليظهر هنا مع موادّه وجروباته.', action: addButton }} />
+          ? { title: 'لا يوجد مدرسون بهذه المواصفات', hint: 'جرّب كلمة بحث أخرى أو امسح الفلاتر.', action: <button type="button" className="btn-soft" onClick={clear}>مسح الفلاتر</button> }
+          : { title: 'لا يوجد مدرسون بعد', hint: 'أضف أول مدرس ليظهر هنا مع موادّه وجروباته.', action: addButton }} />
 
       <NewTeacherForm open={showNew} onClose={() => setShowNew(false)} onSaved={() => { setShowNew(false); teachers.reload() }} />
       {active && <TeacherDetail teacher={active} onClose={() => setActive(null)} />}
