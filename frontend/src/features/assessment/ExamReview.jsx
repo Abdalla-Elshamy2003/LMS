@@ -18,7 +18,7 @@ export default function ExamReview({ row, onBack }) {
   }
   const pending = (answers || []).filter(a => a.correct === null).length
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><button onClick={onBack} disabled={busy} className="btn-ghost"><ArrowRight size={16} /> العودة للنتائج</button><div className="text-left"><h3 className="font-black">{row.studentName}</h3><p className="text-xs text-ink-500">{row.score} / {row.maxScore} · {pending ? `${pending} سؤال بانتظار تصحيحك` : 'كل الأسئلة مصحَّحة'}</p></div></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><button onClick={onBack} disabled={busy} className="btn-ghost"><ArrowRight size={16} /> العودة للنتائج</button><div className="text-end"><h3 className="font-extrabold">{row.studentName}</h3><p className="text-xs text-ink-500">{row.score} / {row.maxScore} · {pending ? `${pending} سؤال بانتظار تصحيحك` : 'كل الأسئلة مصحَّحة'}</p></div></div>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {!answers ? <PageLoader /> : answers.map((a, i) => {
       const v = draft[a.questionId] || { points: a.awardedPoints, feedback: a.feedback || '' }

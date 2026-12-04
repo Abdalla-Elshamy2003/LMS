@@ -15,10 +15,10 @@ const ParentReportPrint = forwardRef(function ParentReportPrint({ child }, ref) 
         </div>
 
         <div className="mt-6 flex gap-4">
-          <StatBox label="نسبة الحضور" value={`${Math.round(child.attendanceRate)}٪`} color="#10b981" />
-          <StatBox label="متوسط الدرجات" value={`${Math.round(child.avgScore)}٪`} color="#0284c7" />
-          <StatBox label="الواجبات المكتملة" value={`${Math.round(child.homeworkRate)}٪`} color="#f59e0b" />
-          <StatBox label="المعدل العام" value={`${Math.round(child.overallPercent)}٪`} color="#8b5cf6" />
+          <StatBox label="نسبة الحضور" value={`${Math.round(child.attendanceRate)}٪`} tone="mint" />
+          <StatBox label="متوسط الدرجات" value={`${Math.round(child.avgScore)}٪`} tone="brand" />
+          <StatBox label="الواجبات المكتملة" value={`${Math.round(child.homeworkRate)}٪`} tone="sun" />
+          <StatBox label="المعدل العام" value={`${Math.round(child.overallPercent)}٪`} tone="grape" />
         </div>
 
         <div className="mt-8 rounded-2xl border border-ink-100 p-6">

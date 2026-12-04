@@ -1,105 +1,55 @@
-import { useState } from 'react'
-import { motion } from 'framer-motion'
-import { MessageCircle, Phone, Mail, Send, CheckCircle2 } from 'lucide-react'
-import api from '../lib/api'
-import MarketingNav from '../components/marketing/MarketingNav'
-import MarketingFooter from '../components/marketing/MarketingFooter'
+import { MessageCircle, Phone, Mail, Clock } from 'lucide-react'
 import PageHero from '../components/marketing/PageHero'
-import { Spinner } from '../components/ui'
-import { apiErrorMessage } from '../lib/apiError'
-
-const INSTITUTION_TYPES = ['مدرس مستقل', 'أكاديمية أونلاين', 'مركز تدريب', 'مدرسة', 'جامعة', 'أخرى']
-const STUDENT_RANGES = ['1 - 50', '50 - 200', '200 - 500', '500 - 1,000', 'أكثر من 1,000']
+import Pinned from '../components/board/Pinned'
+import { Circled } from '../components/board/MarkerStroke'
+import { usePageMeta } from '../lib/seo'
+import MarketingPage from '../features/marketing/MarketingPage'
+import ContactForm from '../features/marketing/ContactForm'
+import { INK_TILE } from '../features/marketing/inks'
 
 const CHANNELS = [
-  { icon: MessageCircle, title: 'واتساب', value: 'راسلنا على واتساب', href: 'https://wa.me/201000000000', tint: 'bg-emerald-50 text-emerald-600' },
-  { icon: Phone, title: 'اتصل بنا', value: '+20 100 000 0000', href: 'tel:+201000000000', tint: 'bg-brand-50 text-brand-600' },
-  { icon: Mail, title: 'البريد الإلكتروني', value: 'hello@droos.com.co', href: 'mailto:hello@droos.com.co', tint: 'bg-violet-50 text-violet-600' },
+  { icon: MessageCircle, ink: 'mint', title: 'واتساب', value: 'راسلنا على واتساب', href: 'https://wa.me/201000000000', external: true },
+  { icon: Phone, ink: 'blue', title: 'اتصل بنا', value: '+20 100 000 0000', href: 'tel:+201000000000', ltr: true },
+  { icon: Mail, ink: 'grape', title: 'البريد الإلكتروني', value: 'hello@droos.com.co', href: 'mailto:hello@droos.com.co', ltr: true },
 ]
 
 export default function Contact() {
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', institutionType: '', expectedStudents: '', message: '' })
-  const [saving, setSaving] = useState(false)
-  const [done, setDone] = useState(false)
-  const [err, setErr] = useState('')
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
-
-  const submit = async (e) => {
-    e.preventDefault()
-    setSaving(true); setErr('')
-    try {
-      await api.post('/public/contact', form)
-      setDone(true)
-    } catch (e) {
-      setErr(apiErrorMessage(e, 'تعذّر إرسال رسالتك، حاول مرة أخرى'))
-    } finally {
-      setSaving(false)
-    }
-  }
-
+  usePageMeta({
+    title: 'تواصل معنا',
+    description: 'راسل فريق دروس على واتساب أو البريد أو بالنموذج، وهنرد عليك في أسرع وقت. من الأحد للخميس، من 9 صباحاً إلى 6 مساءً.',
+    path: '/contact',
+  })
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#f6fbff] text-ink-800">
-      <MarketingNav solid />
-      <PageHero badge="نحن هنا لمساعدتك" title="تواصل" highlight="معنا" subtitle="جاهزين نساعدك تبدأ أكاديميتك الرقمية — راسلنا وهنرد عليك في أسرع وقت." />
+    <MarketingPage>
+      <PageHero title={<><Circled>تواصل</Circled> معنا</>}
+        subtitle="جاهزين نساعدك تبدأ أكاديميتك الرقمية. راسلنا وهنرد عليك في أسرع وقت." />
 
-      <section className="mx-auto max-w-6xl px-5 pb-24">
-        <div className="grid gap-8 lg:grid-cols-5">
-          <div className="space-y-4 lg:col-span-2">
-            {CHANNELS.map((c) => (
-              <motion.a key={c.title} href={c.href} target="_blank" rel="noreferrer"
-                initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-                className="card flex items-center gap-4 p-5 transition hover:shadow-glow">
-                <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${c.tint}`}><c.icon size={22} /></span>
-                <div><p className="font-bold text-ink-800">{c.title}</p><p className="text-sm text-ink-500" dir="ltr">{c.value}</p></div>
-              </motion.a>
+      <section className="mx-auto grid max-w-6xl gap-10 px-5 pb-20 pt-14 lg:grid-cols-12 lg:gap-14 lg:pb-28">
+        <div className="lg:col-span-5">
+          <ul className="divide-y divide-ink-200 border-y border-ink-200">
+            {CHANNELS.map(({ icon: Icon, ink, title, value, href, external, ltr }) => (
+              <li key={title}>
+                <a href={href} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                  className="group flex min-h-[72px] items-center gap-4 py-4 transition hover:bg-ink-50">
+                  <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full ${INK_TILE[ink]}`}><Icon size={22} aria-hidden="true" /></span>
+                  <span>
+                    <span className="block font-display text-lg font-bold text-ink-900">{title}</span>
+                    <span className="block text-sm text-ink-600 group-hover:text-brand-700">{ltr ? <bdi dir="ltr">{value}</bdi> : value}</span>
+                  </span>
+                </a>
+              </li>
             ))}
-            <div className="card p-5">
-              <p className="font-bold text-ink-800">ساعات العمل</p>
-              <p className="mt-1.5 text-sm text-ink-500">من الأحد للخميس، 9 صباحاً — 6 مساءً</p>
-            </div>
-          </div>
-
-          <motion.div initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="card p-7 lg:col-span-3">
-            {done ? (
-              <div className="flex flex-col items-center py-10 text-center">
-                <CheckCircle2 size={56} className="text-emerald-500" />
-                <h3 className="mt-4 text-xl font-black text-ink-800">تم استلام رسالتك بنجاح!</h3>
-                <p className="mt-2 text-ink-500">سيتواصل معك فريقنا في أقرب وقت ممكن.</p>
-              </div>
-            ) : (
-              <form onSubmit={submit} className="space-y-4">
-                <h3 className="text-lg font-extrabold text-ink-800">أرسل رسالتك</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div><label className="label">الاسم الكامل</label><input required className="input" value={form.fullName} onChange={set('fullName')} placeholder="اسمك الكامل" /></div>
-                  <div><label className="label">البريد الإلكتروني</label><input required type="email" className="input" value={form.email} onChange={set('email')} placeholder="you@example.com" /></div>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div><label className="label">رقم الموبايل</label><input className="input" value={form.phone} onChange={set('phone')} placeholder="01xxxxxxxxx" /></div>
-                  <div><label className="label">نوع المؤسسة</label>
-                    <select className="input" value={form.institutionType} onChange={set('institutionType')}>
-                      <option value="">اختر نوع المؤسسة...</option>
-                      {INSTITUTION_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                    </select>
-                  </div>
-                </div>
-                <div><label className="label">عدد الطلاب المتوقع</label>
-                  <select className="input" value={form.expectedStudents} onChange={set('expectedStudents')}>
-                    <option value="">اختر...</option>
-                    {STUDENT_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                </div>
-                <div><label className="label">رسالتك</label><textarea className="input" rows={4} value={form.message} onChange={set('message')} placeholder="كيف يمكننا مساعدتك؟" /></div>
-                {err && <p className="rounded-2xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-600">{err}</p>}
-                <button type="submit" disabled={saving} className="btn-primary w-full py-3 text-base">
-                  {saving ? <Spinner className="h-5 w-5 border-white/40 border-t-white" /> : <>أرسل رسالتك <Send size={18} /></>}
-                </button>
-              </form>
-            )}
-          </motion.div>
+          </ul>
+          <p className="mt-6 flex items-start gap-3 text-ink-700">
+            <Clock size={20} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
+            <span><span className="block font-bold text-ink-900">ساعات العمل</span>من الأحد للخميس، من 9 صباحاً إلى 6 مساءً</span>
+          </p>
         </div>
-      </section>
 
-      <MarketingFooter />
-    </div>
+        <Pinned magnet="blue" className="p-6 sm:p-8 lg:col-span-7">
+          <ContactForm />
+        </Pinned>
+      </section>
+    </MarketingPage>
   )
 }

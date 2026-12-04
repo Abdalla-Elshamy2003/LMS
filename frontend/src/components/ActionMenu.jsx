@@ -23,7 +23,7 @@ export default function ActionMenu({ items, label = 'خيارات' }) {
     hold(e)
     if (open) return close()
     const r = button.current.getBoundingClientRect()
-    const up = r.bottom + 60 + shown.length * 42 > window.innerHeight
+    const up = r.bottom + 60 + shown.length * 46 > window.innerHeight
     setPos({ left: Math.min(Math.max(8, r.left), window.innerWidth - WIDTH - 8), top: r.bottom + 6, bottom: window.innerHeight - r.top + 6, up })
   }
 
@@ -57,17 +57,17 @@ export default function ActionMenu({ items, label = 'خيارات' }) {
   return (
     <>
       <button ref={button} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={toggle}
-        className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl transition ${open ? 'bg-brand-50 text-brand-700' : 'text-ink-500 hover:bg-ink-100 hover:text-ink-800'}`}>
-        <MoreVertical size={18} />
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition ${open ? 'bg-brand-50 text-brand-700' : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900'}`}>
+        <MoreVertical size={18} aria-hidden="true" />
       </button>
       {open && createPortal(
         <div ref={menu} role="menu" aria-label={label} dir="rtl"
           style={{ position: 'fixed', left: pos.left, width: WIDTH, ...(pos.up ? { bottom: pos.bottom } : { top: pos.top }) }}
-          className="z-[70] rounded-2xl border border-ink-100 bg-white p-1.5 shadow-xl">
+          className="z-[70] rounded-2xl border border-ink-200 bg-white p-1.5 shadow-lift">
           {shown.map(({ label: text, icon: Icon, onClick, danger, disabled }) => (
             <button key={text} type="button" role="menuitem" disabled={disabled} onClick={(e) => { hold(e); close(false); onClick() }}
-              className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-right text-sm font-bold outline-none transition disabled:opacity-40 ${danger ? 'text-rose-600 hover:bg-rose-50 focus:bg-rose-50' : 'text-ink-700 hover:bg-brand-50 focus:bg-brand-50'}`}>
-              {Icon && <Icon size={16} />} {text}
+              className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-semibold outline-none transition disabled:opacity-40 ${danger ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50' : 'text-ink-800 hover:bg-brand-50 focus:bg-brand-50'}`}>
+              {Icon && <Icon size={16} aria-hidden="true" />}{text}
             </button>
           ))}
         </div>,

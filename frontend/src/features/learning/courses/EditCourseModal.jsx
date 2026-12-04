@@ -1,0 +1,70 @@
+import { useEffect, useState } from 'react'
+import { Save } from 'lucide-react'
+import api from '../../../lib/api'
+import { apiErrorMessage } from '../../../lib/apiError'
+import { GRADES } from '../../../lib/format'
+import ImageUpload from '../../../components/ImageUpload'
+import { Field, Modal, Spinner } from '../../../components/ui'
+
+const STAGES = ['ابتدائي', 'إعدادي', 'ثانوي']
+
+/** A teacher editing one of their courses from the courses page. */
+export default function EditCourseModal({ course, onClose, onSaved }) {
+  const [form, setForm] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!course) { setForm(null); return }
+    setError('')
+    const s = course
+    setForm({ title: s.title || '', subject: s.subject || '', gradeLevel: s.gradeLevel || '', grade: s.grade || '', price: s.price ?? 0,
+      discountPercent: s.discountPercent ?? 0, coverUrl: s.coverUrl || '', description: '' })
+    // The list has no descriptions; the course itself does.
+    api.get(`/courses/${course.id}`).then(r => setForm(f => f && ({ ...f, description: r.data.description || '' }))).catch(() => {})
+  }, [course])
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
+  const save = async (e) => {
+    e.preventDefault()
+    if (!form.title.trim()) return setError('اكتب اسم الكورس')
+    setBusy(true); setError('')
+    try {
+      const { data } = await api.put(`/courses/${course.id}`, { ...form, price: Number(form.price) || 0, discountPercent: Number(form.discountPercent) || 0 })
+      onSaved(data.title)
+    } catch (err) { setError(apiErrorMessage(err, 'تعذّر حفظ الكورس')) }
+    finally { setBusy(false) }
+  }
+  return (
+    <Modal open={!!course} onClose={onClose} title={`تعديل ${course?.title || 'الكورس'}`} wide>
+      {form && (
+        <form onSubmit={save} className="space-y-4" noValidate>
+          {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
+          <Field label="اسم الكورس" required>{(p) => <input {...p} className="input" value={form.title} onChange={set('title')} maxLength={200} />}</Field>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="السنة الدراسية">{(p) => (
+              <>
+                <input {...p} className="input" list="course-edit-years" value={form.grade} onChange={set('grade')} maxLength={80} />
+                <datalist id="course-edit-years">{GRADES.map(g => <option key={g} value={g} />)}</datalist>
+              </>
+            )}</Field>
+            <Field label="المرحلة">{(p) => (
+              <select {...p} className="input" value={form.gradeLevel} onChange={set('gradeLevel')}>
+                <option value="">—</option>{STAGES.map(g => <option key={g} value={g}>{g}</option>)}
+              </select>
+            )}</Field>
+            <Field label="المادة">{(p) => <input {...p} className="input" value={form.subject} onChange={set('subject')} maxLength={100} />}</Field>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="السعر (ج.م)">{(p) => <input {...p} type="number" inputMode="decimal" min="0" className="input" value={form.price} onChange={set('price')} />}</Field>
+            <Field label="الخصم %">{(p) => <input {...p} type="number" inputMode="numeric" min="0" max="100" className="input" value={form.discountPercent} onChange={set('discountPercent')} />}</Field>
+          </div>
+          <Field label="وصف الكورس">{(p) => <textarea {...p} rows={3} className="input" value={form.description} onChange={set('description')} maxLength={5000} />}</Field>
+          <div><p className="label">صورة الكورس</p><ImageUpload value={form.coverUrl} label="رفع صورة الكورس" onChange={(url) => setForm(f => ({ ...f, coverUrl: url }))} /></div>
+          <div className="flex justify-end gap-2">
+            <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
+            <button type="submit" disabled={busy} className="btn-primary">{busy ? <Spinner className="h-4 w-4" /> : <><Save size={16} aria-hidden="true" /> حفظ</>}</button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  )
+}

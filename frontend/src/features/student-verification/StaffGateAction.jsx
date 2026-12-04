@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { LogIn, LogOut } from 'lucide-react'
 import api from '../../lib/api'
-import { apiErrorMessage } from '../../lib/apiError'
 import { useAuth } from '../../lib/auth'
 import { isStaff } from '../../lib/roles'
 import { fmtDateTime } from '../../lib/format'
+import { useAction } from '../../hooks/useResource'
+import { Spinner } from '../../components/ui'
 
 /**
  * Shown only to a signed-in staff member who scanned a valid student's QR: the same scan now opens the
@@ -13,37 +14,25 @@ import { fmtDateTime } from '../../lib/format'
  */
 export default function StaffGateAction({ token }) {
   const { user } = useAuth()
-  const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
-  const [error, setError] = useState('')
+  const record = useAction(useCallback(() => api.post(`/gate/scan/${encodeURIComponent(token)}`), [token]), { onSuccess: setResult })
 
   if (!user || !isStaff(user.role)) return null
-
-  const record = async () => {
-    setBusy(true); setError('')
-    try {
-      const { data } = await api.post(`/gate/scan/${encodeURIComponent(token)}`)
-      setResult(data)
-    } catch (e) {
-      setError(apiErrorMessage(e, 'تعذّر تسجيل الحركة'))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const Direction = result?.direction === 'IN' ? LogIn : LogOut
 
   return (
-    <div className="mt-5 border-t border-ink-100 pt-5">
+    <div className="mt-5 border-t border-ink-200 pt-5">
       {result ? (
         <p role="status" className="flex items-center justify-center gap-2 text-sm font-bold text-emerald-700">
-          {result.direction === 'IN' ? <LogIn size={18} /> : <LogOut size={18} />}
+          <Direction size={18} aria-hidden="true" />
           {result.message} · {fmtDateTime(result.at)}
         </p>
       ) : (
-        <button type="button" className="btn-primary w-full justify-center" onClick={record} disabled={busy}>
-          {busy ? 'جارٍ التسجيل…' : 'تسجيل دخول / خروج الطالب'}
+        <button type="button" className="btn-primary btn-lg w-full" onClick={() => record.run()} disabled={record.pending} aria-busy={record.pending || undefined}>
+          {record.pending ? <><Spinner className="h-5 w-5 border-white/40 border-t-white" /> جارٍ التسجيل…</> : 'تسجيل دخول / خروج الطالب'}
         </button>
       )}
-      {error && <p role="alert" className="mt-2 text-center text-xs text-rose-600">{error}</p>}
+      {record.error && <p role="alert" className="mt-2 text-center text-sm font-semibold text-rose-700">{record.error}</p>}
     </div>
   )
 }

@@ -1,0 +1,88 @@
+import { Suspense, lazy } from 'react'
+import { AlertTriangle, BookOpen, GraduationCap, TrendingUp, Users, Wallet } from 'lucide-react'
+import { EmptyState, Section, Skeleton, StatTile } from '../../components/ui'
+import { ACADEMIC_STATUS, fmtMoney } from '../../lib/format'
+import LearningHub from '../../components/LearningHub'
+import PendingRequests from '../student-catalog/PendingRequests'
+import DashboardBanner from './DashboardBanner'
+import TodayBoard, { TodayRow } from './TodayBoard'
+import { FollowUpStudents, RankedStudents } from './StudentRows'
+import { NEEDS_FOLLOW_UP } from './dashboard.config'
+import { emphasis } from './chartTheme'
+import { useToday } from './useToday'
+import { hubCopy } from '../learning/hub/hub.config'
+
+// recharts stays out of the first dashboard paint: it loads only when an admin's chart is about to show.
+const DistributionChart = lazy(() => import('./DistributionChart'))
+
+const LEGEND = [
+  { label: 'ضمن المستوى', color: emphasis.base },
+  { label: 'بحاجة لمتابعة', color: emphasis.attention },
+]
+
+export default function AdminDashboard({ user, data }) {
+  const accountant = user.role === 'ACCOUNTANT'
+  const today = useToday(!accountant)
+  const k = data.kpis
+  const followUp = data.atRiskStudents || []
+  const distribution = Object.entries(data.academicDistribution).map(([key, value]) => ({
+    key, value, name: ACADEMIC_STATUS[key]?.label || key, attention: NEEDS_FOLLOW_UP.includes(key),
+  }))
+  // Inside a teacher's space the admin can open paid requests for that teacher, the same as the teacher.
+  const insideTeacherSpace = Boolean(sessionStorage.getItem('manarah_academy'))
+
+  return (
+    <div className="space-y-6">
+      <DashboardBanner user={user} description={accountant ? undefined : hubCopy(user.role).title} />
+      <TodayBoard today={today}>
+        {followUp.length > 0 && (
+          <TodayRow icon={AlertTriangle} tone="danger" title="طلاب بحاجة لمتابعة"
+            meta={followUp.slice(0, 3).map((s) => s.name).join('، ')} to={accountant ? undefined : '/app/students'} cta="الطلاب" />
+        )}
+        {Number(k.outstanding) > 0 && (
+          <TodayRow icon={Wallet} tone="warning" title={`متأخرات لم تُحصَّل: ${fmtMoney(k.outstanding)}`} to="/app/payments" cta="المدفوعات" />
+        )}
+      </TodayBoard>
+
+      {insideTeacherSpace && !accountant && <PendingRequests />}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <StatTile icon={Users} tone="brand" label="إجمالي الطلاب" value={k.students} />
+        <StatTile icon={GraduationCap} tone="grape" label="المدرسون" value={k.teachers} />
+        <StatTile icon={BookOpen} tone="mint" label="الكورسات" value={k.courses} />
+        <StatTile icon={TrendingUp} tone="success" label="متوسط الأداء" value={k.avgOverall} suffix="٪" />
+        <StatTile icon={Wallet} tone="sun" label="المحصّل" value={k.collected} format={fmtMoney} />
+        <StatTile icon={AlertTriangle} tone="danger" label="المتأخرات" value={k.outstanding} format={fmtMoney} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Section title="التوزيع الأكاديمي" description="عدد الطلاب في كل مستوى حسب الأداء">
+          <Suspense fallback={<Skeleton className="h-60 w-full" />}>
+            <DistributionChart data={distribution} />
+          </Suspense>
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-600">
+            {LEGEND.map((l) => (
+              <li key={l.label} className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: l.color }} />{l.label}
+              </li>
+            ))}
+          </ul>
+        </Section>
+
+        <Section title="الأعلى أداءً">
+          {data.topStudents.length
+            ? <RankedStudents students={data.topStudents.slice(0, 5)} />
+            : <EmptyState icon={TrendingUp} title="لا توجد نتائج بعد" hint="يظهر الترتيب هنا بعد تسجيل درجات الطلاب." />}
+        </Section>
+
+        <Section title="طلاب بحاجة لمتابعة">
+          {followUp.length
+            ? <FollowUpStudents students={followUp.slice(0, 6)} />
+            : <EmptyState icon={TrendingUp} title="لا يوجد طلاب متعثرون" hint="جميع الطلاب في مستوى جيد" />}
+        </Section>
+      </div>
+
+      {!accountant && <LearningHub compact />}
+    </div>
+  )
+}

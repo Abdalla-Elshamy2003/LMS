@@ -1,10 +1,23 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, Clock3, XCircle, GraduationCap } from 'lucide-react'
+import { CheckCircle2, XCircle, GraduationCap } from 'lucide-react'
 import api from '../lib/api'
-import { PageLoader } from '../components/ui'
+import { Skeleton, Spinner } from '../components/ui'
 import { fmtMoney } from '../lib/format'
 import { apiErrorMessage } from '../lib/apiError'
+
+function Outcome({ icon, title, children, action }) {
+  return (
+    <div className="card mx-auto max-w-lg px-6 py-12 text-center">
+      <div className="mb-4 flex justify-center">{icon}</div>
+      <h2 className="font-display text-xl font-extrabold text-ink-900">{title}</h2>
+      {children && <p className="mx-auto mt-2 max-w-sm text-sm text-ink-600">{children}</p>}
+      {action && <div className="mt-6">{action}</div>}
+    </div>
+  )
+}
+
+const BACK_TO_COURSES = <Link to="/app/courses" className="btn-primary">العودة للكورسات</Link>
 
 /** Where Paymob's Unified Checkout sends the browser back after a real-gateway payment. The
  *  actual confirmation happens server-side via the HMAC-verified webhook, which may land a few
@@ -34,35 +47,29 @@ export default function PaymentReturn() {
     return () => { alive = false }
   }, [reference, attempts])
 
-  if (error) return <div className="mx-auto max-w-lg py-16 text-center"><XCircle className="mx-auto mb-4 text-rose-500" size={48} /><p className="font-bold text-ink-700">{error}</p><Link to="/app/courses" className="btn-primary mt-6 inline-flex">العودة للكورسات</Link></div>
-  if (!order) return <PageLoader />
+  if (error) return <div role="alert"><Outcome icon={<XCircle className="text-rose-600" size={48} aria-hidden="true" />} title={error} action={BACK_TO_COURSES} /></div>
+  if (!order) return <Skeleton className="mx-auto h-64 w-full max-w-lg" />
 
-  const paid = order.status === 'PAID'
-  const pending = order.status === 'PENDING'
-
+  if (order.status === 'PAID') {
+    return (
+      <Outcome icon={<CheckCircle2 className="text-emerald-600" size={56} aria-hidden="true" />} title="تم الدفع بنجاح"
+        action={<Link to={`/app/courses/${order.courseId}`} className="btn-primary"><GraduationCap size={17} aria-hidden="true" />الذهاب إلى الكورس</Link>}>
+        تم تفعيل اشتراكك في "{order.courseTitle}" بمبلغ {fmtMoney(order.amount)}.
+      </Outcome>
+    )
+  }
+  if (order.status === 'PENDING') {
+    return (
+      <div role="status">
+        <Outcome icon={<Spinner className="h-10 w-10" />} title="جارٍ تأكيد الدفع...">
+          قد يستغرق تأكيد العملية من بوابة الدفع بضع ثوانٍ. لا تُغلق هذه الصفحة.
+        </Outcome>
+      </div>
+    )
+  }
   return (
-    <div className="mx-auto max-w-lg py-12 text-center">
-      {paid ? (
-        <>
-          <CheckCircle2 className="mx-auto mb-4 text-emerald-500" size={56} />
-          <h2 className="text-xl font-black text-ink-800">تم الدفع بنجاح</h2>
-          <p className="mt-2 text-sm text-ink-500">تم تفعيل اشتراكك في "{order.courseTitle}" بمبلغ {fmtMoney(order.amount)}.</p>
-          <Link to={`/app/courses/${order.courseId}`} className="btn-primary mt-6 inline-flex"><GraduationCap size={17} /> الذهاب إلى الكورس</Link>
-        </>
-      ) : pending ? (
-        <>
-          <Clock3 className="mx-auto mb-4 animate-pulse text-amber-500" size={48} />
-          <h2 className="text-xl font-black text-ink-800">جارٍ تأكيد الدفع...</h2>
-          <p className="mt-2 text-sm text-ink-500">قد يستغرق تأكيد العملية من بوابة الدفع بضع ثوانٍ. لا تُغلق هذه الصفحة.</p>
-        </>
-      ) : (
-        <>
-          <XCircle className="mx-auto mb-4 text-rose-500" size={48} />
-          <h2 className="text-xl font-black text-ink-800">لم تكتمل عملية الدفع</h2>
-          <p className="mt-2 text-sm text-ink-500">حالة الطلب: {order.status}. يمكنك المحاولة مرة أخرى من صفحة الكورسات.</p>
-          <Link to="/app/courses" className="btn-primary mt-6 inline-flex">العودة للكورسات</Link>
-        </>
-      )}
-    </div>
+    <Outcome icon={<XCircle className="text-rose-600" size={48} aria-hidden="true" />} title="لم تكتمل عملية الدفع" action={BACK_TO_COURSES}>
+      حالة الطلب: {order.status}. يمكنك المحاولة مرة أخرى من صفحة الكورسات.
+    </Outcome>
   )
 }

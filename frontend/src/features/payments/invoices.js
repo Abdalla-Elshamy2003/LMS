@@ -1,12 +1,16 @@
 // Wording and small helpers for a student's invoices («مدفوعاتي»).
 
+/** `tag` is the tone for the kit's `<Tag>`; `tone` keeps the older ring classes for screens not moved to it yet. */
 export const INVOICE_STATE = {
-  UNPAID: { label: 'مستنية الدفع', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  AWAITING_REVIEW: { label: 'الإيصال بيتراجع', tone: 'bg-sky-50 text-sky-800 ring-sky-200' },
-  PAID: { label: 'مدفوعة', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  EXPIRED: { label: 'الكود انتهى', tone: 'bg-ink-100 text-ink-600 ring-ink-200' },
-  CANCELLED: { label: 'اتلغت', tone: 'bg-ink-100 text-ink-500 ring-ink-200' },
+  UNPAID: { label: 'مستنية الدفع', tag: 'warning', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
+  AWAITING_REVIEW: { label: 'الإيصال بيتراجع', tag: 'brand', tone: 'bg-brand-50 text-brand-800 ring-brand-200' },
+  PAID: { label: 'مدفوعة', tag: 'success', tone: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  EXPIRED: { label: 'الكود انتهى', tag: 'neutral', tone: 'bg-ink-100 text-ink-600 ring-ink-200' },
+  CANCELLED: { label: 'اتلغت', tag: 'neutral', tone: 'bg-ink-100 text-ink-600 ring-ink-200' },
 }
+
+/** The state of an invoice the list above does not know yet: its raw status, shown neutrally. */
+export const invoiceState = (status) => INVOICE_STATE[status] || { label: status, tag: 'neutral', tone: 'bg-ink-100 text-ink-600 ring-ink-200' }
 
 export const isOpen = (inv) => inv?.status === 'UNPAID' || inv?.status === 'AWAITING_REVIEW'
 

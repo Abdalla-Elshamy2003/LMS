@@ -1,3 +1,6 @@
+/** Excel only reads Arabic in a CSV correctly when the file opens with a byte-order mark. */
+const BOM = '\uFEFF'
+
 /** Builds a UTF-8 CSV (with BOM so Excel opens Arabic correctly) and triggers a browser download. */
 export function downloadCsv(filename, headers, rows) {
   const escape = (v) => {
@@ -5,7 +8,7 @@ export function downloadCsv(filename, headers, rows) {
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const lines = [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))]
-  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+  const blob = new Blob([BOM + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove()

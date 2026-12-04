@@ -1,35 +1,89 @@
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Bell, Menu } from 'lucide-react'
+import { Bell, CircleHelp, Menu } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import api from '../lib/api'
+import { usePageMeta } from '../lib/seo'
 import { Avatar, PageLoader } from './ui'
 import GlobalSearch from './GlobalSearch'
-import MyTeachersBar from '../features/teachers/MyTeachersBar'
-import api from '../lib/api'
-import Sidebar from '../features/navigation/Sidebar'
-import { buildNavigation, currentItem } from '../features/navigation/navConfig'
-import { useSidebarCollapsed } from '../features/navigation/useSidebarCollapsed'
 import { Wordmark } from './Brand'
+import MyTeachersBar from '../features/teachers/MyTeachersBar'
+import Sidebar from '../features/navigation/Sidebar'
+import { buildNavigation, currentItem, layoutKeyFor } from '../features/navigation/navConfig'
+import { useSidebarCollapsed } from '../features/navigation/useSidebarCollapsed'
+import Tour from '../features/tour/Tour'
+import { useTour } from '../features/tour/useTour'
+import { ILLUSTRATIONS } from '../lib/illustrations'
 
-function NotificationBell() {
+const ACADEMY_KEY = 'manarah_academy'
+const RAIL = 'bg-ink-900'
+const ICON_BUTTON = 'relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-200 bg-white text-ink-700 transition hover:border-brand-300 hover:text-brand-700'
+
+const readScopedAcademy = () => {
+  try { return JSON.parse(sessionStorage.getItem(ACADEMY_KEY) || 'null') } catch { return null }
+}
+
+/** Unread notification count, refreshed every 20 seconds while the app is open. */
+function useUnreadCount(enabled) {
   const [count, setCount] = useState(0)
-  const nav = useNavigate()
   useEffect(() => {
+    if (!enabled) return
     let alive = true
     const load = () => api.get('/notifications/unread-count').then((r) => alive && setCount(r.data.count)).catch(() => {})
     load()
     const id = setInterval(load, 20000)
     return () => { alive = false; clearInterval(id) }
-  }, [])
+  }, [enabled])
+  return count
+}
+
+function NotificationBell() {
+  const count = useUnreadCount(true)
+  const nav = useNavigate()
   return (
-    <button onClick={() => nav('/app/notifications')} aria-label="الإشعارات" className="relative rounded-2xl bg-white p-2.5 shadow-soft border border-ink-100 hover:bg-ink-50 transition">
-      <Bell size={20} className="text-ink-600" />
+    <button type="button" data-tour="notifications" onClick={() => nav('/app/notifications')} className={ICON_BUTTON}
+      aria-label={count > 0 ? `الإشعارات، ${count} غير مقروءة` : 'الإشعارات'}>
+      <Bell size={20} aria-hidden="true" />
       {count > 0 && (
-        <span className="absolute -top-1.5 -left-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-bold text-white">
+        <span aria-hidden="true" className="absolute -start-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white">
           {count > 9 ? '9+' : count}
         </span>
       )}
+    </button>
+  )
+}
+
+/** Whose space this is: a center's or a teacher's own name, else the droos wordmark. */
+function useAcademy(isCenter) {
+  const [academy, setAcademy] = useState(null)
+  useEffect(() => {
+    const request = isCenter
+      ? api.get('/center/me').then((r) => ({ name: r.data.name, center: true }))
+      : api.get('/academy-context').then((r) => r.data)
+    request.then(setAcademy).catch(() => {})
+  }, [isCenter])
+  return academy
+}
+
+function SidebarBrand({ academy, scopedAcademy }) {
+  const name = academy?.name || scopedAcademy?.name
+  const caption = academy?.center ? 'لوحة إدارة السنتر' : academy?.name ? 'منصة المستر التعليمية' : 'نظام إدارة التعليم'
+  return (
+    <div className="min-w-0">
+      {name
+        ? <p className="truncate font-display text-lg font-extrabold leading-none text-white">{name}</p>
+        : <Wordmark onDark className="block text-2xl" />}
+      <p className="mt-1 text-xs text-brand-200">{caption}</p>
+    </div>
+  )
+}
+
+function LeaveAcademyButton() {
+  const leave = () => { sessionStorage.removeItem(ACADEMY_KEY); window.location.assign('/app/academy') }
+  return (
+    <button type="button" onClick={leave} className="mt-3 w-full rounded-xl bg-sun-400 p-3 text-xs font-bold text-ink-950 transition hover:bg-sun-300">
+      العودة للإدارة الرئيسية
     </button>
   )
 }
@@ -39,44 +93,40 @@ export default function Layout() {
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
-  const [academy, setAcademy] = useState(null)
-  const scopedAcademy = JSON.parse(sessionStorage.getItem('manarah_academy') || 'null')
   const isCenter = user?.role === 'CENTER_ADMIN'
-  // A center's sidebar carries the center's own name, the same way a teacher's space carries the teacher's.
-  useEffect(() => {
-    if (isCenter) api.get('/center/me').then(r => setAcademy({ name: r.data.name, center: true })).catch(() => {})
-    else api.get('/academy-context').then(r => setAcademy(r.data)).catch(() => {})
-  }, [isCenter])
+  const academy = useAcademy(isCenter)
+  const scopedAcademy = readScopedAcademy()
 
   const sections = useMemo(() => buildNavigation(user?.role), [user?.role])
   const current = currentItem(sections, location.pathname)
+  const pageTitle = current?.label || 'الرئيسية'
+  usePageMeta({ title: pageTitle, noindex: true })
 
-  useEffect(() => { setMobileOpen(false) }, [location.pathname])
+  const tour = useTour({ userId: user?.id, layoutKey: layoutKeyFor(user?.role), sections })
+  // On phones the sidebar lives in a drawer, so a tour step that points into it opens the drawer first.
+  const showSidebarForTour = useCallback((needed) => {
+    if (window.matchMedia('(min-width: 1024px)').matches) return
+    setMobileOpen(needed)
+  }, [])
 
-  const brand = (
-    <div className="min-w-0">
-      {academy?.name || scopedAcademy?.name
-        ? <p className="truncate text-lg font-extrabold text-white leading-none">{academy?.name || scopedAcademy?.name}</p>
-        : <Wordmark onDark className="block text-2xl" />}
-      <p className="text-[11px] text-brand-200 mt-1">{academy?.center ? 'لوحة إدارة السنتر' : academy?.name ? 'منصة المستر التعليمية' : 'نظام إدارة التعليم'}</p>
-    </div>
-  )
-
-  const banner = scopedAcademy && (
-    <button className="text-xs text-amber-100 bg-white/10 rounded-xl p-3 w-full mt-3"
-      onClick={() => { sessionStorage.removeItem('manarah_academy'); window.location.assign('/app/academy') }}>
-      العودة للإدارة الرئيسية
-    </button>
-  )
+  useEffect(() => { if (!tour.active) setMobileOpen(false) }, [location.pathname, tour.active])
 
   const runAction = (action) => { if (action === 'logout') logout() }
+  const sidebarProps = {
+    sections, onAction: runAction,
+    brand: <SidebarBrand academy={academy} scopedAcademy={scopedAcademy} />,
+    banner: scopedAcademy && <LeaveAcademyButton />,
+  }
 
   return (
     <div className="min-h-screen">
-      {/* Desktop sidebar (right in RTL), collapsible to icons */}
-      <aside className={`fixed inset-y-0 right-0 z-30 hidden bg-gradient-to-b from-brand-800 to-brand-950 transition-[width] duration-200 lg:block ${collapsed ? 'w-20' : 'w-64'}`}>
-        <Sidebar sections={sections} brand={brand} banner={banner} idPrefix="desktop-nav"
-          collapsible collapsed={collapsed} onToggleCollapsed={toggleCollapsed} onAction={runAction} />
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white">
+        تخطّي إلى المحتوى
+      </a>
+
+      {/* Desktop rail (on the right in RTL), collapsible to icons */}
+      <aside className={`fixed inset-y-0 start-0 z-30 hidden transition-[width] duration-200 lg:block ${RAIL} ${collapsed ? 'w-20' : 'w-64'}`}>
+        <Sidebar {...sidebarProps} idPrefix="desktop-nav" collapsible collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
       </aside>
 
       {/* Mobile drawer: always expanded, closes on navigation */}
@@ -84,49 +134,49 @@ export default function Layout() {
         {mobileOpen && (
           <>
             <motion.div className="fixed inset-0 z-40 bg-ink-950/50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} />
-            <motion.aside className="fixed inset-y-0 right-0 z-50 w-64 bg-gradient-to-b from-brand-800 to-brand-950 lg:hidden"
-              initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
-              <Sidebar sections={sections} brand={brand} banner={banner} idPrefix="mobile-nav"
-                onNavigate={() => setMobileOpen(false)} onAction={runAction} />
+            <motion.aside className={`fixed inset-y-0 start-0 z-50 w-72 max-w-[85vw] lg:hidden ${RAIL}`}
+              initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 360, damping: 36 }}>
+              <Sidebar {...sidebarProps} idPrefix="mobile-nav" onNavigate={() => setMobileOpen(false)} />
             </motion.aside>
           </>
         )}
       </AnimatePresence>
 
-      {/* Main */}
-      <div className={`transition-[padding] duration-200 ${collapsed ? 'lg:pr-20' : 'lg:pr-64'}`}>
-        <header className="sticky top-0 z-20 border-b border-ink-100 bg-[#f6f7fb]/80 backdrop-blur-lg">
-          <div className="flex items-center gap-3 px-4 py-3.5 sm:px-6">
-            <button onClick={() => setMobileOpen(true)} aria-label="فتح القائمة" className="rounded-2xl bg-white p-2.5 shadow-soft border border-ink-100 lg:hidden">
-              <Menu size={20} className="text-ink-600" />
+      <div className={`app-main transition-[padding] duration-200 ${collapsed ? 'lg:ps-20' : 'lg:ps-64'}`}>
+        <header className="sticky top-0 z-20 border-b border-ink-200 bg-white">
+          <div className="flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6">
+            <button type="button" onClick={() => setMobileOpen(true)} aria-label="فتح القائمة" className={`${ICON_BUTTON} lg:hidden`}>
+              <Menu size={20} aria-hidden="true" />
             </button>
-            <div className="flex-1 min-w-0">
-              <h1 className="text-lg font-extrabold text-ink-800 truncate">{current?.label || 'الرئيسية'}</h1>
-              <p className="text-xs text-ink-400 truncate">أهلاً {user?.fullName} · {user?.roleArabic}</p>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate font-display text-xl font-extrabold leading-tight text-ink-900">{pageTitle}</h1>
+              <p className="truncate text-xs text-ink-500">أهلاً {user?.fullName} · {user?.roleArabic}</p>
             </div>
-            {!isCenter && <GlobalSearch />}
+            {!isCenter && <span data-tour="search"><GlobalSearch /></span>}
             {!isCenter && <NotificationBell />}
-            <NavLink to="/app/profile" aria-label="فتح الملف الشخصي" className="flex items-center gap-2.5 rounded-2xl bg-white px-2 py-1.5 shadow-soft border border-ink-100 transition hover:border-brand-200">
-              <Avatar name={user?.fullName} size={34} />
-              <div className="hidden pl-2 sm:block">
-                <p className="text-sm font-bold text-ink-800 leading-none">{user?.fullName}</p>
-                <p className="text-[11px] text-ink-400 mt-1">{user?.roleArabic}</p>
-              </div>
+            <button type="button" data-tour="tour-button" onClick={tour.start} aria-label="جولة تعريفية" title="جولة تعريفية" className={ICON_BUTTON}>
+              <CircleHelp size={20} aria-hidden="true" />
+            </button>
+            <NavLink to="/app/profile" aria-label="فتح الملف الشخصي"
+              className="flex min-h-[44px] items-center gap-2.5 rounded-full border border-ink-200 bg-white py-1 pe-1 ps-1 transition hover:border-brand-300 sm:ps-4">
+              <span className="hidden text-end sm:block">
+                <span className="block text-sm font-bold leading-none text-ink-900">{user?.fullName}</span>
+                <span className="mt-1 block text-[11px] text-ink-500">{user?.roleArabic}</span>
+              </span>
+              <Avatar name={user?.fullName} size={36} />
             </NavLink>
           </div>
           {user?.role === 'STUDENT' && <MyTeachersBar />}
         </header>
 
-        <main className="px-4 py-6 sm:px-6 lg:px-8">
-          <AnimatePresence mode="wait">
-            <motion.div key={location.pathname}
-              initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.28, ease: 'easeOut' }}>
-              <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
-            </motion.div>
-          </AnimatePresence>
+        <main id="main" tabIndex={-1} className="px-4 py-6 outline-none sm:px-6 lg:px-8">
+          <motion.div key={location.pathname} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
+            <Suspense fallback={<PageLoader />}><Outlet /></Suspense>
+          </motion.div>
         </main>
       </div>
+
+      <Tour tour={tour} art={ILLUSTRATIONS.tourWelcome} onNeedSidebar={showSidebarForTour} />
     </div>
   )
 }

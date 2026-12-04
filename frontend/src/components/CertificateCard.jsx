@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
 import { Award, Download } from 'lucide-react'
 import { qrDataUrl } from '../lib/qr'
 import { exportElementToPdfLandscape } from '../lib/pdf'
 import { fmtDate } from '../lib/format'
 import { BrandMark, LatinWordmark } from './Brand'
+import { Spinner } from './ui'
 
 /**
  * Renders a printable certificate design and offers a "Download PDF" button.
@@ -32,52 +32,47 @@ export default function CertificateCard({ cert, tenantName = 'أكاديمية �
   }
 
   return (
-    <div className="space-y-3">
-      <div
-        ref={ref}
-        className="relative mx-auto aspect-[1.42/1] w-full max-w-2xl overflow-hidden rounded-2xl border-[10px] border-double p-8 text-center"
-        style={{ borderColor: '#c9a227', background: 'linear-gradient(135deg, #fdfaf3 0%, #fbf6e8 100%)' }}
-      >
-        <div className="pointer-events-none absolute inset-3 rounded-xl border border-amber-300/60" />
+    <div className="space-y-4">
+      <div ref={ref} className="relative mx-auto aspect-[1.42/1] w-full max-w-2xl overflow-hidden rounded-2xl border-[10px] border-double border-sun-500 bg-sun-50 p-6 text-center sm:p-8">
+        <div className="pointer-events-none absolute inset-3 rounded-xl border border-sun-300" aria-hidden="true" />
         <div className="relative flex h-full flex-col items-center justify-between">
           <div className="flex items-center gap-2">
             <BrandMark />
-            <span className="text-lg font-black text-brand-900">{tenantName}</span>
+            <span className="font-display text-lg font-extrabold text-brand-900">{tenantName}</span>
           </div>
 
           <div>
-            <Award size={40} className="mx-auto text-amber-500" />
-            <p className="mt-2 text-sm font-semibold tracking-widest text-amber-700">شهادة تقدير</p>
-            <p className="mt-4 text-3xl font-black text-ink-900">{cert.studentName}</p>
-            <p className="mt-3 text-ink-600">
-              {cert.courseTitle ? <>لإتمامه بنجاح كورس <span className="font-bold text-brand-700">{cert.courseTitle}</span></> : 'لتفوّقه وتميّزه الدراسي'}
+            <Award size={40} className="mx-auto text-sun-600" aria-hidden="true" />
+            <p className="mt-2 text-sm font-semibold text-sun-800">شهادة تقدير</p>
+            <p className="mt-3 font-display text-2xl font-extrabold text-ink-900 sm:text-3xl">{cert.studentName}</p>
+            <p className="mt-3 text-ink-700">
+              {cert.courseTitle ? <>لإتمامه بنجاح كورس <span className="font-bold text-brand-800">{cert.courseTitle}</span></> : 'لتفوّقه وتميّزه الدراسي'}
             </p>
             {cert.grade && <p className="mt-1 font-bold text-emerald-700">التقدير: {cert.grade}</p>}
           </div>
 
-          <div className="flex w-full items-end justify-between text-[11px] text-ink-500">
-            <div className="text-right">
+          <div className="flex w-full items-end justify-between gap-3 text-[11px] text-ink-600">
+            <div className="text-start">
               <p>تاريخ الإصدار: {fmtDate(cert.issuedAt)}</p>
-              <p>الرقم التسلسلي: {cert.serial}</p>
+              <p>الرقم التسلسلي: <bdi dir="ltr">{cert.serial}</bdi></p>
             </div>
             <div className="flex flex-col items-center gap-1 self-center">
               <LatinWordmark className="h-6" />
-              <span className="text-[9px] text-ink-400">droos.com.co</span>
+              <bdi dir="ltr" className="text-[11px] text-ink-500">droos.com.co</bdi>
             </div>
             {qr && (
               <div className="flex flex-col items-center gap-1">
-                <img src={qr} alt="QR" className="h-16 w-16" />
-                <span className="text-[9px] text-ink-400">امسح للتحقق</span>
+                <img src={qr} alt="رمز QR للتحقق من الشهادة" width="64" height="64" className="h-16 w-16" />
+                <span className="text-[11px] text-ink-500">امسح للتحقق</span>
               </div>
             )}
           </div>
         </div>
       </div>
 
-      <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={download} disabled={downloading}
-        className="btn-primary mx-auto">
-        <Download size={16} /> {downloading ? 'جارٍ التجهيز...' : 'تحميل PDF'}
-      </motion.button>
+      <button type="button" onClick={download} disabled={downloading} aria-busy={downloading || undefined} className="btn-primary mx-auto flex">
+        {downloading ? <><Spinner className="h-4 w-4 border-white/40 border-t-white" /> جارٍ التجهيز...</> : <><Download size={16} aria-hidden="true" /> تحميل PDF</>}
+      </button>
     </div>
   )
 }

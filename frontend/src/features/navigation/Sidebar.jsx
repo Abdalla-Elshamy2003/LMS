@@ -9,7 +9,7 @@ function SidebarSection({ section, collapsed, idPrefix, onNavigate, onAction }) 
     <section aria-labelledby={headingId} className="mt-1">
       {collapsed
         ? <hr aria-hidden="true" className="mx-3 my-3 border-white/10" />
-        : <h2 id={headingId} className="px-4 pb-1 pt-4 text-[11px] font-bold tracking-wide text-brand-200/60">{section.title}</h2>}
+        : <h2 id={headingId} className="px-4 pb-1 pt-4 text-xs font-bold text-brand-200">{section.title}</h2>}
       {collapsed && <span id={headingId} className="sr-only">{section.title}</span>}
       <ul className="space-y-1">
         {section.items.map((item) => (
@@ -30,9 +30,9 @@ function SidebarSection({ section, collapsed, idPrefix, onNavigate, onAction }) 
 export default function Sidebar({ sections, brand, banner, collapsed = false, onToggleCollapsed, collapsible = false, idPrefix, onNavigate, onAction }) {
   const isCollapsed = collapsible && collapsed
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" data-tour="sidebar">
       <div className={`flex items-center gap-3 py-6 ${isCollapsed ? 'justify-center px-2' : 'px-5'}`}>
-        <BrandMark size="lg" onDark />
+        <BrandMark size="md" onDark />
         {!isCollapsed && brand}
       </div>
 
@@ -48,7 +48,7 @@ export default function Sidebar({ sections, brand, banner, collapsed = false, on
         <div className="border-t border-white/10 p-3">
           <button type="button" onClick={onToggleCollapsed} aria-pressed={isCollapsed}
             aria-label={isCollapsed ? 'توسيع القائمة' : 'طيّ القائمة'}
-            className={`flex w-full items-center gap-3 rounded-2xl py-2.5 text-sm font-semibold text-brand-100/70 outline-none transition hover:bg-white/5 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 ${isCollapsed ? 'justify-center' : 'px-4'}`}>
+            className={`flex w-full items-center gap-3 min-h-[44px] rounded-xl py-2.5 text-sm font-semibold text-brand-100 outline-none transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white ${isCollapsed ? 'justify-center' : 'px-4'}`}>
             {isCollapsed ? <ChevronsLeft size={20} aria-hidden="true" /> : <ChevronsRight size={20} aria-hidden="true" />}
             {!isCollapsed && <span>طيّ القائمة</span>}
           </button>

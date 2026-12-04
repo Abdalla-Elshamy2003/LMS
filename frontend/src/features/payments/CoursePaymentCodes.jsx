@@ -1,90 +1,100 @@
 import { useEffect, useState } from 'react'
-import { KeyRound, Plus, Copy, Ban, CheckCircle2, Clock } from 'lucide-react'
+import { Ban, CheckCircle2, Clock, Copy, KeyRound, Plus } from 'lucide-react'
 import api from '../../lib/api'
-import { PageLoader } from '../../components/ui'
-import { apiErrorMessage } from '../../lib/apiError'
+import { fmtNum } from '../../lib/format'
+import { useAction, useResource } from '../../hooks/useResource'
+import { EmptyState, Field, Tag } from '../../components/ui'
+import { DataTable, Ltr, Notice, PendingButton } from '../_shared'
 
 const STATUS = {
-  UNUSED: ['متاح', 'bg-sky-50 text-sky-700'],
-  USED: ['مستخدم', 'bg-emerald-50 text-emerald-700'],
-  REVOKED: ['ملغي', 'bg-ink-100 text-ink-500'],
+  UNUSED: { label: 'متاح', tone: 'brand', icon: Clock },
+  USED: { label: 'مستخدم', tone: 'success', icon: CheckCircle2 },
+  REVOKED: { label: 'ملغي', tone: 'neutral', icon: Ban },
 }
+const UNKNOWN_STATUS = { label: '—', tone: 'neutral' }
+
+const COLUMNS = [
+  { key: 'code', header: 'الكود', cell: (c) => <Ltr className="font-mono font-semibold text-ink-900">{c.code}</Ltr> },
+  {
+    key: 'status', header: 'الحالة', sortable: true,
+    cell: (c) => { const s = STATUS[c.status] || UNKNOWN_STATUS; return <Tag tone={s.tone} icon={s.icon}>{s.label}</Tag> },
+  },
+  { key: 'usedByStudentName', header: 'استخدمه', cell: (c) => c.usedByStudentName || '—' },
+]
+
+const copyText = (text) => navigator.clipboard?.writeText(text)
 
 /** Per-course manual-payment codes: generate a batch, copy them out to send to students, track use. */
 export default function CoursePaymentCodes({ courses }) {
   const [courseId, setCourseId] = useState('')
-  const [codes, setCodes] = useState(null)
   const [count, setCount] = useState(1)
-  const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [done, setDone] = useState('')
   const [copiedAll, setCopiedAll] = useState(false)
 
-  useEffect(() => { if (!courseId && courses?.length) setCourseId(String(courses[0].id)) }, [courses])
-  const load = (id) => api.get(`/courses/${id}/access-codes`).then(r => setCodes(r.data)).catch(() => setCodes([]))
-  useEffect(() => { if (courseId) load(courseId) }, [courseId])
+  useEffect(() => { if (!courseId && courses?.length) setCourseId(String(courses[0].id)) }, [courses, courseId])
+  const codes = useResource(courseId ? `/courses/${courseId}/access-codes` : null)
 
-  const generate = async () => {
-    setBusy(true); setNotice('')
-    try {
-      await api.post(`/courses/${courseId}/access-codes`, { count: Number(count) || 1 })
-      await load(courseId)
-      setNotice(`تم توليد ${count} كود جديد`)
-    } catch (e) { setNotice(apiErrorMessage(e, 'تعذّر توليد الأكواد')) } finally { setBusy(false) }
-  }
-  const revoke = async (id) => {
-    try { await api.delete(`/courses/access-codes/${id}`); load(courseId) }
-    catch (e) { setNotice(apiErrorMessage(e, 'تعذّر الإلغاء')) }
-  }
-  const copyUnused = () => {
-    const list = (codes || []).filter(c => c.status === 'UNUSED').map(c => c.code).join('\n')
-    navigator.clipboard?.writeText(list).then(() => { setCopiedAll(true); setTimeout(() => setCopiedAll(false), 1500) })
+  const generate = useAction((n) => api.post(`/courses/${courseId}/access-codes`, { count: n }), {
+    onSuccess: (_res, n) => { codes.reload(); setDone(`تم توليد ${fmtNum(n)} كود جديد`) },
+  })
+  const revoke = useAction((id) => api.delete(`/courses/access-codes/${id}`), { onSuccess: codes.reload })
+
+  if (!courses?.length) {
+    return (
+      <div className="card">
+        <EmptyState icon={KeyRound} title="أضف كورساً أولاً"
+          hint="أضف كورساً من تاب «حسابات الطلاب والكورسات» عشان تقدر تولّد له أكواد دفع." />
+      </div>
+    )
   }
 
-  if (!courses?.length) return (
-    <div className="card p-6 text-center text-sm text-ink-400">أضف كورساً أولاً من تاب "حسابات الطلاب والكورسات" عشان تقدر تولّد له أكواد دفع.</div>
-  )
-
-  const unusedCount = (codes || []).filter(c => c.status === 'UNUSED').length
+  const unused = (codes.data || []).filter((c) => c.status === 'UNUSED')
+  const submit = (e) => { e.preventDefault(); setDone(''); generate.run(Number(count) || 1) }
+  const copyUnused = () => copyText(unused.map((c) => c.code).join('\n'))
+    ?.then(() => { setCopiedAll(true); setTimeout(() => setCopiedAll(false), 1500) })
 
   return (
-    <div className="card p-6 space-y-4">
-      <h3 className="inline-flex items-center gap-2 font-extrabold"><KeyRound size={18} className="text-brand-600" /> أكواد الاشتراك</h3>
-      <p className="text-sm leading-7 text-ink-500">وَلِّد كوداً بعد ما تستلم تحويل الطالب، وابعته له — بيكتبه في صفحة الدفع فيتفتحله الكورس فوراً. كل كود يُستخدم مرة واحدة فقط.</p>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="block text-xs font-bold">الكورس
-          <select className="input mt-2 min-w-[220px]" value={courseId} onChange={e => setCourseId(e.target.value)}>
-            {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
-          </select>
-        </label>
-        <label className="block text-xs font-bold">العدد
-          <input type="number" min="1" max="100" className="input mt-2 w-24" value={count} onChange={e => setCount(e.target.value)} />
-        </label>
-        <button type="button" disabled={busy || !courseId} onClick={generate} className="btn-primary"><Plus size={16} /> توليد أكواد</button>
-        {unusedCount > 0 && <button type="button" onClick={copyUnused} className="btn-secondary"><Copy size={16} /> {copiedAll ? 'تم النسخ' : `نسخ ${unusedCount} كود متاح`}</button>}
+    <section className="space-y-4">
+      <div>
+        <h3 className="section-title">أكواد الاشتراك</h3>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-600">
+          وَلِّد كوداً بعد ما تستلم تحويل الطالب، وابعته له. بيكتبه في صفحة الدفع فيتفتحله الكورس فوراً. كل كود يُستخدم مرة واحدة فقط.
+        </p>
       </div>
-      {notice && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800">{notice}</p>}
-      {!codes ? <PageLoader /> : codes.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-ink-200 p-6 text-center text-sm text-ink-400">لا توجد أكواد لهذا الكورس بعد.</p>
-      ) : (
-        <div className="max-h-80 space-y-1.5 overflow-y-auto">
-          {codes.map(c => {
-            const [label, cls] = STATUS[c.status] || ['—', 'bg-ink-100 text-ink-500']
-            return (
-              <div key={c.id} className="flex items-center gap-3 rounded-xl border border-ink-100 p-2.5">
-                <span dir="ltr" className="flex-1 font-mono text-sm font-bold">{c.code}</span>
-                <span className={`chip ${cls}`}>{c.status === 'USED' ? <CheckCircle2 size={12} /> : c.status === 'UNUSED' ? <Clock size={12} /> : <Ban size={12} />} {label}</span>
-                {c.usedByStudentName && <span className="text-xs text-ink-400">{c.usedByStudentName}</span>}
-                {c.status === 'UNUSED' && (
-                  <>
-                    <button type="button" title="نسخ" onClick={() => navigator.clipboard?.writeText(c.code)} className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100"><Copy size={14} /></button>
-                    <button type="button" title="إلغاء" onClick={() => revoke(c.id)} className="rounded-lg p-1.5 text-ink-400 hover:bg-rose-50 hover:text-rose-600"><Ban size={14} /></button>
-                  </>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
+
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+        <Field label="الكورس" className="min-w-[220px] flex-1 sm:max-w-xs">
+          {(p) => (
+            <select {...p} className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+              {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </select>
+          )}
+        </Field>
+        <Field label="العدد" className="w-24">
+          {(p) => <input {...p} type="number" min="1" max="100" className="input" value={count} onChange={(e) => setCount(e.target.value)} />}
+        </Field>
+        <PendingButton pending={generate.pending} disabled={!courseId} icon={Plus}>توليد أكواد</PendingButton>
+        {unused.length > 0 && (
+          <button type="button" onClick={copyUnused} className="btn-soft">
+            <Copy size={16} aria-hidden="true" />
+            <span role="status">{copiedAll ? 'تم النسخ' : `نسخ ${fmtNum(unused.length)} كود متاح`}</span>
+          </button>
+        )}
+      </form>
+
+      <Notice tone="success">{done}</Notice>
+      <Notice tone="danger">{generate.error || revoke.error}</Notice>
+
+      <DataTable
+        caption="أكواد الاشتراك للكورس المختار" columns={COLUMNS} rows={codes.data}
+        loading={codes.loading} error={codes.error} onRetry={codes.reload} maxHeight="max-h-80" dense
+        empty={{ icon: KeyRound, title: 'لا توجد أكواد لهذا الكورس بعد', hint: 'حدّد العدد واضغط «توليد أكواد».' }}
+        actionsLabel={(c) => `خيارات الكود ${c.code}`}
+        rowActions={(c) => (c.status === 'UNUSED' ? [
+          { label: 'نسخ الكود', icon: Copy, onClick: () => copyText(c.code) },
+          { label: 'إلغاء الكود', icon: Ban, danger: true, onClick: () => revoke.run(c.id) },
+        ] : [])}
+      />
+    </section>
   )
 }

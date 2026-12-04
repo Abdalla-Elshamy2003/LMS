@@ -7,16 +7,17 @@ export const NOTE_KINDS = {
   GENERAL: 'ملاحظة عامة',
 }
 
+/** `tone` is a Tag tone; the label always carries the meaning. */
 export const PRIORITIES = {
-  HIGH: { label: 'عالية', chip: 'bg-rose-50 text-rose-700' },
-  NORMAL: { label: 'عادية', chip: 'bg-ink-100 text-ink-600' },
-  LOW: { label: 'منخفضة', chip: 'bg-sky-50 text-sky-700' },
+  HIGH: { label: 'عالية', tone: 'danger' },
+  NORMAL: { label: 'عادية', tone: 'neutral' },
+  LOW: { label: 'منخفضة', tone: 'brand' },
 }
 
 export const TASK_STATUSES = {
-  TODO: 'لم تبدأ',
-  DOING: 'جارية',
-  DONE: 'تمت',
+  TODO: { label: 'لم تبدأ', tone: 'neutral' },
+  DOING: { label: 'جارية', tone: 'brand' },
+  DONE: { label: 'تمت', tone: 'success' },
 }
 
 /** Server dates arrive as yyyy-MM-dd; show them the way the rest of the app does. */

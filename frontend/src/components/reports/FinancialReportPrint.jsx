@@ -14,16 +14,16 @@ const FinancialReportPrint = forwardRef(function FinancialReportPrint({ invoices
         <ReportHeader title="التقرير المالي" subtitle={`${invoices.length} فاتورة`} />
 
         <div className="mt-6 flex gap-4">
-          <StatBox label="إجمالي المحصّل" value={fmtMoney(collected)} color="#059669" />
-          <StatBox label="إجمالي المتأخرات" value={fmtMoney(outstanding)} color="#dc2626" />
-          <StatBox label="فواتير مدفوعة بالكامل" value={paidCount} color="#0284c7" />
+          <StatBox label="إجمالي المحصّل" value={fmtMoney(collected)} tone="success" />
+          <StatBox label="إجمالي المتأخرات" value={fmtMoney(outstanding)} tone="danger" />
+          <StatBox label="فواتير مدفوعة بالكامل" value={paidCount} tone="brand" />
         </div>
 
         <div className="mt-8">
           <p className="mb-3 text-base font-extrabold text-ink-800">تفاصيل الفواتير</p>
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-ink-200 text-right text-ink-400">
+              <tr className="border-b border-ink-200 text-start text-ink-400">
                 <th className="py-2 font-semibold">الطالب</th>
                 <th className="py-2 font-semibold">الإجمالي</th>
                 <th className="py-2 font-semibold">المدفوع</th>

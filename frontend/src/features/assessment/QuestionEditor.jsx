@@ -46,7 +46,7 @@ export default function QuestionEditor({ question, onClose, onSaved }) {
         {form.imageKey ? <div className="relative inline-block">
           <img src={fileUrl(form.imageKey)} alt="صورة السؤال" className="max-h-56 rounded-xl border border-ink-200" />
           <button type="button" aria-label="إزالة الصورة" onClick={() => setForm(f => ({ ...f, imageKey: '' }))}
-            className="absolute left-2 top-2 rounded-lg bg-white/90 p-1.5 text-ink-500 shadow hover:text-rose-600"><X size={15} /></button>
+            className="absolute end-2 top-2 rounded-lg bg-white/90 p-1.5 text-ink-500 shadow hover:text-rose-600"><X size={15} /></button>
         </div> : <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-ink-300 p-5 text-sm text-ink-500 hover:bg-ink-50">
           <ImagePlus size={18} /> {uploading ? 'جارٍ رفع الصورة…' : 'اختر صورة (PNG / JPG / WEBP)'}
           <input type="file" className="hidden" accept=".png,.jpg,.jpeg,.webp" disabled={uploading}

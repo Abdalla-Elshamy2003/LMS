@@ -1,0 +1,746 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T01:09:51Z",
+  "title": "Design System: دروس / droos",
+  "extensions": {
+    "colorMeta": {
+      "marker-blue": {
+        "role": "primary",
+        "displayName": "Marker Blue",
+        "canonical": "#0A6CFF",
+        "tonalRamp": [
+          "#0B2E8A",
+          "#0A3DBF",
+          "#0052D6",
+          "#0A6CFF",
+          "#4C8EFF",
+          "#85B4FF",
+          "#D9E8FF",
+          "#EEF5FF"
+        ]
+      },
+      "marker-blue-hover": {
+        "role": "primary",
+        "displayName": "Marker Blue, pressed",
+        "canonical": "#0052D6",
+        "tonalRamp": [
+          "#0B2E8A",
+          "#0A3DBF",
+          "#0052D6",
+          "#0A6CFF",
+          "#4C8EFF",
+          "#85B4FF",
+          "#D9E8FF",
+          "#EEF5FF"
+        ]
+      },
+      "royal-ink-field": {
+        "role": "primary",
+        "displayName": "Royal Ink Field",
+        "canonical": "#0A3DBF",
+        "tonalRamp": [
+          "#0B2E8A",
+          "#0A3DBF",
+          "#0052D6",
+          "#0A6CFF",
+          "#4C8EFF",
+          "#85B4FF",
+          "#D9E8FF",
+          "#EEF5FF"
+        ]
+      },
+      "blue-wash": {
+        "role": "primary",
+        "displayName": "Blue Wash",
+        "canonical": "#EEF5FF",
+        "tonalRamp": [
+          "#0B2E8A",
+          "#0A3DBF",
+          "#0052D6",
+          "#0A6CFF",
+          "#4C8EFF",
+          "#85B4FF",
+          "#D9E8FF",
+          "#EEF5FF"
+        ]
+      },
+      "blue-wash-hover": {
+        "role": "primary",
+        "displayName": "Blue Wash, hover",
+        "canonical": "#D9E8FF",
+        "tonalRamp": [
+          "#0B2E8A",
+          "#0A3DBF",
+          "#0052D6",
+          "#0A6CFF",
+          "#4C8EFF",
+          "#85B4FF",
+          "#D9E8FF",
+          "#EEF5FF"
+        ]
+      },
+      "blue-focus": {
+        "role": "primary",
+        "displayName": "Focus Blue",
+        "canonical": "#1F75FF",
+        "tonalRamp": [
+          "#0B2E8A",
+          "#0A3DBF",
+          "#0052D6",
+          "#0A6CFF",
+          "#4C8EFF",
+          "#85B4FF",
+          "#D9E8FF",
+          "#EEF5FF"
+        ]
+      },
+      "marker-mint": {
+        "role": "secondary",
+        "displayName": "Marker Mint",
+        "canonical": "#12D6C5",
+        "tonalRamp": [
+          "#0E4D4A",
+          "#0C5D59",
+          "#08756F",
+          "#04938A",
+          "#12D6C5",
+          "#62E7DA",
+          "#CFFAF4",
+          "#EBFDFA"
+        ]
+      },
+      "mint-selection": {
+        "role": "secondary",
+        "displayName": "Mint Selection",
+        "canonical": "#A1F3E9",
+        "tonalRamp": [
+          "#0E4D4A",
+          "#0C5D59",
+          "#08756F",
+          "#04938A",
+          "#12D6C5",
+          "#62E7DA",
+          "#CFFAF4",
+          "#EBFDFA"
+        ]
+      },
+      "mint-deep": {
+        "role": "secondary",
+        "displayName": "Deep Mint",
+        "canonical": "#0C5D59",
+        "tonalRamp": [
+          "#0E4D4A",
+          "#0C5D59",
+          "#08756F",
+          "#04938A",
+          "#12D6C5",
+          "#62E7DA",
+          "#CFFAF4",
+          "#EBFDFA"
+        ]
+      },
+      "marker-grape": {
+        "role": "tertiary",
+        "displayName": "Marker Grape",
+        "canonical": "#8B5CF6",
+        "tonalRamp": [
+          "#432682",
+          "#5029A1",
+          "#6130C6",
+          "#7440E6",
+          "#8B5CF6",
+          "#BBA6FF",
+          "#EAE4FF",
+          "#F4F1FF"
+        ]
+      },
+      "grape-deep": {
+        "role": "tertiary",
+        "displayName": "Deep Grape",
+        "canonical": "#5029A1",
+        "tonalRamp": [
+          "#432682",
+          "#5029A1",
+          "#6130C6",
+          "#7440E6",
+          "#8B5CF6",
+          "#BBA6FF",
+          "#EAE4FF",
+          "#F4F1FF"
+        ]
+      },
+      "marker-gold": {
+        "role": "tertiary",
+        "displayName": "Marker Gold",
+        "canonical": "#FBBF24",
+        "tonalRamp": [
+          "#6F3B12",
+          "#84470F",
+          "#A05A09",
+          "#C97D06",
+          "#FBBF24",
+          "#FCCB4D",
+          "#FEF0C7",
+          "#FFFAEB"
+        ]
+      },
+      "gold-deep": {
+        "role": "tertiary",
+        "displayName": "Deep Gold",
+        "canonical": "#84470F",
+        "tonalRamp": [
+          "#6F3B12",
+          "#84470F",
+          "#A05A09",
+          "#C97D06",
+          "#FBBF24",
+          "#FCCB4D",
+          "#FEF0C7",
+          "#FFFAEB"
+        ]
+      },
+      "navy-ink": {
+        "role": "neutral",
+        "displayName": "Navy Ink",
+        "canonical": "#0B1F4D",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "navy-deepest": {
+        "role": "neutral",
+        "displayName": "Deepest Navy",
+        "canonical": "#07142F",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "ink-800": {
+        "role": "neutral",
+        "displayName": "Ink 800",
+        "canonical": "#1A2643",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "ink-700": {
+        "role": "neutral",
+        "displayName": "Ink 700",
+        "canonical": "#2D3954",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "ink-600": {
+        "role": "neutral",
+        "displayName": "Ink 600 (body)",
+        "canonical": "#414E69",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "ink-500": {
+        "role": "neutral",
+        "displayName": "Ink 500 (secondary text)",
+        "canonical": "#56647F",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "ink-400": {
+        "role": "neutral",
+        "displayName": "Ink 400 (lightest text)",
+        "canonical": "#66758F",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "ink-300": {
+        "role": "neutral",
+        "displayName": "Ink 300 (input border)",
+        "canonical": "#B9C5DA",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "ink-200": {
+        "role": "neutral",
+        "displayName": "Ink 200 (card border)",
+        "canonical": "#D8E0EE",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "ink-100": {
+        "role": "neutral",
+        "displayName": "Ink 100 (tracks)",
+        "canonical": "#EBF0F8",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "page-ground": {
+        "role": "neutral",
+        "displayName": "Page Ground",
+        "canonical": "#F5F8FD",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "board-white": {
+        "role": "neutral",
+        "displayName": "Board White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "board-ghost": {
+        "role": "neutral",
+        "displayName": "Erased-Ink Ghost",
+        "canonical": "#EEF3FA",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "board-tray": {
+        "role": "neutral",
+        "displayName": "Aluminium Tray",
+        "canonical": "#C9D3E3",
+        "tonalRamp": [
+          "#07142F",
+          "#0B1F4D",
+          "#2D3954",
+          "#56647F",
+          "#66758F",
+          "#B9C5DA",
+          "#EBF0F8",
+          "#F5F8FD"
+        ]
+      },
+      "danger": {
+        "role": "error",
+        "displayName": "Danger Rose",
+        "canonical": "#e11d48",
+        "tonalRamp": [
+          "#4c0519",
+          "#881337",
+          "#be123c",
+          "#e11d48",
+          "#fb7185",
+          "#fda4af",
+          "#ffe4e6",
+          "#fff1f2"
+        ]
+      },
+      "danger-hover": {
+        "role": "error",
+        "displayName": "Danger Rose, hover",
+        "canonical": "#be123c",
+        "tonalRamp": [
+          "#4c0519",
+          "#881337",
+          "#be123c",
+          "#e11d48",
+          "#fb7185",
+          "#fda4af",
+          "#ffe4e6",
+          "#fff1f2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Public hero headline only; clamp(2.5rem, 10.8vw, 3.75rem) on phones."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings on public pages; 2rem on phones."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "App page titles and ink-banner headings; 1.5rem on phones."
+      },
+      "section-title": {
+        "displayName": "Section Title",
+        "purpose": "Card and section headings in the app; empty-state titles."
+      },
+      "stat-figure": {
+        "displayName": "Stat Figure",
+        "purpose": "The big tabular number in a stat tile; a non-number value is shown as given."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Working size of the app: tables, descriptions, forms."
+      },
+      "body-lead": {
+        "displayName": "Body Lead",
+        "purpose": "Paragraphs on public pages, capped near 34rem."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table headers, tags, hints, small buttons."
+      },
+      "marker-note": {
+        "displayName": "Marker Note",
+        "purpose": "A few handwritten words on public pages, slightly rotated; also the underlined label heading a list on the board."
+      }
+    },
+    "shadows": [
+      {
+        "name": "soft",
+        "value": "0 1px 2px rgba(11,31,77,0.06), 0 6px 16px -6px rgba(11,31,77,0.12)",
+        "purpose": "Every card at rest."
+      },
+      {
+        "name": "card",
+        "value": "0 1px 2px rgba(11,31,77,0.05), 0 10px 24px -12px rgba(11,31,77,0.16)",
+        "purpose": "An interactive card on hover."
+      },
+      {
+        "name": "glow",
+        "value": "0 1px 2px rgba(10,61,191,0.24), 0 10px 22px -10px rgba(10,108,255,0.55)",
+        "purpose": "The primary button only."
+      },
+      {
+        "name": "pin",
+        "value": "0 2px 3px rgba(11,31,77,0.10), 0 14px 22px -14px rgba(11,31,77,0.35)",
+        "purpose": "A sheet held to the board by its magnet."
+      },
+      {
+        "name": "lift",
+        "value": "0 4px 6px rgba(11,31,77,0.08), 0 22px 34px -18px rgba(11,31,77,0.38)",
+        "purpose": "A lifted pinned sheet, modals, the tour card, rail tooltips."
+      },
+      {
+        "name": "magnet",
+        "value": "1px 3px 4px rgba(11,31,77,0.28)",
+        "purpose": "The small cast under a magnet."
+      },
+      {
+        "name": "tour-spotlight",
+        "value": "0 0 0 3px #12D6C5, 0 0 0 9999px rgba(7,20,47,0.62)",
+        "purpose": "Mint ring and page dim around the tour target."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The one easing curve for every transition and entrance."
+      },
+      {
+        "name": "duration-control",
+        "value": "200ms",
+        "purpose": "Buttons and cards; inputs use 150ms."
+      },
+      {
+        "name": "duration-dialog",
+        "value": "220ms",
+        "purpose": "Modal slide-up."
+      },
+      {
+        "name": "duration-sheet",
+        "value": "350ms",
+        "purpose": "A pinned sheet straightening and lifting."
+      },
+      {
+        "name": "draw-stroke",
+        "value": "draw-stroke 800ms cubic-bezier(0.16, 1, 0.3, 1) both",
+        "purpose": "A marker stroke drawing once (450 to 900ms by shape), over its measured on-screen length."
+      },
+      {
+        "name": "fade-up",
+        "value": "opacity 0 to 1, y 12px to 0, 320ms, 50ms stagger",
+        "purpose": "Shared entrance preset (components/ui/motion.js)."
+      },
+      {
+        "name": "reveal",
+        "value": "opacity 0 to 1, y 20px to 0, 500ms, once",
+        "purpose": "Scroll reveal on public pages."
+      },
+      {
+        "name": "shimmer",
+        "value": "shimmer 1.4s infinite",
+        "purpose": "Skeleton loading sweep; the only looping keyframe in the theme."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen: a solid marker-blue pill with a blue glow.",
+      "html": "<button class=\"ds-btn-primary\" dir=\"rtl\">ابدأ دلوقتي</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 20px; border:0; border-radius:9999px; font:600 14px/20px Rubik, system-ui, sans-serif; cursor:pointer; transition: background-color .2s cubic-bezier(0.16, 1, 0.3, 1), color .2s cubic-bezier(0.16, 1, 0.3, 1), translate .2s cubic-bezier(0.16, 1, 0.3, 1), scale .2s cubic-bezier(0.16, 1, 0.3, 1); background:#0A6CFF; color:#fff; box-shadow:0 1px 2px rgba(10,61,191,0.24), 0 10px 22px -10px rgba(10,108,255,0.55); } .ds-btn-primary:hover { background:#0052D6; translate:0 -1px; } .ds-btn-primary:active { scale:0.98; } .ds-btn-primary:focus-visible { outline:3px solid #1F75FF; outline-offset:3px; }"
+    },
+    {
+      "name": "Soft Button",
+      "kind": "button",
+      "refersTo": "button-soft",
+      "description": "The quiet companion to primary; also the retry action.",
+      "html": "<button class=\"ds-btn-soft\" dir=\"rtl\">إعادة المحاولة</button>",
+      "css": ".ds-btn-soft { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 20px; border:0; border-radius:9999px; font:600 14px/20px Rubik, system-ui, sans-serif; cursor:pointer; transition: background-color .2s cubic-bezier(0.16, 1, 0.3, 1), color .2s cubic-bezier(0.16, 1, 0.3, 1), translate .2s cubic-bezier(0.16, 1, 0.3, 1), scale .2s cubic-bezier(0.16, 1, 0.3, 1); background:#EEF5FF; color:#0A3DBF; } .ds-btn-soft:hover { background:#D9E8FF; translate:0 -1px; } .ds-btn-soft:active { scale:0.98; } .ds-btn-soft:focus-visible { outline:3px solid #1F75FF; outline-offset:3px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary actions, pagination, clearing filters.",
+      "html": "<button class=\"ds-btn-ghost\" dir=\"rtl\">مسح الفلاتر</button>",
+      "css": ".ds-btn-ghost { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 20px; border:0; border-radius:9999px; font:600 14px/20px Rubik, system-ui, sans-serif; cursor:pointer; transition: background-color .2s cubic-bezier(0.16, 1, 0.3, 1), color .2s cubic-bezier(0.16, 1, 0.3, 1), translate .2s cubic-bezier(0.16, 1, 0.3, 1), scale .2s cubic-bezier(0.16, 1, 0.3, 1); background:#EBF0F8; color:#1A2643; } .ds-btn-ghost:hover { background:#D8E0EE; } .ds-btn-ghost:active { scale:0.98; } .ds-btn-ghost:focus-visible { outline:3px solid #1F75FF; outline-offset:3px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "A navy-outlined pill that inverts on hover.",
+      "html": "<button class=\"ds-btn-outline\" dir=\"rtl\">دخول</button>",
+      "css": ".ds-btn-outline { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 20px; border:0; border-radius:9999px; font:600 14px/20px Rubik, system-ui, sans-serif; cursor:pointer; transition: background-color .2s cubic-bezier(0.16, 1, 0.3, 1), color .2s cubic-bezier(0.16, 1, 0.3, 1), translate .2s cubic-bezier(0.16, 1, 0.3, 1), scale .2s cubic-bezier(0.16, 1, 0.3, 1); background:#fff; color:#0B1F4D; border:2px solid #0B1F4D; } .ds-btn-outline:hover { background:#0B1F4D; color:#fff; } .ds-btn-outline:active { scale:0.98; } .ds-btn-outline:focus-visible { outline:3px solid #1F75FF; outline-offset:3px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Label, control and hint; focus turns the border blue with a soft halo.",
+      "html": "<div class=\"ds-field\" dir=\"rtl\"><label class=\"ds-label\" for=\"ds-phone\">رقم الموبايل</label><input id=\"ds-phone\" class=\"ds-input\" placeholder=\"مثال: 01000000000\"><p class=\"ds-hint\">هنبعت عليه كود التأكيد.</p></div>",
+      "css": ".ds-field { font-family:Rubik, system-ui, sans-serif; max-width:320px; } .ds-label { display:block; margin-bottom:6px; font-size:14px; font-weight:600; color:#2D3954; } .ds-input { width:100%; min-height:44px; padding:10px 16px; border:1px solid #B9C5DA; border-radius:12px; background:#fff; color:#0B1F4D; font:400 14px/20px Rubik, system-ui, sans-serif; outline:none; transition: border-color .15s, box-shadow .15s; } .ds-input::placeholder { color:#66758F; } .ds-input:hover { border-color:#66758F; } .ds-input:focus { border-color:#1F75FF; box-shadow:0 0 0 4px #D9E8FF; } .ds-hint { margin:6px 0 0; font-size:12px; color:#56647F; }"
+    },
+    {
+      "name": "Status Tags",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pill tags in ink washes; the label always carries the meaning.",
+      "html": "<div class=\"ds-tags\" dir=\"rtl\"><span class=\"ds-tag\">محايد</span><span class=\"ds-tag ds-tag-brand\">جيد</span><span class=\"ds-tag ds-tag-mint\">مكتمل</span><span class=\"ds-tag ds-tag-grape\">واجب</span><span class=\"ds-tag ds-tag-sun\">تجريبي</span><span class=\"ds-tag ds-tag-danger\">موقوف</span></div>",
+      "css": ".ds-tags { display:flex; flex-wrap:wrap; gap:8px; } .ds-tag { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:9999px; font:600 12px/16px Rubik, system-ui, sans-serif; background:#EBF0F8; color:#2D3954; } .ds-tag-brand { background:#EEF5FF; color:#0A3DBF; } .ds-tag-mint { background:#EBFDFA; color:#0C5D59; } .ds-tag-grape { background:#F4F1FF; color:#5029A1; } .ds-tag-sun { background:#FFFAEB; color:#84470F; } .ds-tag-danger { background:#fff1f2; color:#9f1239; }"
+    },
+    {
+      "name": "Stat Tile",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A card with one figure, its label and an icon tile; numbers count up, other values show as given; lifts when it links to its source.",
+      "html": "<a class=\"ds-stat\" dir=\"rtl\" href=\"#\"><span class=\"ds-stat-top\"><span class=\"ds-stat-label\">طلاب نشطون</span><span class=\"ds-stat-icon\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg></span></span><span class=\"ds-stat-value\">١٢٨</span><span class=\"ds-stat-hint\">هذا الشهر</span></a>",
+      "css": ".ds-stat { display:block; width:240px; padding:20px; border:1px solid #D8E0EE; border-radius:16px; background:#fff; text-decoration:none; font-family:Rubik, system-ui, sans-serif; box-shadow:0 1px 2px rgba(11,31,77,0.06), 0 6px 16px -6px rgba(11,31,77,0.12); transition: translate .2s cubic-bezier(0.16, 1, 0.3, 1), border-color .2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .2s cubic-bezier(0.16, 1, 0.3, 1); } .ds-stat:hover { translate:0 -2px; border-color:#85B4FF; box-shadow:0 1px 2px rgba(11,31,77,0.05), 0 10px 24px -12px rgba(11,31,77,0.16); } .ds-stat:focus-visible { outline:3px solid #1F75FF; outline-offset:3px; } .ds-stat-top { display:flex; align-items:center; justify-content:space-between; gap:12px; } .ds-stat-label { font-size:14px; font-weight:600; color:#414E69; } .ds-stat-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:12px; background:#EEF5FF; color:#0052D6; } .ds-stat-value { display:block; margin-top:8px; font:800 30px/1 'Baloo Bhaijaan 2', Rubik, sans-serif; color:#0B1F4D; font-variant-numeric:tabular-nums; } .ds-stat-hint { display:block; margin-top:8px; font-size:12px; color:#56647F; }"
+    },
+    {
+      "name": "Navigation Rail",
+      "kind": "nav",
+      "refersTo": "nav-rail",
+      "description": "The navy app rail; the active item sits on a solid mint pill.",
+      "html": "<nav class=\"ds-rail\" dir=\"rtl\" aria-label=\"القائمة الرئيسية\"><p class=\"ds-rail-head\">التعلّم</p><a class=\"ds-rail-item ds-rail-item-active\" href=\"#\" aria-current=\"page\">الرئيسية</a><a class=\"ds-rail-item\" href=\"#\">كورساتي</a><a class=\"ds-rail-item\" href=\"#\">الامتحانات</a></nav>",
+      "css": ".ds-rail { width:256px; padding:12px; background:#0B1F4D; font-family:Rubik, system-ui, sans-serif; } .ds-rail-head { margin:0; padding:16px 16px 4px; font-size:12px; font-weight:700; color:#B5D2FF; } .ds-rail-item { display:flex; align-items:center; gap:12px; min-height:44px; margin-top:4px; padding:10px 16px; border-radius:12px; font-size:14px; font-weight:600; color:#D9E8FF; text-decoration:none; transition: background-color .2s, color .2s; } .ds-rail-item:hover { background:rgba(255,255,255,0.10); color:#fff; } .ds-rail-item:focus-visible { outline:2px solid #fff; outline-offset:0; } .ds-rail-item-active, .ds-rail-item-active:hover { background:#12D6C5; color:#07142F; }"
+    },
+    {
+      "name": "Pinned Sheet",
+      "kind": "custom",
+      "refersTo": "pinned-sheet",
+      "description": "Signature: paper held to the board by a flat ink magnet, slightly tilted; straightens and lifts on hover or focus.",
+      "html": "<a class=\"ds-pinned\" dir=\"rtl\" href=\"#\"><span class=\"ds-pinned-text\">حصة الفيزياء الساعة ٥</span><span class=\"ds-pinned-bar\"></span></a>",
+      "css": ".ds-pinned { position:relative; display:flex; flex-direction:column; justify-content:space-between; width:200px; height:144px; margin:16px; padding:20px 16px 16px; background:#fff; border:1px solid #D8E0EE; border-radius:14px; text-decoration:none; box-shadow:0 2px 3px rgba(11,31,77,0.10), 0 14px 22px -14px rgba(11,31,77,0.35); rotate:-2deg; transition: rotate .35s cubic-bezier(0.16, 1, 0.3, 1), translate .35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow .35s cubic-bezier(0.16, 1, 0.3, 1); } .ds-pinned::before { content:''; position:absolute; top:-9px; inset-inline-start:50%; width:20px; height:20px; margin-inline-start:-10px; border-radius:9999px; background:#12D6C5; box-shadow:1px 3px 4px rgba(11,31,77,0.28); } .ds-pinned:hover, .ds-pinned:focus-visible { rotate:0deg; translate:0 -4px; box-shadow:0 4px 6px rgba(11,31,77,0.08), 0 22px 34px -18px rgba(11,31,77,0.38); } .ds-pinned:focus-visible { outline:3px solid #1F75FF; outline-offset:3px; } .ds-pinned-text { font:700 17px/1.375 'Baloo Bhaijaan 2', Rubik, sans-serif; color:#0B1F4D; } .ds-pinned-bar { width:56px; height:6px; border-radius:9999px; background:#12D6C5; rotate:-1deg; }"
+    },
+    {
+      "name": "Ghost Cell",
+      "kind": "custom",
+      "refersTo": "ghost-cell",
+      "description": "Signature: a free slot, drawn rather than left blank, with an optional marker note.",
+      "html": "<div class=\"ds-ghost\" dir=\"rtl\"><span class=\"ds-ghost-note\">وقت فاضي</span></div>",
+      "css": ".ds-ghost { display:grid; place-items:center; width:200px; height:144px; padding:16px; border:2px dashed #B9C5DA; border-radius:14px; background:rgba(245,248,253,0.6); color:#56647F; text-align:center; } .ds-ghost-note { font:500 20px/1.4 'Playpen Sans Arabic', 'Baloo Bhaijaan 2', cursive; rotate:-3deg; }"
+    },
+    {
+      "name": "Circled Word",
+      "kind": "custom",
+      "refersTo": "display",
+      "description": "Signature: a mint marker circle that draws itself once around the key words of a headline.",
+      "html": "<p class=\"ds-circled-line\" dir=\"rtl\">في <span class=\"ds-circled\">مكان واحد<svg viewBox=\"0 0 300 110\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path pathLength=\"1\" vector-effect=\"non-scaling-stroke\" d=\"M152 9C82 5 12 22 8 55c-4 34 62 49 142 48 80-1 146-16 143-50C290 20 214 8 128 12\"/></svg></span></p>",
+      "css": ".ds-circled-line { margin:0; padding:16px 24px; font:800 44px/1.3 'Baloo Bhaijaan 2', Rubik, sans-serif; color:#0B1F4D; } .ds-circled { position:relative; display:inline-block; white-space:nowrap; color:#0A6CFF; } .ds-circled svg { position:absolute; inset:-14% -7%; width:114%; height:128%; overflow:visible; pointer-events:none; } .ds-circled path { fill:none; stroke:#12D6C5; stroke-width:6; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:1; animation: ds-draw 900ms cubic-bezier(0.16, 1, 0.3, 1) 300ms both; } @keyframes ds-draw { to { stroke-dashoffset:0; } } @media (prefers-reduced-motion: reduce) { .ds-circled path { animation:none; stroke-dashoffset:0; } }"
+    },
+    {
+      "name": "Ink Banner",
+      "kind": "custom",
+      "refersTo": "ink-banner",
+      "description": "Signature: the board flipped to its flat inked side; opens a section of the app.",
+      "html": "<div class=\"ds-banner\" dir=\"rtl\"><h2 class=\"ds-banner-title\">مساحة التعلّم</h2><p class=\"ds-banner-text\">كل كورساتك وحصصك الجاية في مكان واحد.</p><button class=\"ds-banner-btn\">كمّل من حيث وقفت</button></div>",
+      "css": ".ds-banner { padding:32px; border-radius:24px; background:#0A3DBF; color:#fff; font-family:Rubik, system-ui, sans-serif; } .ds-banner-title { margin:0; font:800 30px/1.25 'Baloo Bhaijaan 2', Rubik, sans-serif; } .ds-banner-text { margin:8px 0 0; max-width:42rem; font-size:16px; line-height:1.625; color:#D9E8FF; } .ds-banner-btn { margin-top:20px; min-height:44px; padding:10px 20px; border:0; border-radius:9999px; background:#fff; color:#0A3DBF; font:600 14px/20px Rubik, system-ui, sans-serif; cursor:pointer; transition: background-color .2s; } .ds-banner-btn:hover { background:#EEF5FF; } .ds-banner-btn:active { scale:0.98; } .ds-banner-btn:focus-visible { outline:3px solid #fff; outline-offset:3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "السبورة / The Whiteboard",
+    "overview": "The whole product is the teacher's whiteboard at the tutoring center, written in the four inks of the droos logo: blue, mint, grape and the gold dot, with navy for text. The ground is a white board that still carries the faint ghosts of an earlier lesson; things are pinned to it with flat round magnets, free slots are drawn as dashed cells instead of being left blank, and the words that matter get circled or underlined by a marker stroke that draws itself once. Headings are set in a rounded, tubular face that echoes the logotype, and a marker hand adds a few short notes.\n\nThe world runs at two strengths. Public pages (Persuade) use it in full: board ground inside its thick aluminium frame, pinned sheets with a slight tilt, marker strokes on key words, handwritten notes, and full-colour ink fields for bands and closings. App screens (Operate) are a clean working product first: they take the type, the palette, the density and exactly one signature move per screen, such as an ink banner, a pinned \"today\" sheet, or one underlined figure. Data is never tilted and strokes are never scattered.\n\nThis system replaces the earlier sky-blue, glass-panel look entirely. Old Tailwind hue names (sky, blue, cyan, teal, indigo, violet, purple) are aliased to the logo inks in the theme so a stray legacy class cannot bring that look back.",
+    "keyCharacteristics": [
+      "Four logo inks on navy-tinted neutrals; no pure grey and no black anywhere.",
+      "White board ground, paper sheets held by magnets, dashed ghost cells for empty slots.",
+      "Hand-drawn SVG marker strokes with round caps that draw once, in writing order.",
+      "Pill buttons, soft navy-tinted shadows, generous radii.",
+      "Arabic, right-to-left by default, phone first, 44px touch targets.",
+      "Flat ink colour on controls; state colours always paired with a text label."
+    ],
+    "rules": [
+      {
+        "name": "The Four Inks Rule",
+        "body": "Every colour on screen is one of the logo's four inks, a navy-tinted neutral, or a labelled state colour. A component never types a hex value or an arbitrary Tailwind colour; a missing value is added to the tokens file.",
+        "section": "colors"
+      },
+      {
+        "name": "The Flat Ink Rule",
+        "body": "Buttons, avatars, icon tiles, tags, magnets, ink fields and the wordmark are a single flat ink. The only gradient in the system is the board's own erased-ink wash; nothing placed on the board carries one.",
+        "section": "colors"
+      },
+      {
+        "name": "The Labelled State Rule",
+        "body": "Colour never carries a status alone. Every state tag has its words; colour only reinforces them.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Voices Rule",
+        "body": "Baloo Bhaijaan 2 for headings and big numbers, Rubik for everything else, Playpen Sans Arabic for short handwritten notes on public pages only. The marker hand never sets a sentence, a control or anything in the app.",
+        "section": "typography"
+      },
+      {
+        "name": "The Lined-Up Numbers Rule",
+        "body": "Tables and stats use tabular numerals. Phone numbers, codes, emails and money sit in left-to-right isolated runs inside the Arabic text.",
+        "section": "typography"
+      },
+      {
+        "name": "The On-The-Board Rule",
+        "body": "Depth means a thing is physically on the board. Cards rest almost flat; only sheets, magnets and dialogs cast a real shadow, and the shadow is always navy.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do take every colour from `frontend/src/theme/tokens.js` by ink name (`brand`, `mint`, `grape`, `sun`, `ink`).",
+      "Do set headings and big numbers in Baloo Bhaijaan 2 and everything else in Rubik.",
+      "Do keep body text at ink 600 or darker on white; ink 400 is for placeholders and captions only.",
+      "Do make buttons pills with a 44px minimum height, inputs 12px-radius, cards 16px, large surfaces 24px.",
+      "Do give each app screen at most one signature move from the board: an ink banner, one pinned sheet, or one underlined figure.",
+      "Do draw an empty slot as a ghost cell or an empty state that names what belongs there.",
+      "Do let marker strokes draw once, in writing order, at their measured on-screen length, and show them finished under reduced motion.",
+      "Do tint every shadow navy and keep cards nearly flat.",
+      "Do pair every state colour with a text label.",
+      "Do use logical start and end utilities, and isolate phone numbers, codes and money as left-to-right runs."
+    ],
+    "donts": [
+      "Don't bring back the sky-blue and glass look: no glass panels, no backdrop blur, no blurred colour blobs.",
+      "Don't use gradient text, or a gradient on a button, avatar, icon tile, magnet, ink field or the wordmark.",
+      "Don't put a small label or chip above a heading; a heading stands alone.",
+      "Don't build a page from a grid of identical icon, title and text cards, or nest a card inside a card.",
+      "Don't put a coloured bar down one side of a card.",
+      "Don't tilt data, or tilt anything on hover; only pinned sheets tilt, and they straighten when touched.",
+      "Don't scatter marker strokes or handwritten notes through app screens; the marker hand stays on public pages.",
+      "Don't loop decorative animation; only loading spinners and skeleton shimmer repeat.",
+      "Don't use emoji as icons.",
+      "Don't type a hex colour or an arbitrary Tailwind colour in a component.",
+      "Don't set screen text below 11px."
+    ]
+  }
+}

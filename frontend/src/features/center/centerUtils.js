@@ -32,7 +32,7 @@ export function fmtClock(instant) {
 
 export const money = (n) => fmtMoney(Number(n || 0))
 
-/** "٢٠ ج" without the currency word, for tight table cells. */
+/** A count in Arabic digits. */
 export const num = (n) => Number(n || 0).toLocaleString('ar-EG')
 
 /** A WhatsApp link that opens a chat with the number and the text filled in — nothing is sent until the user presses send. */
@@ -61,9 +61,9 @@ export function beep(ok = true) {
   } catch { /* no sound is fine */ }
 }
 
-/** A stable hue family per id, so each book cover keeps its colours (brand blues, teals and the warm amber). */
-const COVERS = [
-  ['#0c4a6e', '#0284c7'], ['#0b2e47', '#0e7490'], ['#075985', '#38bdf8'], ['#134e4a', '#14b8a6'],
-  ['#7c2d12', '#ea7a2f'], ['#0f172a', '#0369a1'], ['#155e75', '#22d3ee'], ['#78350f', '#fbbf24'],
-]
+/** A stable ink per id, so each book cover keeps its colour. Flat brand inks, dark enough for white text. */
+const COVERS = ['bg-brand-700', 'bg-mint-700', 'bg-grape-700', 'bg-ink-800', 'bg-brand-900', 'bg-mint-800', 'bg-grape-800', 'bg-sun-700']
 export const coverOf = (id) => COVERS[Math.abs(Number(id) || 0) % COVERS.length]
+
+/** The first letter of a teacher's own name, past the title ("مستر أحمد" gives "أ"). */
+export const teacherInitial = (name) => String(name || '').replace(/^(مستر|مس|أ\.|ا\.)\s*/, '').trim().charAt(0)

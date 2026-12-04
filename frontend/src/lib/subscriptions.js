@@ -1,4 +1,4 @@
-// Wording for year-and-subject subscriptions: how long they last and when they start and end.
+/** Wording for year-and-subject subscriptions: how long they last and when they start and end. */
 import { fmtMoney } from './format'
 
 /** "شهر" / "شهرين" / "٣ شهور" / "١٢ شهر" */

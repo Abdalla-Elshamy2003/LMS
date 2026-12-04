@@ -35,8 +35,8 @@ export default function QuestionImport({ onClose, onDone }) {
   return <Modal open onClose={onClose} title="استيراد أسئلة من ملف" wide>
     <div className="space-y-4">
       <div className="rounded-2xl bg-brand-50 p-4 text-sm leading-7 text-brand-900">
-        <p className="font-black">إزاي تجهّز الملف؟</p>
-        <ol className="mt-1 list-decimal space-y-1 pr-5">
+        <p className="font-extrabold">إزاي تجهّز الملف؟</p>
+        <ol className="mt-1 list-decimal space-y-1 ps-5">
           <li>نزّل القالب، افتحه في Excel أو Google Sheets، وسيب الصف الأول زي ما هو.</li>
           <li>كل سؤال في صف: النوع (اختيار / صح/خطأ / متعدد / أكمل / رقمي / مقالي)، الصعوبة (سهل / متوسط / صعب)، والسؤال.</li>
           <li>للاختيارات: اكتب الاختيارات في أعمدة "اختيار1.."، وفي عمود "الصحيح" رقم الاختيار الصحيح (مثال: 2، أو 1,3 للمتعدد).</li>
@@ -53,7 +53,7 @@ export default function QuestionImport({ onClose, onDone }) {
       </label>
 
       {result && <div className={`rounded-2xl p-4 text-sm ${result.failed ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
-        <p className="flex items-center gap-2 font-black">{result.failed ? <AlertTriangle size={17} /> : <CheckCircle2 size={17} />} تمت إضافة {result.created} سؤال{result.failed ? ` · ${result.failed} صف فيه مشكلة` : ''}</p>
+        <p className="flex items-center gap-2 font-extrabold">{result.failed ? <AlertTriangle size={17} /> : <CheckCircle2 size={17} />} تمت إضافة {result.created} سؤال{result.failed ? ` · ${result.failed} صف فيه مشكلة` : ''}</p>
         {result.errors?.length > 0 && <ul className="mt-2 max-h-40 space-y-1 overflow-auto text-xs">{result.errors.map((e, i) => <li key={i}>صف {e.row}: {e.message}</li>)}</ul>}
       </div>}
       {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</p>}

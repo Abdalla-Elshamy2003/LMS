@@ -22,14 +22,14 @@ const StudentReportPrint = forwardRef(function StudentReportPrint({ detail, grad
             <p className="text-xl font-black text-ink-900">{s.fullName}</p>
             <p className="text-sm text-ink-500">{s.code} · {s.grade || '—'}</p>
           </div>
-          <span className="mr-auto rounded-full bg-white px-4 py-1.5 text-sm font-bold text-brand-700">{st.label}</span>
+          <span className="ms-auto rounded-full bg-white px-4 py-1.5 text-sm font-bold text-brand-700">{st.label}</span>
         </div>
 
         <div className="mt-6 flex gap-4">
-          <StatBox label="المعدل العام" value={`${Math.round(s.overallPercent)}٪`} color="#0284c7" />
-          <StatBox label="نسبة الحضور" value={`${Math.round(s.attendanceRate)}٪`} color="#10b981" />
-          <StatBox label="الواجبات" value={`${Math.round(s.homeworkRate)}٪`} color="#f59e0b" />
-          <StatBox label="متوسط الدرجات" value={`${Math.round(s.avgScore)}٪`} color="#8b5cf6" />
+          <StatBox label="المعدل العام" value={`${Math.round(s.overallPercent)}٪`} tone="brand" />
+          <StatBox label="نسبة الحضور" value={`${Math.round(s.attendanceRate)}٪`} tone="mint" />
+          <StatBox label="الواجبات" value={`${Math.round(s.homeworkRate)}٪`} tone="sun" />
+          <StatBox label="متوسط الدرجات" value={`${Math.round(s.avgScore)}٪`} tone="grape" />
         </div>
 
         <div className="mt-8">
@@ -39,7 +39,7 @@ const StudentReportPrint = forwardRef(function StudentReportPrint({ detail, grad
           ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-ink-200 text-right text-ink-400">
+                <tr className="border-b border-ink-200 text-start text-ink-400">
                   <th className="py-2 font-semibold">البند</th>
                   <th className="py-2 font-semibold">النوع</th>
                   <th className="py-2 font-semibold">الدرجة</th>
@@ -54,7 +54,7 @@ const StudentReportPrint = forwardRef(function StudentReportPrint({ detail, grad
                       <td className="py-2 font-semibold">{g.title}</td>
                       <td className="py-2 text-ink-500">{catLabel(g.category)}</td>
                       <td className="py-2 font-bold">{g.score}/{g.maxScore}</td>
-                      <td className="py-2 font-bold" style={{ color: pct >= 60 ? '#059669' : '#dc2626' }}>{pct}٪</td>
+                      <td className={`py-2 font-bold ${pct >= 60 ? 'text-emerald-600' : 'text-rose-600'}`}>{pct}٪</td>
                     </tr>
                   )
                 })}

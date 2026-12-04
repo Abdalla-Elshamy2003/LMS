@@ -1,0 +1,70 @@
+/*
+ * The whiteboard world: the board ground, things pinned to it, and marker strokes.
+ * Used by the public pages at full strength and by the app shell for its signature moments only.
+ */
+
+/* The board itself: white with the faint ghosts of earlier lessons wiped away. */
+.board {
+  background-color: #fff;
+  background-image:
+    radial-gradient(60% 42% at 12% 8%, rgba(18, 214, 197, 0.07), transparent 70%),
+    radial-gradient(48% 36% at 88% 22%, rgba(139, 92, 246, 0.06), transparent 70%),
+    radial-gradient(70% 50% at 50% 100%, rgba(10, 108, 255, 0.06), transparent 72%),
+    linear-gradient(115deg, rgba(255, 255, 255, 0) 38%, rgba(235, 240, 248, 0.55) 50%, rgba(255, 255, 255, 0) 62%);
+}
+
+/* Aluminium frame along an edge of the board. */
+/* Drawn over the content (the element must be positioned), so the frame is a rim on the board, not a card around what is pinned to it. */
+.board-edge::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  border: 11px solid #e6ebf3; outline: 1px solid #b9c5da; outline-offset: -1px;
+  box-shadow: inset 0 0 0 1px #b9c5da;
+}
+
+/* The marker tray that closes a board section. */
+.board-tray {
+  height: 14px; border-radius: 4px 4px 10px 10px;
+  background: #dbe2ee; border: 1px solid #b9c5da;
+}
+
+/* A full-colour field: the board flipped to its inked side. Used for banners and closing sections. */
+.ink-field { color: #fff; background-color: #0a3dbf; }
+.ink-field-navy { color: #fff; background-color: #0b1f4d; }
+
+/* A sheet of paper held to the board by a magnet. */
+.pinned {
+  position: relative;
+  background: #fff;
+  border: 1px solid #d8e0ee;
+  border-radius: 14px;
+  box-shadow: 0 2px 3px rgba(11, 31, 77, 0.10), 0 14px 22px -14px rgba(11, 31, 77, 0.35);
+  rotate: var(--tilt, 0deg);
+  transition: rotate 0.35s var(--ease-out), translate 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out);
+}
+.pinned::before {
+  content: ''; position: absolute; top: -9px; inset-inline-start: 50%; width: 20px; height: 20px; margin-inline-start: -10px;
+  border-radius: 9999px;
+  background: var(--magnet, #0a6cff);
+  box-shadow: 1px 3px 4px rgba(11, 31, 77, 0.28);
+}
+a.pinned:hover, a.pinned:focus-visible, button.pinned:hover, button.pinned:focus-visible, .pinned-lift:hover {
+  rotate: 0deg; translate: 0 -4px;
+  box-shadow: 0 4px 6px rgba(11, 31, 77, 0.08), 0 22px 34px -18px rgba(11, 31, 77, 0.38);
+}
+
+/* A free slot: drawn, never left blank. */
+.ghost-cell { border: 2px dashed #b9c5da; border-radius: 14px; color: #56647f; background: rgba(245, 248, 253, 0.6); }
+
+/* A short handwritten note. Keep to a few words. */
+.marker-note { font-family: 'Playpen Sans Arabic', 'Baloo Bhaijaan 2', cursive; font-weight: 600; color: #0a6cff; }
+
+/* Marker strokes (see components/board/MarkerStroke.jsx). Each draws once, in writing order. */
+.marker-stroke { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: var(--len, 4000); stroke-dashoffset: var(--len, 4000); }
+.marker-stroke.is-drawn { animation: draw-stroke var(--draw-ms, 800ms) var(--ease-out) var(--draw-delay, 0ms) both; }
+@media (prefers-reduced-motion: reduce) { .marker-stroke { stroke-dashoffset: 0; } }
+
+@keyframes draw-stroke { from { stroke-dashoffset: var(--len, 4000); } to { stroke-dashoffset: 0; } }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+
+/* Faint ruled grid for dark fields. */
+.bg-grid { background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.16) 1px, transparent 0); background-size: 28px 28px; }

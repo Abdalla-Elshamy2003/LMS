@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { CalendarClock, GraduationCap, RefreshCw } from 'lucide-react'
-import api from '../../lib/api'
+import { GraduationCap, RefreshCw } from 'lucide-react'
 import { useAuth } from '../../lib/auth'
-import { fmtMoney } from '../../lib/format'
-import { apiErrorMessage } from '../../lib/apiError'
-import { Spinner, fadeUp } from '../../components/ui'
+import { fmtMoney, fmtNum } from '../../lib/format'
+import { useAction, useResource } from '../../hooks/useResource'
+import { ProgressBar, Tag, fadeUp } from '../../components/ui'
 import { fmtDay, monthsLabel, planPrice } from '../../lib/subscriptions'
+import { Ltr, Notice, PendingButton } from '../_shared'
+import { subscriptionStatus } from './status'
 
-const STATUS = {
-  ACTIVE: ['شغال', 'bg-emerald-50 text-emerald-700'],
-  PENDING: ['مستني الدفع', 'bg-amber-50 text-amber-800'],
-  ENDED: ['خلص', 'bg-ink-100 text-ink-600'],
-  CANCELLED: ['متوقف', 'bg-rose-50 text-rose-700'],
+const ENDING_SOON_DAYS = 7
+
+/** How much of the current period has passed, 0 to 100. */
+function usedPercent(s) {
+  const total = s.startsAt && s.endsAt ? new Date(s.endsAt) - new Date(s.startsAt) : 0
+  return total ? Math.min(100, Math.max(0, ((Date.now() - new Date(s.startsAt)) / total) * 100)) : 0
 }
 
 /**
@@ -23,79 +25,88 @@ const STATUS = {
 export default function MySubscriptions() {
   const { switchTeacher } = useAuth()
   const navigate = useNavigate()
-  const [rows, setRows] = useState(null)
-  const [busy, setBusy] = useState(null), [error, setError] = useState('')
-  useEffect(() => { api.get('/me/subscriptions').then((r) => setRows(r.data)).catch(() => setRows([])) }, [])
+  const { data: rows } = useResource('/me/subscriptions')
+  const [busyPlan, setBusyPlan] = useState(null)
 
-  const pay = async (s) => {
+  const open = useAction(async (s, target) => {
+    setBusyPlan(s.planId)
+    try { await switchTeacher(s.seatUserId, target) } catch (err) { setBusyPlan(null); throw err }
+  })
+  const pay = (s) => {
     const target = `/app/my-payments?plan=${s.planId}`
-    if (s.current || !s.seatUserId) return navigate(target)
-    setBusy(s.planId); setError('')
-    try { await switchTeacher(s.seatUserId, target) }
-    catch (e) { setError(apiErrorMessage(e, 'تعذّر فتح حساب المدرس')); setBusy(null) }
+    if (s.current || !s.seatUserId) navigate(target)
+    else open.run(s, target)
   }
 
   if (!rows || rows.length === 0) return null
   return (
-    <motion.section variants={fadeUp} className="card p-5 sm:p-6">
-      <h3 className="flex items-center gap-2 text-base font-extrabold text-ink-800"><CalendarClock size={18} className="text-brand-600" /> اشتراكاتي</h3>
-      {error && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {rows.map((s) => {
-          const [label, tone] = STATUS[s.status] || [s.status, 'bg-ink-100 text-ink-600']
-          const total = s.startsAt && s.endsAt ? new Date(s.endsAt) - new Date(s.startsAt) : 0
-          const used = total ? Math.min(100, Math.max(0, ((Date.now() - new Date(s.startsAt)) / total) * 100)) : 0
-          return (
-            <div key={s.planId} className="rounded-2xl border border-ink-100 p-4">
-              <div className="flex items-center gap-3">
-                {s.teacherPhoto
-                  ? <img src={s.teacherPhoto} alt="" className="h-11 w-11 rounded-xl bg-brand-50 object-cover object-top" />
-                  : <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-700"><GraduationCap size={20} /></span>}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-extrabold text-ink-800">{s.year}{s.subject ? ` — ${s.subject}` : ''}</p>
-                  <p className="text-xs text-ink-500">{s.teacher}</p>
-                </div>
-                <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${tone}`}>{label}</span>
-              </div>
-
-              {s.startsAt && (
-                <div className="mt-4 grid grid-cols-2 gap-3 text-center">
-                  <div className="rounded-xl bg-ink-50 p-2.5"><p className="text-[11px] text-ink-400">اشتركت يوم</p><p className="mt-0.5 text-sm font-extrabold text-ink-800">{fmtDay(s.startsAt)}</p></div>
-                  <div className="rounded-xl bg-ink-50 p-2.5"><p className="text-[11px] text-ink-400">{s.status === 'ACTIVE' ? 'بيخلص يوم' : 'خلص يوم'}</p><p className="mt-0.5 text-sm font-extrabold text-ink-800">{fmtDay(s.endsAt)}</p></div>
-                </div>
-              )}
-              {s.status === 'ACTIVE' && (
-                <div className="mt-3">
-                  <div className="h-2 overflow-hidden rounded-full bg-ink-100"><div className={`h-full rounded-full ${s.daysLeft <= 7 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${used}%` }} /></div>
-                  <p className={`mt-1.5 text-xs font-bold ${s.daysLeft <= 7 ? 'text-amber-700' : 'text-emerald-700'}`}>باقي {Number(s.daysLeft).toLocaleString('ar-EG')} يوم</p>
-                </div>
-              )}
-              {s.status === 'PENDING' && <p className="mt-3 text-xs leading-6 text-amber-800">مستني الدفع ({planPrice({ finalPrice: s.price, months: s.months })}) — ادفعه من «مدفوعاتي».</p>}
-              {s.renewalPending && <p className="mt-3 text-xs leading-6 text-amber-800">التجديد مستني الدفع ({planPrice({ finalPrice: s.price, months: s.months })}) — ادفعه من «مدفوعاتي».</p>}
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-ink-400">{s.price != null ? `${fmtMoney(s.price)} لمدة ${monthsLabel(s.months)}` : `لمدة ${monthsLabel(s.months)}`}</p>
-                <div className="flex gap-2">
-                  {!s.current && s.seatUserId && <button type="button" onClick={() => switchTeacher(s.seatUserId, '/app/courses')} className="btn-ghost text-xs">افتح كورساته</button>}
-                  <button type="button" disabled={busy === s.planId} onClick={() => pay(s)} className="btn-soft text-xs">
-                    {busy === s.planId ? <Spinner className="h-4 w-4 border-brand-200 border-t-brand-600" /> : <RefreshCw size={14} />}
-                    {s.status === 'PENDING' || s.renewalPending ? 'ادفع' : 'جدّد'}
-                  </button>
-                </div>
-              </div>
-
-              {s.periods.length > 1 && (
-                <details className="mt-3 text-xs text-ink-500">
-                  <summary className="cursor-pointer font-bold">كل الفترات ({s.periods.length.toLocaleString('ar-EG')})</summary>
-                  <ul className="mt-2 space-y-1">
-                    {s.periods.map((p) => <li key={p.id}>من {fmtDay(p.startsAt)} لحد {fmtDay(p.endsAt)}{p.price != null ? ` · ${fmtMoney(p.price)}` : ''}</li>)}
-                  </ul>
-                </details>
-              )}
-            </div>
-          )
-        })}
+    <motion.section variants={fadeUp} className="space-y-4">
+      <h3 className="section-title">اشتراكاتي</h3>
+      <Notice tone="danger">{open.error}</Notice>
+      <div className="grid gap-4 md:grid-cols-2">
+        {rows.map((s) => (
+          <SubscriptionCard key={s.planId} subscription={s} busy={busyPlan === s.planId} onPay={() => pay(s)}
+            onOpenCourses={!s.current && s.seatUserId ? () => switchTeacher(s.seatUserId, '/app/courses') : null} />
+        ))}
       </div>
     </motion.section>
+  )
+}
+
+function SubscriptionCard({ subscription: s, busy, onPay, onOpenCourses }) {
+  const status = subscriptionStatus(s.status)
+  const endingSoon = s.daysLeft <= ENDING_SOON_DAYS
+  const price = planPrice({ finalPrice: s.price, months: s.months })
+  return (
+    <article className="card p-4 sm:p-5">
+      <div className="flex items-center gap-3">
+        {s.teacherPhoto
+          ? <img src={s.teacherPhoto} alt="" width="44" height="44" loading="lazy" decoding="async" className="h-11 w-11 rounded-xl bg-brand-50 object-cover object-top" />
+          : <span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-700"><GraduationCap size={20} aria-hidden="true" /></span>}
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-bold text-ink-900">{s.year}{s.subject ? ` — ${s.subject}` : ''}</p>
+          <p className="text-xs text-ink-600">{s.teacher}</p>
+        </div>
+        <Tag tone={status.tone} className="shrink-0">{status.label}</Tag>
+      </div>
+
+      {s.startsAt && (
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+          <div><dt className="text-xs text-ink-600">اشتركت يوم</dt><dd className="mt-0.5 font-semibold text-ink-900">{fmtDay(s.startsAt)}</dd></div>
+          <div><dt className="text-xs text-ink-600">{s.status === 'ACTIVE' ? 'بيخلص يوم' : 'خلص يوم'}</dt><dd className="mt-0.5 font-semibold text-ink-900">{fmtDay(s.endsAt)}</dd></div>
+        </dl>
+      )}
+      {s.status === 'ACTIVE' && (
+        <div className="mt-3">
+          <ProgressBar value={usedPercent(s)} color={endingSoon ? 'bg-amber-500' : 'bg-emerald-500'} label="اللي فات من مدة الاشتراك" />
+          <p className={`mt-1.5 text-xs font-semibold ${endingSoon ? 'text-amber-800' : 'text-emerald-800'}`}>باقي {fmtNum(Number(s.daysLeft))} يوم</p>
+        </div>
+      )}
+      {s.status === 'PENDING' && <p className="mt-3 text-xs leading-relaxed text-amber-800">مستني الدفع ({price}). ادفعه من «مدفوعاتي».</p>}
+      {s.renewalPending && <p className="mt-3 text-xs leading-relaxed text-amber-800">التجديد مستني الدفع ({price}). ادفعه من «مدفوعاتي».</p>}
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-ink-600">
+          {s.price != null && <><Ltr>{fmtMoney(s.price)}</Ltr>{' '}</>}لمدة {monthsLabel(s.months)}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {onOpenCourses && <button type="button" onClick={onOpenCourses} className="btn-ghost">افتح كورساته</button>}
+          <PendingButton type="button" pending={busy} icon={RefreshCw} onClick={onPay} className="btn-soft">
+            {s.status === 'PENDING' || s.renewalPending ? 'ادفع' : 'جدّد'}
+          </PendingButton>
+        </div>
+      </div>
+
+      {s.periods.length > 1 && (
+        <details className="mt-3 text-xs text-ink-600">
+          <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold">كل الفترات ({fmtNum(s.periods.length)})</summary>
+          <ul className="space-y-1">
+            {s.periods.map((p) => (
+              <li key={p.id}>من {fmtDay(p.startsAt)} لحد {fmtDay(p.endsAt)}{p.price != null && <> · <Ltr>{fmtMoney(p.price)}</Ltr></>}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </article>
   )
 }

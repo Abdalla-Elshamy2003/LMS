@@ -1,0 +1,16 @@
+/* Printing: only the artefact reaches the paper (cards, invoices), never the app shell. */
+video::-internal-media-controls-download-button { display: none; }
+video::-webkit-media-controls-enclosure { overflow: hidden; }
+
+@media print {
+  video, iframe[allow*="encrypted-media"] { visibility: hidden !important; }
+  @page { size: A4; margin: 8mm; }
+
+  body.printing-cards, body.printing-invoice { background: #fff; }
+  body.printing-cards aside, body.printing-cards header,
+  body.printing-invoice aside, body.printing-invoice header { display: none !important; }
+  body.printing-cards main, body.printing-invoice main { padding: 0 !important; }
+  body.printing-cards .app-main, body.printing-invoice .app-main { padding-inline-start: 0 !important; }
+  body.printing-cards .center-card { break-inside: avoid; box-shadow: none; }
+  body.printing-invoice .invoice-sheet { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

@@ -12,7 +12,7 @@ export function ReportHeader({ title, subtitle }) {
           <p className="text-xs text-ink-400">نظام إدارة التعليم المتكامل</p>
         </div>
       </div>
-      <div className="text-left">
+      <div className="text-end">
         <p className="text-xl font-black text-brand-700">{title}</p>
         {subtitle && <p className="text-sm text-ink-500">{subtitle}</p>}
       </div>
@@ -38,10 +38,15 @@ export function ReportPage({ children }) {
   )
 }
 
-export function StatBox({ label, value, color = '#0284c7' }) {
+const STAT_TONES = {
+  brand: 'text-brand-600', mint: 'text-mint-600', grape: 'text-grape-600', sun: 'text-sun-600',
+  success: 'text-emerald-600', danger: 'text-rose-600',
+}
+
+export function StatBox({ label, value, tone = 'brand' }) {
   return (
     <div className="flex-1 rounded-2xl border border-ink-100 p-4 text-center">
-      <p className="text-3xl font-black" style={{ color }}>{value}</p>
+      <p className={`text-3xl font-black ${STAT_TONES[tone] || STAT_TONES.brand}`}>{value}</p>
       <p className="mt-1 text-xs font-semibold text-ink-500">{label}</p>
     </div>
   )

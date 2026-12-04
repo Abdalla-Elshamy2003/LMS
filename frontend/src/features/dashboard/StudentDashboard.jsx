@@ -1,0 +1,65 @@
+import { Link } from 'react-router-dom'
+import { BookOpen, Play } from 'lucide-react'
+import { useResource } from '../../hooks/useResource'
+import { ProgressRing, Section, Skeleton } from '../../components/ui'
+import LearningHub from '../../components/LearningHub'
+import StudentCatalog from '../student-catalog/StudentCatalog'
+import DashboardBanner from './DashboardBanner'
+import TodayBoard, { TodayRow } from './TodayBoard'
+import { LEVEL_LABEL, STUDENT_RINGS, STUDENT_SHORTCUTS } from './dashboard.config'
+import { fmtCount, ringColors } from './chartTheme'
+import { useToday } from './useToday'
+
+/** The lesson to continue, read from the same `/learning` payload the library below uses. */
+function NextLessonRow({ learning }) {
+  if (learning.loading && !learning.data) return <li className="py-3"><Skeleton className="h-10 w-full" /></li>
+  const next = (learning.data || []).find((c) => c.nextLessonId)
+  if (!next) {
+    return <TodayRow icon={BookOpen} title="استكشف الكورسات" meta="لا يوجد درس تالٍ في كورساتك الآن." to="/app/courses" cta="الكورسات" primary />
+  }
+  return (
+    <TodayRow icon={Play} title={`كمّل تعلّمك: ${next.nextLessonTitle || next.summary.title}`} meta={next.summary.title}
+      to={`/app/courses/${next.summary.id}?lesson=${next.nextLessonId}`} cta="كمّل الدرس" primary />
+  )
+}
+
+export default function StudentDashboard({ user, data }) {
+  const d = data?.dashboard || {}
+  const g = data?.gamification || {}
+  const today = useToday()
+  const learning = useResource('/learning')
+  const standing = [
+    d.rank != null && `ترتيبك ${fmtCount(d.rank)} من ${fmtCount(d.totalStudents)}`,
+    `${fmtCount(g.points || 0)} نقطة (${LEVEL_LABEL[g.level] || LEVEL_LABEL.BRONZE})`,
+  ].filter(Boolean).join(' · ')
+
+  return (
+    <div className="space-y-6">
+      <DashboardBanner user={user} description={standing} />
+      <TodayBoard today={today}>
+        <NextLessonRow learning={learning} />
+      </TodayBoard>
+
+      <Section title="أرقامك">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {STUDENT_RINGS.map((ring) => (
+            <li key={ring.key} className="flex flex-col items-center gap-2 text-center">
+              <ProgressRing value={d[ring.key] || 0} size={88} color={ringColors[ring.color]} />
+              <span className="text-sm font-semibold text-ink-700">{ring.label}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      {/* Their courses with this teacher, what waits for payment, and everything offered for their year. */}
+      <StudentCatalog compact />
+      <LearningHub compact resource={learning} />
+
+      <nav aria-label="اختصارات" className="flex flex-wrap gap-2">
+        {STUDENT_SHORTCUTS.map(({ to, label, icon: Icon }) => (
+          <Link key={to} to={to} className="btn-soft"><Icon size={16} aria-hidden="true" /> {label}</Link>
+        ))}
+      </nav>
+    </div>
+  )
+}

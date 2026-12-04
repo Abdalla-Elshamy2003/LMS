@@ -97,7 +97,7 @@ export function LessonQuizOverlay({ lessonId, videoRef, endedAt }) {
         const on = picked.includes(o.id)
         return <button key={o.id} type="button" disabled={!!result}
           onClick={() => setPicked(active.type === 'MULTI_SELECT' ? (on ? picked.filter(x => x !== o.id) : [...picked, o.id]) : [o.id])}
-          className={`flex w-full items-center gap-3 rounded-xl border p-3 text-right ${on ? 'border-brand-400 bg-brand-50' : 'border-ink-200 hover:bg-ink-50'}`}>
+          className={`flex w-full items-center gap-3 rounded-xl border p-3 text-start ${on ? 'border-brand-400 bg-brand-50' : 'border-ink-200 hover:bg-ink-50'}`}>
           <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${on ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-300'}`}>{on && <CheckCircle2 size={13} />}</span>
           <span className="text-sm leading-7">{o.text}</span>
         </button>
@@ -135,7 +135,7 @@ export function LessonQuizManager({ lessonId, videoRef }) {
   if (!lessonId) return null
   return <div className="card p-5">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h3 className="inline-flex items-center gap-2 font-black"><ListChecks size={18} className="text-brand-600" /> أسئلة أثناء الفيديو</h3>
+      <h3 className="inline-flex items-center gap-2 font-extrabold"><ListChecks size={18} className="text-brand-600" /> أسئلة أثناء الفيديو</h3>
       <button className="btn-primary" onClick={() => setPicker(true)}><Plus size={16} /> أضف سؤالاً</button>
     </div>
     <p className="mb-4 text-xs leading-6 text-ink-500">الفيديو يقف عند التوقيت المحدد ويسأل الطالب، ولا يكمل إلا بعد ما يجاوب. الأسئلة بدون توقيت بتتجمّع في اختبار قصير آخر الدرس.</p>
@@ -148,7 +148,7 @@ export function LessonQuizManager({ lessonId, videoRef }) {
           <p className="text-sm font-semibold leading-7">{c.stem}</p>
           <p className="mt-0.5 text-[11px] text-ink-400">{c.answered} إجابة · {c.correctCount} صحيحة</p>
         </div>
-        <button aria-label="حذف" onClick={() => remove(c.id)} className="rounded-lg p-2 text-ink-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15} /></button>
+        <button aria-label="حذف" onClick={() => remove(c.id)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-500 transition hover:bg-rose-50 hover:text-rose-700"><Trash2 size={15} /></button>
       </div>)}</div>}
     {picker && <CheckpointPicker lessonId={lessonId} videoRef={videoRef} onClose={() => setPicker(false)}
       onSaved={() => { setPicker(false); load() }} />}
@@ -178,13 +178,13 @@ function CheckpointPicker({ lessonId, videoRef, onClose, onSaved }) {
 
   return <Modal open onClose={onClose} title="أضف سؤالاً على الفيديو" wide>
     <div className="space-y-4">
-      <label className="relative block"><Search size={15} className="absolute right-3 top-3 text-ink-400" />
-        <input className="input pr-9" value={q} onChange={e => setQ(e.target.value)} placeholder="ابحث في بنك الأسئلة..." /></label>
+      <label className="relative block"><Search size={15} className="absolute start-3 top-3 text-ink-400" />
+        <input className="input ps-9" value={q} onChange={e => setQ(e.target.value)} placeholder="ابحث في بنك الأسئلة..." /></label>
       <div className="max-h-64 space-y-2 overflow-y-auto">
         {!data ? <PageLoader /> : data.content.length === 0
           ? <p className="p-4 text-center text-xs text-ink-400">لا توجد أسئلة — أضف أسئلة للبنك من صفحة الامتحانات أولاً.</p>
           : data.content.map(qn => <button key={qn.id} type="button" onClick={() => setSelected(qn)}
-            className={`flex w-full items-center gap-2 rounded-xl border p-2.5 text-right ${selected?.id === qn.id ? 'border-brand-400 bg-brand-50' : 'border-ink-100 hover:bg-ink-50'}`}>
+            className={`flex w-full items-center gap-2 rounded-xl border p-2.5 text-start ${selected?.id === qn.id ? 'border-brand-400 bg-brand-50' : 'border-ink-100 hover:bg-ink-50'}`}>
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{qn.stem}</span>
               <span className="text-[11px] text-ink-400">{qn.subject || '—'} · {qn.points} درجة</span></span>
             {selected?.id === qn.id && <CheckCircle2 size={16} className="shrink-0 text-brand-600" />}

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link, Navigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { CheckCircle2, XCircle, ArrowLeft } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Clock, XCircle } from 'lucide-react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { PageLoader } from '../components/ui'
 import { apiErrorMessage } from '../lib/apiError'
-import BrandLogo from '../components/Brand'
+import { usePageMeta } from '../lib/seo'
+import ScanShell, { ScanOutcome, ScanPending } from '../features/gate/ScanShell'
 
 /**
  * Where a scanned attendance QR lands (see AttendanceService's rotateQr URL). A phone's native
@@ -20,7 +19,9 @@ export default function CheckIn() {
   const [result, setResult] = useState(null)
   const [err, setErr] = useState('')
   const [submitting, setSubmitting] = useState(true)
+  usePageMeta({ title: 'تسجيل الحضور', noindex: true })
 
+  // Checking in is a write that happens once, on arrival: the scan itself is the student's action.
   useEffect(() => {
     if (authLoading || !user) return
     api.post('/attendance/check-in', { token })
@@ -33,33 +34,17 @@ export default function CheckIn() {
     return <Navigate to={`/login?returnTo=${encodeURIComponent(`/app/checkin/${token}`)}`} replace />
   }
 
+  const late = result?.status === 'LATE'
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-700 to-brand-950 p-6">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
-        <div className="mb-6 flex items-center justify-center gap-2 text-white">
-          <BrandLogo onDark />
-        </div>
-        <div className="card p-8 text-center">
-          {authLoading || submitting ? (
-            <PageLoader />
-          ) : result ? (
-            <>
-              <CheckCircle2 size={64} className="mx-auto text-emerald-500" />
-              <h2 className="mt-4 text-xl font-black text-ink-800">تم تسجيل حضورك بنجاح</h2>
-              <p className="mt-2 text-ink-500">
-                {result.status === 'LATE' ? `تم تسجيلك متأخراً (${result.lateMinutes} دقيقة)` : 'تم تسجيلك حاضراً في هذه الحصة'}
-              </p>
-            </>
-          ) : (
-            <>
-              <XCircle size={64} className="mx-auto text-rose-500" />
-              <h2 className="mt-4 text-xl font-black text-ink-800">تعذّر تسجيل الحضور</h2>
-              <p className="mt-2 text-ink-500">{err}</p>
-            </>
-          )}
-          <Link to="/app/attendance" className="btn-ghost mt-6 inline-flex"><ArrowLeft size={16} /> الذهاب لصفحة الحضور</Link>
-        </div>
-      </motion.div>
-    </div>
+    <ScanShell magnet={result ? 'mint' : 'blue'}
+      footer={<Link to="/app/attendance" className="btn-ghost"><ArrowLeft size={16} aria-hidden="true" /> الذهاب لصفحة الحضور</Link>}>
+      {authLoading || submitting ? <ScanPending label="جارٍ تسجيل حضورك…" />
+        : result ? (
+          <ScanOutcome icon={late ? Clock : CheckCircle2} tone={late ? 'warning' : 'success'} title="تم تسجيل حضورك بنجاح"
+            message={late ? `تم تسجيلك متأخراً (${result.lateMinutes} دقيقة)` : 'تم تسجيلك حاضراً في هذه الحصة'} />
+        ) : (
+          <ScanOutcome icon={XCircle} tone="danger" title="تعذّر تسجيل الحضور" message={err} />
+        )}
+    </ScanShell>
   )
 }

@@ -8,17 +8,17 @@ import { apiErrorMessage } from '../../lib/apiError'
 export default function StudentExamReview({ examId, onBack }) {
   const [data, setData] = useState(null), [error, setError] = useState(''), [filter, setFilter] = useState('all')
   useEffect(() => { api.get(`/exams/${examId}/my-review`).then(r => setData(r.data)).catch(e => setError(apiErrorMessage(e, 'تعذّر تحميل المراجعة'))) }, [examId])
-  if (error) return <div className="card p-6" role="alert">{error}<button onClick={onBack} className="btn-ghost mr-3">رجوع</button></div>
+  if (error) return <div className="card p-6" role="alert">{error}<button onClick={onBack} className="btn-ghost ms-3">رجوع</button></div>
   if (!data) return <PageLoader />
   const rows = data.answers.filter(a => filter === 'all' || (filter === 'wrong' ? a.correct === false : filter === 'correct' ? a.correct === true : a.correct == null))
   const counts = { correct: data.answers.filter(a => a.correct === true).length, wrong: data.answers.filter(a => a.correct === false).length, pending: data.answers.filter(a => a.correct == null).length }
   return <div className="space-y-4">
     <button onClick={onBack} className="btn-ghost"><ArrowRight size={16} /> رجوع</button>
     <div className="rounded-3xl bg-brand-950 p-6 text-white">
-      <p className="text-xs text-cyan-200">مراجعة إجاباتك</p><h3 className="mt-1 text-xl font-black">{data.title}</h3>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[['الدرجة', `${data.score} / ${data.maxScore}`], ['النسبة', Math.round(data.percent) + '٪'], ['صحيحة', counts.correct], ['خاطئة', counts.wrong]].map(([l, v]) => <div key={l} className="rounded-2xl bg-white/10 p-3"><b className="text-lg font-black">{v}</b><p className="text-[11px] text-slate-300">{l}</p></div>)}</div>
+      <p className="text-xs text-mint-200">مراجعة إجاباتك</p><h3 className="mt-1 text-xl font-extrabold">{data.title}</h3>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[['الدرجة', `${data.score} / ${data.maxScore}`], ['النسبة', Math.round(data.percent) + '٪'], ['صحيحة', counts.correct], ['خاطئة', counts.wrong]].map(([l, v]) => <div key={l} className="rounded-2xl bg-white/10 p-3"><b className="text-lg font-extrabold">{v}</b><p className="text-[11px] text-ink-200">{l}</p></div>)}</div>
       {data.needsManualGrade && <p className="mt-3 text-xs text-amber-200">بعض الأسئلة المقالية ما زالت بانتظار تصحيح المدرس؛ الدرجة ستُحدَّث بعد اعتمادها.</p>}
-      {!data.showCorrectAnswers && <p className="mt-3 text-xs text-slate-300">المدرس أتاح عرض إجاباتك ونتيجة كل سؤال دون كشف الإجابات النموذجية.</p>}
+      {!data.showCorrectAnswers && <p className="mt-3 text-xs text-ink-200">المدرس أتاح عرض إجاباتك ونتيجة كل سؤال دون كشف الإجابات النموذجية.</p>}
     </div>
     <div className="flex flex-wrap gap-2">{[['all', 'الكل'], ['wrong', `خاطئة (${counts.wrong})`], ['correct', `صحيحة (${counts.correct})`], ...(counts.pending ? [['pending', `بانتظار التصحيح (${counts.pending})`]] : [])].map(([k, v]) => <button key={k} className={filter === k ? 'btn-primary' : 'btn-ghost'} onClick={() => setFilter(k)}>{v}</button>)}</div>
     {rows.map((a, i) => <div key={a.questionId} className={`rounded-3xl border bg-white p-5 ${a.correct === true ? 'border-emerald-200' : a.correct === false ? 'border-rose-200' : 'border-amber-200'}`}>

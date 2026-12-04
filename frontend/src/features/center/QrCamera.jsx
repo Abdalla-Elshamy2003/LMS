@@ -7,6 +7,15 @@ import { Camera, CameraOff } from 'lucide-react'
  * loaded only when needed (iPhone Safari, Windows). The same code held in front of the camera is reported once every
  * few seconds, not on every frame.
  */
+/** What the camera box says in each state, so the state is never shown by the picture alone. */
+const STATUS = {
+  idle: 'شغّل الكاميرا وقرّب كارت الطالب منها.',
+  starting: 'الكاميرا بتفتح…',
+  running: 'الكاميرا شغالة — قرّب الكارت من المربع',
+  denied: 'المتصفح مش مسموحله يفتح الكاميرا. اسمح بالكاميرا من إعدادات المتصفح وجرّب تاني.',
+  unsupported: 'المتصفح ده مش بيدعم الكاميرا. استخدم قارئ الباركود أو اكتب الكود.',
+}
+
 export default function QrCamera({ onResult, paused = false }) {
   const videoRef = useRef(null)
   const canvasRef = useRef(null)
@@ -84,33 +93,31 @@ export default function QrCamera({ onResult, paused = false }) {
   }, [state === 'starting' || state === 'running' ? 'on' : 'off']) // eslint-disable-line react-hooks/exhaustive-deps
 
   const on = state === 'starting' || state === 'running'
+  const status = STATUS[state] || STATUS.idle
   return (
     <div className="space-y-3">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-[#05111c]">
-        <video ref={videoRef} playsInline muted className={`h-full w-full object-cover ${on ? '' : 'hidden'}`} />
+      <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-ink-950">
+        <video ref={videoRef} playsInline muted aria-label="معاينة الكاميرا" className={`h-full w-full object-cover ${on ? '' : 'hidden'}`} />
         <canvas ref={canvasRef} className="hidden" />
         {on && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center">
-            <div className="relative h-[62%] aspect-square rounded-3xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(5,17,28,0.45)]">
-              <span className="absolute inset-x-4 top-1/2 h-0.5 -translate-y-1/2 animate-pulse bg-cyan-300/90 shadow-[0_0_18px_#22d3ee]" />
-            </div>
+            <div className="aspect-square h-[62%] rounded-3xl border-4 border-white shadow-[0_0_0_9999px_theme(colors.ink.950/0.5)]" aria-hidden="true" />
+            <p role="status" className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-ink-950/80 px-4 py-1.5 text-sm font-semibold text-white">
+              {paused ? 'بيسجّل الكارت…' : status}
+            </p>
           </div>
         )}
         {!on && (
-          <div className="absolute inset-0 grid place-items-center p-6 text-center text-sky-100">
-            <div>
-              <CameraOff size={34} className="mx-auto opacity-70" />
-              <p className="mt-3 text-sm leading-7">
-                {state === 'denied' ? 'المتصفح مش مسموحله يفتح الكاميرا. اسمح بالكاميرا من إعدادات المتصفح وجرّب تاني.'
-                  : state === 'unsupported' ? 'المتصفح ده مش بيدعم الكاميرا. استخدم قارئ الباركود أو اكتب الكود.'
-                    : 'شغّل الكاميرا وقرّب كارت الطالب منها.'}
-              </p>
+          <div className="absolute inset-0 grid place-items-center p-6 text-center text-white">
+            <div role={state === 'idle' ? undefined : 'alert'}>
+              <CameraOff size={34} className="mx-auto text-ink-300" aria-hidden="true" />
+              <p className="mt-3 text-sm leading-7">{status}</p>
             </div>
           </div>
         )}
       </div>
-      <button type="button" onClick={() => setState(on ? 'idle' : 'starting')} className={on ? 'btn-ghost w-full justify-center' : 'btn-primary w-full justify-center'}>
-        {on ? <><CameraOff size={17} /> اقفل الكاميرا</> : <><Camera size={17} /> شغّل الكاميرا</>}
+      <button type="button" onClick={() => setState(on ? 'idle' : 'starting')} className={`w-full ${on ? 'btn-ghost' : 'btn-primary btn-lg'}`}>
+        {on ? <><CameraOff size={18} aria-hidden="true" /> اقفل الكاميرا</> : <><Camera size={20} aria-hidden="true" /> شغّل الكاميرا</>}
       </button>
     </div>
   )

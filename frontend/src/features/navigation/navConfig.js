@@ -120,7 +120,8 @@ const LAYOUT_BY_ROLE = {
 }
 
 /** Roles without their own layout (admins, accountant, support) share the admin one; item roles trim it to what they may see. */
-const layoutFor = (role) => LAYOUTS[LAYOUT_BY_ROLE[role] || 'admin']
+export const layoutKeyFor = (role) => LAYOUT_BY_ROLE[role] || 'admin'
+const layoutFor = (role) => LAYOUTS[layoutKeyFor(role)]
 
 const canSee = (item, role) => item.roles === ALL || item.roles.includes(role)
 

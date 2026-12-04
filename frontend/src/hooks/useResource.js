@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import api from '../lib/api'
+import { apiErrorMessage, httpStatus } from '../lib/apiError'
+
+const LOAD_FAILED = 'تعذّر تحميل البيانات. حاول مرة أخرى.'
+const SAVE_FAILED = 'تعذّر تنفيذ العملية. حاول مرة أخرى.'
+
+/**
+ * Loads one API resource and tracks its three honest states: loading, error, data.
+ * Stale responses are ignored, so changing `url` or `params` mid-flight never shows the wrong result.
+ *
+ *   const { data, loading, error, status, reload, setData } = useResource('/students', { params: { q } })
+ *
+ * `status` is the HTTP status of the last response (null for a network failure), so a 404 can be told from an outage.
+ *
+ * Pass `url = null` to skip loading (for example, until an id is known).
+ */
+export function useResource(url, { params, initial = null, select, client = api, deps = [] } = {}) {
+  const [state, setState] = useState({ data: initial, loading: Boolean(url), error: null, status: null })
+  const ticket = useRef(0)
+  const paramsKey = JSON.stringify(params ?? null)
+
+  const load = useCallback(() => {
+    if (!url) { setState({ data: initial, loading: false, error: null, status: null }); return Promise.resolve(initial) }
+    const mine = ++ticket.current
+    setState((s) => ({ ...s, loading: true, error: null, status: null }))
+    return client.get(url, { params })
+      .then((res) => {
+        const data = select ? select(res.data) : res.data
+        if (mine === ticket.current) setState({ data, loading: false, error: null, status: res.status })
+        return data
+      })
+      .catch((err) => {
+        if (mine === ticket.current) setState((s) => ({ ...s, loading: false, error: apiErrorMessage(err, LOAD_FAILED), status: httpStatus(err) }))
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, paramsKey, client, ...deps])
+
+  useEffect(() => { load(); return () => { ticket.current++ } }, [load])
+
+  const setData = useCallback((next) => setState((s) => ({ ...s, data: typeof next === 'function' ? next(s.data) : next })), [])
+  return { ...state, reload: load, setData }
+}
+
+/**
+ * Wraps a write (POST/PUT/DELETE) with pending and error state, and blocks double submission.
+ *
+ *   const save = useAction((body) => api.post('/students', body), { onSuccess: reload })
+ *   <button disabled={save.pending} onClick={() => save.run(form)}>
+ */
+export function useAction(fn, { onSuccess, fallback = SAVE_FAILED } = {}) {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(null)
+  const busy = useRef(false)
+  const run = useCallback(async (...args) => {
+    if (busy.current) return undefined
+    busy.current = true; setPending(true); setError(null)
+    try {
+      const res = await fn(...args)
+      onSuccess?.(res?.data ?? res, ...args)
+      return res
+    } catch (err) {
+      setError(apiErrorMessage(err, fallback))
+      return undefined
+    } finally { busy.current = false; setPending(false) }
+  }, [fn, onSuccess, fallback])
+  return { run, pending, error, clearError: () => setError(null) }
+}

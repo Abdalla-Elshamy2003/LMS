@@ -6,30 +6,45 @@ export const METHOD_META = {
   FAWRY: { label: 'فوري', account: 'كود الخدمة أو رقم الحساب', sender: 'رقم موبايلك', ref: 'الرقم المرجعي من إيصال فوري' },
 }
 
+/**
+ * The payment providers' own identifying colours. These are other companies' brand colours, not droos inks,
+ * so they are the one place a literal colour is correct; they must not leak into the rest of the UI.
+ */
+const PROVIDER = {
+  vodafone: 'rgb(230 0 0)',
+  instapay: 'rgb(96 32 128)',
+  instapaySpark: 'rgb(252 211 77)',
+  fawry: 'rgb(255 210 0)',
+  fawryInk: 'rgb(0 76 151)',
+  paper: 'rgb(255 255 255)',
+}
+
+const Badge = ({ label, size, className, children }) => (
+  <svg viewBox="0 0 48 48" width={size} height={size} className={className} role="img" aria-label={label}>{children}</svg>
+)
+
 export default function PaymentIcon({ code, size = 40, className = '' }) {
-  const s = { width: size, height: size }
   if (code === 'VODAFONE_CASH') return (
-    <svg viewBox="0 0 48 48" style={s} className={className} role="img" aria-label="فودافون كاش">
-      <rect width="48" height="48" rx="12" fill="#e60000" />
-      <rect x="11" y="15" width="26" height="19" rx="4" fill="none" stroke="#fff" strokeWidth="2.6" />
-      <path d="M29 22h8v6h-8a3 3 0 0 1 0-6z" fill="#fff" />
-      <circle cx="30.5" cy="25" r="1.4" fill="#e60000" />
-      <path d="M14 15l14-5 2 5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinejoin="round" />
-    </svg>
+    <Badge label={METHOD_META.VODAFONE_CASH.label} size={size} className={className}>
+      <rect width="48" height="48" rx="12" fill={PROVIDER.vodafone} />
+      <rect x="11" y="15" width="26" height="19" rx="4" fill="none" stroke={PROVIDER.paper} strokeWidth="2.6" />
+      <path d="M29 22h8v6h-8a3 3 0 0 1 0-6z" fill={PROVIDER.paper} />
+      <circle cx="30.5" cy="25" r="1.4" fill={PROVIDER.vodafone} />
+      <path d="M14 15l14-5 2 5" fill="none" stroke={PROVIDER.paper} strokeWidth="2.6" strokeLinejoin="round" />
+    </Badge>
   )
   if (code === 'INSTAPAY') return (
-    <svg viewBox="0 0 48 48" style={s} className={className} role="img" aria-label="إنستاباي">
-      <defs><linearGradient id="ipay" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4b1d7a" /><stop offset="1" stopColor="#8e2a8b" /></linearGradient></defs>
-      <rect width="48" height="48" rx="12" fill="url(#ipay)" />
-      <path d="M14 19h17l-4-4M34 29H17l4 4" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M25 22.5l-3 5h4l-3 5" fill="none" stroke="#fcd34d" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <Badge label={METHOD_META.INSTAPAY.label} size={size} className={className}>
+      <rect width="48" height="48" rx="12" fill={PROVIDER.instapay} />
+      <path d="M14 19h17l-4-4M34 29H17l4 4" fill="none" stroke={PROVIDER.paper} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M25 22.5l-3 5h4l-3 5" fill="none" stroke={PROVIDER.instapaySpark} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </Badge>
   )
   if (code === 'FAWRY') return (
-    <svg viewBox="0 0 48 48" style={s} className={className} role="img" aria-label="فوري">
-      <rect width="48" height="48" rx="12" fill="#ffd200" />
-      <text x="24" y="30" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="900" fontSize="15" fill="#004c97">fawry</text>
-    </svg>
+    <Badge label={METHOD_META.FAWRY.label} size={size} className={className}>
+      <rect width="48" height="48" rx="12" fill={PROVIDER.fawry} />
+      <text x="24" y="30" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="900" fontSize="15" fill={PROVIDER.fawryInk}>fawry</text>
+    </Badge>
   )
-  return <span style={s} className={`inline-block rounded-xl bg-ink-100 ${className}`} />
+  return <span style={{ width: size, height: size }} aria-hidden="true" className={`inline-block rounded-xl bg-ink-100 ${className}`} />
 }

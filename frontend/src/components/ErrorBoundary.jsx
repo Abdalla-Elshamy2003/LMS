@@ -1,4 +1,6 @@
 import { Component } from 'react'
+import { RotateCw } from 'lucide-react'
+import BoardNotice from './BoardNotice'
 import { reportError } from '../lib/monitoring'
 
 const RELOADED_KEY = 'manarah_chunk_reload'
@@ -32,16 +34,10 @@ export default class ErrorBoundary extends Component {
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <div dir="rtl" className="grid min-h-screen place-items-center bg-[#f6fbff] p-6 text-center">
-        <div className="max-w-md">
-          <p className="text-2xl font-black text-ink-900">حصلت مشكلة في الصفحة دي</p>
-          <p className="mt-3 text-sm leading-7 text-ink-500">اتسجّلت عندنا وهنصلحها. جرّب تحدّث الصفحة، ولو المشكلة فضلت ارجع للرئيسية.</p>
-          <div className="mt-6 flex justify-center gap-2">
-            <button type="button" className="btn-primary" onClick={() => location.reload()}>تحديث الصفحة</button>
-            <a href="/" className="btn-ghost">الرئيسية</a>
-          </div>
-        </div>
-      </div>
+      <BoardNotice title="حصلت مشكلة في الصفحة دي" text="اتسجّلت عندنا وهنصلحها. جرّب تحدّث الصفحة، ولو المشكلة فضلت ارجع للرئيسية.">
+        <button type="button" className="btn-primary" onClick={() => location.reload()}><RotateCw size={16} aria-hidden="true" />تحديث الصفحة</button>
+        <a href="/" className="btn-ghost">الرئيسية</a>
+      </BoardNotice>
     )
   }
 }

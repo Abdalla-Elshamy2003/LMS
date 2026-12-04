@@ -80,6 +80,8 @@ const CenterSettings = lazy(() => import('./features/center/CenterSettings'))
 const CentersAdmin = lazy(() => import('./features/center/CentersAdmin'))
 const AdminsAdmin = lazy(() => import('./features/center/AdminsAdmin'))
 
+const NotFound = lazy(() => import('./pages/NotFound'))
+
 function Protected({ children }) {
   const { user, loading } = useAuth()
   if (loading) return <div className="min-h-screen grid place-items-center"><PageLoader /></div>
@@ -88,7 +90,7 @@ function Protected({ children }) {
 }
 
 function FullPageLoader() {
-  return <div className="min-h-screen grid place-items-center bg-[#f6fbff]"><PageLoader /></div>
+  return <div className="min-h-screen grid place-items-center bg-white"><PageLoader /></div>
 }
 
 /** A lazily loaded full-screen page (no app shell around it). */
@@ -180,7 +182,7 @@ export default function App() {
         <Route path="center/books" element={<CenterBooks />} />
         <Route path="center/settings" element={<CenterSettings />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={standalone(<NotFound />)} />
     </Routes>
   )
 }

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Clock } from 'lucide-react'
 
 /**
@@ -51,26 +52,34 @@ export function parseSchedule(text) {
 }
 
 export default function WeeklySchedulePicker({ value, onChange, needEnd = false, label = 'المواعيد' }) {
+  const id = useId()
   const toggle = (day) => onChange({ ...value, days: value.days.includes(day) ? value.days.filter(d => d !== day) : [...value.days, day] })
   const summary = scheduleText(value)
   return (
-    <div>
-      <span className="label">{label}</span>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="أيام الأسبوع">
-        {WEEK.map(([day, name]) => (
-          <button key={day} type="button" aria-pressed={value.days.includes(day)} onClick={() => toggle(day)}
-            className={`rounded-xl border px-3 py-1.5 text-sm font-bold transition ${value.days.includes(day) ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600 hover:border-brand-300'}`}>
-            {name}
-          </button>
-        ))}
+    <fieldset>
+      <legend className="label">{label}</legend>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="أيام الأسبوع">
+        {WEEK.map(([day, name]) => {
+          const picked = value.days.includes(day)
+          return (
+            <button key={day} type="button" aria-pressed={picked} onClick={() => toggle(day)}
+              className={`min-h-[44px] rounded-full border px-4 text-sm font-semibold transition ${picked ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-300 bg-white text-ink-700 hover:border-brand-400'}`}>
+              {name}
+            </button>
+          )
+        })}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <div><label className="label text-xs" htmlFor="schedule-start">من الساعة</label>
-          <input id="schedule-start" type="time" className="input" value={value.start} onChange={e => onChange({ ...value, start: e.target.value })} /></div>
-        <div><label className="label text-xs" htmlFor="schedule-end">لحد الساعة{needEnd ? '' : ' (اختياري)'}</label>
-          <input id="schedule-end" type="time" className="input" value={value.end} onChange={e => onChange({ ...value, end: e.target.value })} /></div>
+        <div>
+          <label className="label" htmlFor={`${id}-start`}>من الساعة</label>
+          <input id={`${id}-start`} type="time" className="input" value={value.start} onChange={e => onChange({ ...value, start: e.target.value })} />
+        </div>
+        <div>
+          <label className="label" htmlFor={`${id}-end`}>لحد الساعة{needEnd ? '' : ' (اختياري)'}</label>
+          <input id={`${id}-end`} type="time" className="input" value={value.end} onChange={e => onChange({ ...value, end: e.target.value })} />
+        </div>
       </div>
-      {summary && <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-emerald-700"><Clock size={13} /> {summary}</p>}
-    </div>
+      {summary && <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-emerald-700" aria-live="polite"><Clock size={14} aria-hidden="true" /> {summary}</p>}
+    </fieldset>
   )
 }

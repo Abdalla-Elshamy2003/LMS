@@ -1,101 +1,69 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, LockKeyhole } from 'lucide-react'
+import { ArrowLeft, CheckCircle2 } from 'lucide-react'
 import api from '../lib/api'
-import { Spinner } from '../components/ui'
-import MathBackdrop from '../components/MathBackdrop'
-import './teacher-landing.css'
-import { apiErrorMessage } from '../lib/apiError'
+import { useAction } from '../hooks/useResource'
+import { usePageMeta } from '../lib/seo'
+import AuthShell from '../features/auth/AuthShell'
+import { FormAlert, PasswordField, SubmitButton } from '../features/auth/fields'
+import { useFocusInvalid } from '../features/auth/authHooks'
+import { PASSWORD_MISMATCH, passwordProblem, withFallback } from '../features/auth/rules'
+
+const BACK = { to: '/login', label: 'الرجوع لتسجيل الدخول' }
 
 /** Step two: the token from the emailed link plus a new password. */
 export default function ResetPassword() {
+  usePageMeta({ title: 'كلمة مرور جديدة', path: '/reset-password', noindex: true })
   const [params] = useSearchParams()
   const token = params.get('token') || ''
-  const [password, setPassword] = useState(''), [confirm, setConfirm] = useState('')
-  const [show, setShow] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [done, setDone] = useState('')
-  const [error, setError] = useState('')
+  const [invalid, setInvalid] = useState(null)
+  const [formRef, focusInvalid] = useFocusInvalid()
+  const save = useAction(
+    (body) => withFallback(api.post('/auth/reset-password', body), 'تعذّر تغيير كلمة المرور، حاول مرة أخرى'),
+    { onSuccess: (data) => setDone(data.message) },
+  )
+  const errorOf = (field) => (invalid?.field === field ? invalid.message : undefined)
 
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault()
-    if (password.length < 10 || !/[\p{L}]/u.test(password) || !/\d/.test(password)) return setError('كلمة المرور يجب أن تكون 10 أحرف على الأقل وتحتوي على حروف وأرقام')
-    if (password !== confirm) return setError('كلمتا المرور غير متطابقتين')
-    setBusy(true); setError('')
-    try {
-      const { data } = await api.post('/auth/reset-password', { token, password })
-      setDone(data.message)
-    } catch (err) {
-      setError(apiErrorMessage(err, 'تعذّر تغيير كلمة المرور، حاول مرة أخرى'))
-    } finally {
-      setBusy(false)
-    }
+    const weak = passwordProblem(password)
+    const problem = weak ? { field: 'password', message: weak } : password !== confirm ? { field: 'confirm', message: PASSWORD_MISMATCH } : null
+    setInvalid(problem)
+    if (problem) { save.clearError(); return focusInvalid() }
+    return save.run({ token, password })
+  }
+
+  if (done) {
+    return (
+      <AuthShell title="تمت العملية" back={BACK} focusKey="done">
+        <div className="mt-6"><FormAlert tone="success" icon={CheckCircle2} role="status">{done}</FormAlert></div>
+        <Link to="/login" className="btn-primary btn-lg mt-6 w-full">سجّل الدخول دلوقتي <ArrowLeft size={18} aria-hidden="true" /></Link>
+      </AuthShell>
+    )
+  }
+
+  if (!token) {
+    return (
+      <AuthShell title="الرابط ناقص" back={BACK} lead="افتح الرابط اللي وصلك كامل من الرسالة، أو اطلب رابط جديد.">
+        <Link to="/forgot-password" className="btn-primary btn-lg mt-6 w-full">اطلب رابط جديد <ArrowLeft size={18} aria-hidden="true" /></Link>
+      </AuthShell>
+    )
   }
 
   return (
-    <div className="teacher-site min-h-screen grid place-items-center p-6" dir="rtl">
-      <MathBackdrop count={12} />
-      <div className="w-full max-w-md">
-        <Link to="/login" className="inline-flex items-center gap-2 text-xs text-slate-500 mb-8 hover:text-slate-800 transition">
-          الرجوع لتسجيل الدخول <ArrowLeft size={15} />
-        </Link>
-
-        <div className="h-14 w-14 rounded-2xl grid place-items-center mb-6" style={{ background: '#e1ecea' }}>
-          {done ? <CheckCircle2 size={28} /> : <LockKeyhole size={28} />}
-        </div>
-
-        {done ? (
-          <>
-            <h1 className="text-2xl font-black">تمت العملية</h1>
-            <p className="text-sm text-slate-600 mt-4 leading-8 bg-white border border-slate-100 rounded-xl p-4">{done}</p>
-            <Link to="/login" className="tl-button w-full mt-6">سجّل الدخول دلوقتي <ArrowLeft size={18} /></Link>
-          </>
-        ) : !token ? (
-          <>
-            <h1 className="text-2xl font-black">الرابط ناقص</h1>
-            <p className="text-sm text-slate-600 mt-4 leading-8">
-              افتح الرابط اللي وصلك كامل من الرسالة، أو اطلب رابط جديد.
-            </p>
-            <Link to="/forgot-password" className="tl-button w-full mt-6">اطلب رابط جديد <ArrowLeft size={18} /></Link>
-          </>
-        ) : (
-          <>
-            <h1 className="text-2xl font-black">اختار كلمة مرور جديدة</h1>
-            <p className="text-sm text-slate-500 mt-3 leading-7">
-              اختار كلمة مرور قوية من 10 أحرف على الأقل وتحتوي على حروف وأرقام.
-            </p>
-            <form onSubmit={submit} className="mt-8 space-y-5">
-              {error && (
-                <p role="alert" className="text-sm text-rose-700 bg-rose-50 border border-rose-100 p-4 rounded-xl leading-6">{error}</p>
-              )}
-              <label className="block text-sm font-bold">
-                كلمة المرور الجديدة
-                <div className="tl-field mt-2">
-                  <input autoFocus required type={show ? 'text' : 'password'} autoComplete="new-password"
-                    value={password} onChange={(e) => setPassword(e.target.value)} style={{ paddingLeft: 46 }} />
-                  <LockKeyhole size={17} />
-                  <button type="button" onClick={() => setShow((v) => !v)}
-                    aria-label={show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition p-1">
-                    {show ? <EyeOff size={17} /> : <Eye size={17} />}
-                  </button>
-                </div>
-              </label>
-              <label className="block text-sm font-bold">
-                تأكيد كلمة المرور
-                <div className="tl-field mt-2">
-                  <input required type={show ? 'text' : 'password'} autoComplete="new-password"
-                    value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-                  <LockKeyhole size={17} />
-                </div>
-              </label>
-              <button disabled={busy} className="tl-button w-full">
-                {busy ? <Spinner /> : <>احفظ كلمة المرور <ArrowLeft size={18} /></>}
-              </button>
-            </form>
-          </>
-        )}
-      </div>
-    </div>
+    <AuthShell title="اختار كلمة مرور جديدة" back={BACK} focusKey="form"
+      lead="اختار كلمة مرور قوية من 10 أحرف على الأقل وتحتوي على حروف وأرقام.">
+      <form ref={formRef} onSubmit={submit} noValidate className="mt-6 space-y-5">
+        <FormAlert>{save.error}</FormAlert>
+        <PasswordField label="كلمة المرور الجديدة" required autoFocus autoComplete="new-password" value={password}
+          error={errorOf('password')} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField label="تأكيد كلمة المرور" required autoComplete="new-password" value={confirm}
+          error={errorOf('confirm')} onChange={(e) => setConfirm(e.target.value)} />
+        <SubmitButton pending={save.pending}>احفظ كلمة المرور <ArrowLeft size={18} aria-hidden="true" /></SubmitButton>
+      </form>
+    </AuthShell>
   )
 }

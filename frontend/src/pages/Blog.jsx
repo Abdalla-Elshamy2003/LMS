@@ -1,43 +1,42 @@
 import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { Clock, ArrowLeft } from 'lucide-react'
-import MarketingNav from '../components/marketing/MarketingNav'
-import MarketingFooter from '../components/marketing/MarketingFooter'
+import { ArrowLeft } from 'lucide-react'
 import PageHero from '../components/marketing/PageHero'
+import { Underlined } from '../components/board/MarkerStroke'
+import { usePageMeta } from '../lib/seo'
 import { BLOG_POSTS } from '../lib/blogPosts'
 import { fmtDate } from '../lib/format'
-
-const GRADIENTS = ['from-brand-500 to-brand-700', 'from-emerald-500 to-teal-700', 'from-violet-500 to-purple-700']
+import MarketingPage from '../features/marketing/MarketingPage'
 
 export default function Blog() {
+  usePageMeta({
+    title: 'المدونة',
+    description: 'مقالات دروس في إدارة التعليم: تقليل الغياب، إعداد الامتحانات بالذكاء الاصطناعي، والتواصل مع أولياء الأمور.',
+    path: '/blog',
+  })
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#f6fbff] text-ink-800">
-      <MarketingNav solid />
-      <PageHero badge="مدوّنة دروس" title="مقالات في" highlight="إدارة التعليم" subtitle="أفكار ونصائح عملية لكل من يدير مؤسسة تعليمية." />
+    <MarketingPage>
+      <PageHero title={<>مقالات في <Underlined>إدارة التعليم</Underlined></>} subtitle="أفكار ونصائح عملية لكل من يدير مؤسسة تعليمية." />
 
-      <section className="mx-auto max-w-6xl px-5 pb-20">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {BLOG_POSTS.map((p, i) => (
-            <motion.div key={p.slug} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.07 }}>
-              <Link to={`/blog/${p.slug}`} className="card block h-full overflow-hidden transition hover:shadow-glow">
-                <div className={`h-28 bg-gradient-to-br ${GRADIENTS[i % GRADIENTS.length]} p-5`}>
-                  <span className="chip bg-white/20 text-white backdrop-blur">{p.category}</span>
-                </div>
-                <div className="p-5">
-                  <p className="font-extrabold leading-snug text-ink-800">{p.title}</p>
-                  <p className="mt-2 line-clamp-2 text-sm text-ink-500">{p.excerpt}</p>
-                  <div className="mt-4 flex items-center justify-between text-xs text-ink-400">
-                    <span>{fmtDate(p.date)}</span>
-                    <span className="flex items-center gap-1"><Clock size={12} /> {p.readTime}</span>
-                  </div>
-                </div>
-              </Link>
-            </motion.div>
+      <section className="mx-auto max-w-3xl px-5 pb-20 pt-8 sm:pb-28">
+        <ul className="divide-y divide-ink-200 border-y border-ink-200">
+          {BLOG_POSTS.map((post) => (
+            <li key={post.slug}>
+              <article className="group relative py-8">
+                <p className="text-sm text-ink-500">
+                  <span className="font-semibold text-brand-700">{post.category}</span>
+                  <span aria-hidden="true"> · </span><time dateTime={post.date}>{fmtDate(post.date)}</time>
+                  <span aria-hidden="true"> · </span>{post.readTime}
+                </p>
+                <h2 className="mt-2 text-2xl font-bold leading-snug text-ink-900 group-hover:text-brand-700">
+                  <Link to={`/blog/${post.slug}`} className="after:absolute after:inset-0">{post.title}</Link>
+                </h2>
+                <p className="mt-2 max-w-[68ch] leading-loose text-ink-600">{post.excerpt}</p>
+                <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700">اقرأ المقال <ArrowLeft size={15} aria-hidden="true" /></span>
+              </article>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
-
-      <MarketingFooter />
-    </div>
+    </MarketingPage>
   )
 }
