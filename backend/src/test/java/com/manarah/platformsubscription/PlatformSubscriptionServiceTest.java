@@ -2,17 +2,23 @@ package com.manarah.platformsubscription;
 
 import com.manarah.academy.TeacherAcademy;
 import com.manarah.academy.TeacherAcademyRepository;
+import com.manarah.audit.AuditService;
 import com.manarah.center.Center;
 import com.manarah.center.CenterRepository;
 import com.manarah.common.exception.ApiExceptions.ConflictException;
+import com.manarah.common.exception.ApiExceptions.BadRequestException;
 import com.manarah.common.exception.ApiExceptions.ForbiddenException;
+import com.manarah.common.exception.ApiExceptions.NotFoundException;
 import com.manarah.identity.domain.Role;
 import com.manarah.org.domain.Tenant;
 import com.manarah.org.repo.TenantRepository;
 import com.manarah.security.UserPrincipal;
+import com.manarah.platformsubscription.PlatformSubscriptionDtos.CreatePlanRequest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import static org.assertj.core.api.Assertions.*;
@@ -25,6 +31,7 @@ class PlatformSubscriptionServiceTest {
     private TenantRepository tenants;
     private TeacherAcademyRepository academies;
     private CenterRepository centers;
+    private AuditService audit;
     private PlatformSubscriptionService service;
 
     @BeforeEach
@@ -34,7 +41,8 @@ class PlatformSubscriptionServiceTest {
         tenants = mock(TenantRepository.class);
         academies = mock(TeacherAcademyRepository.class);
         centers = mock(CenterRepository.class);
-        service = new PlatformSubscriptionService(plans, subscriptions, tenants, academies, centers);
+        audit = mock(AuditService.class);
+        service = new PlatformSubscriptionService(plans, subscriptions, tenants, academies, centers, audit);
     }
 
     private UserPrincipal actor(Role role, long userId, long tenantId) {
@@ -203,5 +211,95 @@ class PlatformSubscriptionServiceTest {
         assertThatThrownBy(() -> service.mine(actor(Role.TEACHER, 8L, 99L), null))
                 .isInstanceOf(ForbiddenException.class);
         verify(subscriptions, never()).save(any());
+    }
+
+    private CreatePlanRequest request(String code, String name, BigDecimal price, String currency) {
+        return new CreatePlanRequest(code, name, price, currency);
+    }
+
+    @Test
+    void createsUnpublishedPlanWithExplicitPriceAndAudit() {
+        tenant(11L);
+        when(plans.saveAndFlush(any())).thenAnswer(invocation -> {
+            PlatformPlan p = invocation.getArgument(0);
+            p.setId(42L);
+            return p;
+        });
+        var result = service.createPlan(admin(), null, request("BASIC", "Basic", new BigDecimal("120.00"), "EGP"));
+        assertThat(result.id()).isEqualTo(42L);
+        assertThat(result.published()).isFalse();
+        assertThat(result.price()).isEqualByComparingTo("120.00");
+        verify(audit).record(any(), eq("PLATFORM_PLAN_CREATED"), eq("PlatformPlan"), eq(42L),
+                isNull(), eq("BASIC/DRAFT"));
+    }
+
+    @Test
+    void rejectsInvalidInputAndDuplicateCodesWithoutAudit() {
+        tenant(11L);
+        var invalid = List.of(
+                request("bad code", "Basic", BigDecimal.ONE, "EGP"),
+                request("BASIC", " ", BigDecimal.ONE, "EGP"),
+                request("BASIC", "Basic", new BigDecimal("-1"), "EGP"),
+                request("BASIC", "Basic", new BigDecimal("1.001"), "EGP"),
+                request("BASIC", "Basic", new BigDecimal("10000000000"), "EGP"),
+                request("BASIC", "Basic", BigDecimal.ONE, "egp"));
+        for (var input : invalid) {
+            assertThatThrownBy(() -> service.createPlan(admin(), null, input)).isInstanceOf(BadRequestException.class);
+        }
+        when(plans.existsByCode("BASIC")).thenReturn(true);
+        assertThatThrownBy(() -> service.createPlan(admin(), null,
+                request("BASIC", "Basic", BigDecimal.ONE, "EGP"))).isInstanceOf(ConflictException.class);
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void mapsDatabaseUniquenessRaceToConflictWithoutAudit() {
+        tenant(11L);
+        when(plans.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("unique code"));
+        assertThatThrownBy(() -> service.createPlan(admin(), null,
+                request("BASIC", "Basic", BigDecimal.ONE, "EGP"))).isInstanceOf(ConflictException.class);
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void publishesOnceAndAuditsOnlySuccessfulTransition() {
+        tenant(11L);
+        PlatformPlan p = new PlatformPlan();
+        p.setId(42L);
+        p.setCode("BASIC");
+        p.setName("Basic");
+        p.setPrice(new BigDecimal("120.00"));
+        p.setCurrency("EGP");
+        when(plans.findByIdForUpdate(42L)).thenReturn(Optional.of(p));
+        when(plans.saveAndFlush(p)).thenReturn(p);
+        assertThat(service.publishPlan(admin(), null, 42L).published()).isTrue();
+        assertThatThrownBy(() -> service.publishPlan(admin(), null, 42L)).isInstanceOf(ConflictException.class);
+        verify(audit, times(1)).record(any(), eq("PLATFORM_PLAN_PUBLISHED"), eq("PlatformPlan"),
+                eq(42L), eq("DRAFT"), eq("PUBLISHED"));
+    }
+
+    @Test
+    void missingOrInvalidDraftCannotPublish() {
+        tenant(11L);
+        assertThatThrownBy(() -> service.publishPlan(admin(), null, 99L)).isInstanceOf(NotFoundException.class);
+        PlatformPlan invalid = new PlatformPlan();
+        invalid.setId(42L);
+        invalid.setCode("BASIC");
+        invalid.setName("Basic");
+        invalid.setCurrency("EGP");
+        when(plans.findByIdForUpdate(42L)).thenReturn(Optional.of(invalid));
+        assertThatThrownBy(() -> service.publishPlan(admin(), null, 42L)).isInstanceOf(ConflictException.class);
+        verifyNoInteractions(audit);
+    }
+
+    @Test
+    void planWritesRejectOtherRolesAndAcademyScopeBeforePersistence() {
+        tenant(11L);
+        var input = request("BASIC", "Basic", BigDecimal.ONE, "EGP");
+        assertThatThrownBy(() -> service.createPlan(admin(), "17", input)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.publishPlan(admin(), "17", 42L)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.createPlan(actor(Role.TEACHER, 7L, 11L), null, input))
+                .isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(plans, audit);
     }
 }

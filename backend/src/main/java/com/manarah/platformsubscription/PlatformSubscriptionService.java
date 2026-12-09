@@ -1,16 +1,20 @@
 package com.manarah.platformsubscription;
 
 import com.manarah.academy.TeacherAcademyRepository;
+import com.manarah.audit.AuditService;
 import com.manarah.center.CenterRepository;
+import com.manarah.common.exception.ApiExceptions.BadRequestException;
 import com.manarah.common.exception.ApiExceptions.ConflictException;
 import com.manarah.common.exception.ApiExceptions.ForbiddenException;
 import com.manarah.common.exception.ApiExceptions.NotFoundException;
 import com.manarah.identity.domain.Role;
 import com.manarah.org.repo.TenantRepository;
 import com.manarah.security.UserPrincipal;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -23,15 +27,85 @@ public class PlatformSubscriptionService {
     private final TenantRepository tenants;
     private final TeacherAcademyRepository academies;
     private final CenterRepository centers;
+    private final AuditService audit;
 
     public PlatformSubscriptionService(PlatformPlanRepository plans, PlatformSubscriptionRepository subscriptions,
                                        TenantRepository tenants, TeacherAcademyRepository academies,
-                                       CenterRepository centers) {
+                                       CenterRepository centers, AuditService audit) {
         this.plans = plans;
         this.subscriptions = subscriptions;
         this.tenants = tenants;
         this.academies = academies;
         this.centers = centers;
+        this.audit = audit;
+    }
+
+    @Transactional
+    public AdminPlanView createPlan(UserPrincipal actor, String academyScope, CreatePlanRequest request) {
+        authorizePlanAdmin(actor, academyScope);
+        if (request == null) throw new BadRequestException("Plan details are required");
+        String code = request.code() == null ? "" : request.code().trim();
+        String name = request.name() == null ? "" : request.name().trim();
+        String currency = request.currency() == null ? "" : request.currency().trim();
+        BigDecimal price = request.price();
+        validatePlan(code, name, price, currency);
+        if (plans.existsByCode(code)) throw new ConflictException("Platform plan code already exists");
+        PlatformPlan plan = new PlatformPlan();
+        plan.setCode(code);
+        plan.setName(name);
+        plan.setPrice(price);
+        plan.setCurrency(currency);
+        plan.setPublished(false);
+        try {
+            plan = plans.saveAndFlush(plan);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("Platform plan code already exists");
+        }
+        audit.record(actor, "PLATFORM_PLAN_CREATED", "PlatformPlan", plan.getId(), null,
+                plan.getCode() + "/DRAFT");
+        return adminView(plan);
+    }
+
+    @Transactional
+    public AdminPlanView publishPlan(UserPrincipal actor, String academyScope, Long id) {
+        authorizePlanAdmin(actor, academyScope);
+        PlatformPlan plan = plans.findByIdForUpdate(id)
+                .orElseThrow(() -> NotFoundException.of("PlatformPlan", id));
+        if (plan.isPublished()) throw new ConflictException("Platform plan is already published");
+        // Historical drafts must still satisfy today's publication contract.
+        try {
+            validatePlan(plan.getCode(), plan.getName(), plan.getPrice(), plan.getCurrency());
+        } catch (BadRequestException ex) {
+            throw new ConflictException("Platform plan is invalid for publication");
+        }
+        plan.setPublished(true);
+        plans.saveAndFlush(plan);
+        audit.record(actor, "PLATFORM_PLAN_PUBLISHED", "PlatformPlan", plan.getId(),
+                "DRAFT", "PUBLISHED");
+        return adminView(plan);
+    }
+
+    private void authorizePlanAdmin(UserPrincipal actor, String academyScope) {
+        if (actor == null || actor.getId() == null || actor.getTenantId() == null
+                || actor.getRole() != Role.SUPER_ADMIN || academyScope != null
+                || !tenants.existsById(actor.getTenantId())) {
+            throw new ForbiddenException("Platform plan administration denied");
+        }
+    }
+
+    private static AdminPlanView adminView(PlatformPlan p) {
+        return new AdminPlanView(p.getId(), p.getCode(), p.getName(), p.getPrice(), p.getCurrency(), p.isPublished());
+    }
+
+    private static void validatePlan(String code, String name, BigDecimal price, String currency) {
+        if (code == null || !code.matches("[A-Z][A-Z0-9_-]{1,63}"))
+            throw new BadRequestException("Invalid plan code");
+        if (name == null || name.isBlank() || name.length() > 255)
+            throw new BadRequestException("Invalid plan name");
+        if (price == null || price.signum() < 0 || price.scale() > 2 || price.precision() - price.scale() > 10)
+            throw new BadRequestException("Invalid plan price");
+        if (currency == null || !currency.matches("[A-Z]{3}"))
+            throw new BadRequestException("Invalid plan currency");
     }
 
     @Transactional(readOnly = true)

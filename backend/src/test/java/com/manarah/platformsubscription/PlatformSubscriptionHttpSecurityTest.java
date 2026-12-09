@@ -2,6 +2,7 @@ package com.manarah.platformsubscription;
 
 import com.manarah.academy.TeacherAcademy;
 import com.manarah.academy.TeacherAcademyRepository;
+import com.manarah.audit.repo.AuditLogRepository;
 import com.manarah.center.Center;
 import com.manarah.center.CenterRepository;
 import com.manarah.identity.domain.Role;
@@ -13,6 +14,7 @@ import com.manarah.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -25,6 +27,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = "manarah.security.jwt.secret=dGVzdC1vbmx5LW1hbmFyYWgtand0LXNlY3JldC0zMi1ieXRlcy1taW4=")
@@ -49,6 +52,7 @@ class PlatformSubscriptionHttpSecurityTest {
     @Autowired CenterRepository centers;
     @Autowired PlatformPlanRepository plans;
     @Autowired PlatformSubscriptionRepository subscriptions;
+    @Autowired AuditLogRepository auditLogs;
     @Autowired JwtService jwt;
 
     private Tenant root;
@@ -195,5 +199,71 @@ class PlatformSubscriptionHttpSecurityTest {
                     .header("X-Academy-Id", "malformed"))
                     .andExpect(status().isUnauthorized());
         }
+    }
+
+    private String planJson(String code) {
+        return "{\"code\":\"" + code + "\",\"name\":\"Basic\",\"price\":120.00,\"currency\":\"EGP\"}";
+    }
+
+    @Test
+    void adminCreatesDraftThenPublishesWithOneAuditEventPerTransition() throws Exception {
+        String code = "BASIC_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        mvc.perform(post("/api/platform/admin/plans").header("Authorization", bearer(admin))
+                        .contentType("application/json").content(planJson(code)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.price").value(120.00))
+                .andExpect(jsonPath("$.published").value(false));
+        PlatformPlan plan = plans.findAll().stream().filter(p -> code.equals(p.getCode())).findFirst().orElseThrow();
+        mvc.perform(get("/api/platform/plans").header("Authorization", bearer(teacher)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.code=='" + code + "')]").isEmpty());
+        mvc.perform(post("/api/platform/admin/plans/{id}/publish", plan.getId())
+                        .header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(true));
+        mvc.perform(get("/api/platform/plans").header("Authorization", bearer(teacher)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.code=='" + code + "')]").isNotEmpty());
+        mvc.perform(post("/api/platform/admin/plans/{id}/publish", plan.getId())
+                        .header("Authorization", bearer(admin)))
+                .andExpect(status().isConflict());
+        var events = auditLogs.findByTenantIdOrderByCreatedAtDesc(root.getId(), PageRequest.of(0, 20)).getContent();
+        org.assertj.core.api.Assertions.assertThat(events).extracting(e -> e.getAction())
+                .containsExactlyInAnyOrder("PLATFORM_PLAN_CREATED", "PLATFORM_PLAN_PUBLISHED");
+    }
+
+    @Test
+    void planWritesRequireSuperAdminAndRejectAcademyScope() throws Exception {
+        for (String path : new String[]{"/api/platform/admin/plans", "/api/platform/admin/plans/42/publish"}) {
+            var anonymous = post(path);
+            if (path.endsWith("plans")) anonymous.contentType("application/json").content(planJson("BASIC"));
+            mvc.perform(anonymous).andExpect(status().isUnauthorized());
+            var teacherRequest = post(path).header("Authorization", bearer(teacher));
+            if (path.endsWith("plans")) teacherRequest.contentType("application/json").content(planJson("BASIC"));
+            mvc.perform(teacherRequest).andExpect(status().isForbidden());
+            var scoped = post(path).header("Authorization", bearer(admin)).header("X-Academy-Id", academy.getId());
+            if (path.endsWith("plans")) scoped.contentType("application/json").content(planJson("BASIC"));
+            mvc.perform(scoped).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void invalidAndDuplicatePlansUseApiErrorStatuses() throws Exception {
+        String[] invalid = {
+                "{\"code\":\"bad code\",\"name\":\"Basic\",\"price\":1,\"currency\":\"EGP\"}",
+                "{\"code\":\"BASIC\",\"name\":\" \",\"price\":1,\"currency\":\"EGP\"}",
+                "{\"code\":\"BASIC\",\"name\":\"Basic\",\"price\":-1,\"currency\":\"EGP\"}",
+                "{\"code\":\"BASIC\",\"name\":\"Basic\",\"price\":1,\"currency\":\"egp\"}"
+        };
+        for (String body : invalid) {
+            mvc.perform(post("/api/platform/admin/plans").header("Authorization", bearer(admin))
+                            .contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        String code = "UNIQUE_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        mvc.perform(post("/api/platform/admin/plans").header("Authorization", bearer(admin))
+                .contentType("application/json").content(planJson(code))).andExpect(status().isCreated());
+        mvc.perform(post("/api/platform/admin/plans").header("Authorization", bearer(admin))
+                .contentType("application/json").content(planJson(code))).andExpect(status().isConflict());
+        mvc.perform(post("/api/platform/admin/plans/{id}/publish", Long.MAX_VALUE)
+                .header("Authorization", bearer(admin))).andExpect(status().isNotFound());
     }
 }
