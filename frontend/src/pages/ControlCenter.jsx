@@ -86,7 +86,21 @@ export default function ControlCenter() {
 
 function Overview({ go }) {
   const [data, setData] = useState(null)
-  useEffect(() => { api.get('/admin/overview').then(r => setData(r.data)).catch(() => setData({ kpis: {}, perTeacher: [], recentStudents: [] })) }, [])
+  const [failed, setFailed] = useState(false)
+  // A failed load is shown as an error with a retry — never as a platform with zero teachers and zero students.
+  const load = () => {
+    setFailed(false); setData(null)
+    api.get('/admin/overview')
+      .then(r => (r.data?.kpis ? setData({ perTeacher: [], recentStudents: [], ...r.data }) : setFailed(true)))
+      .catch(() => setFailed(true))
+  }
+  useEffect(() => { load() }, [])
+  if (failed) return (
+    <div role="alert" className="card p-6 text-center">
+      <p className="font-bold text-ink-700">تعذّر تحميل نظرة عامة على المنصة.</p>
+      <button type="button" onClick={load} className="btn-soft mt-4">إعادة المحاولة</button>
+    </div>
+  )
   if (!data) return <PageLoader />
   const k = data.kpis
   const max = Math.max(1, ...data.perTeacher.map(t => t.students))
@@ -94,14 +108,14 @@ function Overview({ go }) {
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[
-          [GraduationCap, 'المدرسين', k.teachers, `${(k.publishedTeachers ?? 0).toLocaleString('ar-EG')} منشور`, 'teachers'],
+          [GraduationCap, 'المدرسين', k.teachers, `${k.publishedTeachers == null ? '—' : k.publishedTeachers.toLocaleString('ar-EG')} منشور`, 'teachers'],
           [Users, 'الطلاب', k.students, 'كل طالب محسوب مرة واحدة', 'students'],
           [BookOpen, 'الكورسات المتاحة', k.courses, 'عند كل المدرسين', 'courses'],
-          [Layers, 'الباقات', k.packages, `${(k.packageSubscribers ?? 0).toLocaleString('ar-EG')} مشترك في باقة`, 'packages'],
+          [Layers, 'الباقات', k.packages, `${k.packageSubscribers == null ? '—' : k.packageSubscribers.toLocaleString('ar-EG')} مشترك في باقة`, 'packages'],
         ].map(([Icon, label, value, hint, to]) => (
           <button key={label} type="button" onClick={() => go(to)} className="card flex items-center gap-4 p-5 text-right transition hover:shadow-glow">
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600"><Icon size={22} /></span>
-            <span><b className="block text-3xl font-black text-ink-800">{Number(value || 0).toLocaleString('ar-EG')}</b><span className="text-sm font-bold text-ink-600">{label}</span><small className="block text-xs text-ink-400">{hint}</small></span>
+            <span><b className="block text-3xl font-black text-ink-800">{value == null ? '—' : Number(value).toLocaleString('ar-EG')}</b><span className="text-sm font-bold text-ink-600">{label}</span><small className="block text-xs text-ink-400">{hint}</small></span>
           </button>
         ))}
       </div>

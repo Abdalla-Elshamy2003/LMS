@@ -38,7 +38,8 @@ function Kpi({ icon: Icon, label, value, money, suffix, tint }) {
         <div className={`grid h-12 w-12 place-items-center rounded-2xl ${tint}`}><Icon size={22} /></div>
       </div>
       <p className="mt-4 text-3xl font-black text-ink-800">
-        {money ? fmtMoney(value) : <CountUp value={value} suffix={suffix || ''} />}
+        {/* A real 0 is shown as 0; a figure the server did not send is a dash, not a made-up zero. */}
+        {value == null ? <span title="غير متاح حالياً">—</span> : money ? fmtMoney(value) : <CountUp value={value} suffix={suffix || ''} />}
       </p>
       <p className="mt-1 text-sm font-semibold text-ink-400">{label}</p>
     </motion.div>
@@ -62,7 +63,8 @@ export default function Dashboard() {
   }, [user.role])
 
   if (loading) return <PageLoader />
-  if (error) return <div className="card p-6" role="alert">تعذّر تحميل لوحة التحكم. <button className="btn-soft" onClick={() => window.location.reload()}>إعادة المحاولة</button></div>
+  const loadError = <div className="card p-6" role="alert">تعذّر تحميل لوحة التحكم. <button className="btn-soft" onClick={() => window.location.reload()}>إعادة المحاولة</button></div>
+  if (error) return loadError
 
   if (user.role === 'STUDENT') return <StudentDashboard user={user} data={data} />
   if (user.role === 'PARENT') return <ParentDashboard user={user} data={data} />
@@ -71,8 +73,10 @@ export default function Dashboard() {
   if (user.role === 'CENTER_ADMIN') return <CenterHome />
   if (!ADMIN.includes(user.role)) return <WelcomeCard user={user} />
 
+  // An answer without the admin figures is a failed load, not a platform with zero students and zero revenue.
+  if (!data?.kpis) return loadError
   const k = data.kpis
-  const dist = Object.entries(data.academicDistribution).map(([key, value]) => ({
+  const dist = Object.entries(data.academicDistribution || {}).map(([key, value]) => ({
     key, name: ACADEMIC_STATUS[key]?.label || key, value, color: DIST_COLORS[key],
   }))
 
@@ -106,7 +110,7 @@ export default function Dashboard() {
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-3xl font-black text-ink-800"><CountUp value={k.students} /></span>
+              <span className="text-3xl font-black text-ink-800">{k.students == null ? '—' : <CountUp value={k.students} />}</span>
               <span className="text-xs text-ink-400">طالب</span>
             </div>
           </div>
@@ -128,7 +132,7 @@ export default function Dashboard() {
             <h3 className="text-base font-extrabold text-ink-800">الأعلى أداءً</h3>
           </div>
           <div className="space-y-3.5">
-            {data.topStudents.slice(0, 5).map((s, i) => (
+            {(data.topStudents || []).slice(0, 5).map((s, i) => (
               <Link to={`/app/students/${s.id}`} key={s.id} className="flex items-center gap-3 group">
                 <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-black ${i === 0 ? 'bg-amber-100 text-amber-700' : 'bg-ink-100 text-ink-500'}`}>{i + 1}</span>
                 <Avatar name={s.name} size={34} />

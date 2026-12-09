@@ -249,13 +249,15 @@ function Slider({ items, plans, subject, cta, login, reveal, onPreview, enroll, 
                   on .tl-slide for the reveal, and .tl-course owns the hover lift — a third
                   transform animation on either of those would fight the other two. */}
               <div className="tl-bob">
-              <div className="tl-course">
+              <div className={sample ? 'tl-course tl-sample' : 'tl-course'}>
                 <Link to={coverTo} onClick={coverClick} className={art ? 'tl-cover art' : 'tl-cover'} aria-label={c.isVideo ? `معاينة ${c.title}` : `اشترك في ${c.title}`}>
                   <img src={cover} alt={c.title} loading="lazy" />
                   {!art && <span className="tl-cover-veil" />}
                   <div className="tl-cover-top">
                     {!art && (c.year || c.grade) ? <span className="tl-cover-year">{c.year || c.grade}</span> : <span />}
-                    {c.discountPercent > 0 && <span className="tl-cover-flag">خصم {c.discountPercent}%</span>}
+                    {/* A sample card shows a demo badge instead of its invented discount. */}
+                    {sample ? <span className="tl-cover-flag tl-sample-badge">نموذج تجريبي</span>
+                      : c.discountPercent > 0 && <span className="tl-cover-flag">خصم {c.discountPercent}%</span>}
                   </div>
                   {!art && <span className="tl-cover-play" aria-hidden="true"><span><Play size={20} /></span></span>}
                 </Link>
@@ -269,6 +271,8 @@ function Slider({ items, plans, subject, cta, login, reveal, onPreview, enroll, 
                   <div className="tl-course-footer">
                     {c.isVideo
                       ? <span className="tl-price"><strong>مشاهدة</strong></span>
+                      : sample
+                        ? <div className="tl-price"><strong className="tl-sample-price">للعرض فقط · بدون سعر</strong></div>
                       : plan
                         ? <div className="tl-price"><strong>{fmtMoney(plan.finalPrice)}</strong><small>/ {monthsLabel(plan.months)} للسنة كلها</small></div>
                         : real && paid

@@ -174,18 +174,27 @@ function Tasks({ user }) {
   const [assistants, setAssistants] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [lookupFailed, setLookupFailed] = useState([])
 
   const load = useCallback(() => api.get('/assistant/tasks').then((r) => setTasks(r.data)), [])
 
   useEffect(() => {
     load().catch((e) => { setError(apiErrorMessage(e, 'تعذّر تحميل المهام')); setTasks([]) })
-    api.get('/students/all').then((r) => setStudents(r.data)).catch(() => {})
-    api.get('/courses').then((r) => setCourses(r.data)).catch(() => {})
+    loadLookups()
+  }, [load, isTeacher])
+
+  // The students, courses and assistants a task can be tied to. If one list fails the form says which, instead of
+  // quietly offering an empty choice, and it can be retried.
+  const loadLookups = () => {
+    setLookupFailed([])
+    const failed = (name) => () => setLookupFailed((f) => (f.includes(name) ? f : [...f, name]))
+    api.get('/students/all').then((r) => setStudents(r.data)).catch(failed('الطلاب'))
+    api.get('/courses').then((r) => setCourses(r.data)).catch(failed('الكورسات'))
     if (isTeacher) {
       api.get('/academy-context').then((ctx) => (ctx.data.id ? api.get(`/academies/${ctx.data.id}/assistants`) : { data: [] }))
-        .then((r) => setAssistants(r.data.filter((a) => a.status === 'ACTIVE'))).catch(() => {})
+        .then((r) => setAssistants(r.data.filter((a) => a.status === 'ACTIVE'))).catch(failed('المساعدين'))
     }
-  }, [load, isTeacher])
+  }
 
   const visible = useMemo(() => (tasks || []).filter((t) => (filter === 'OPEN' ? t.status !== 'DONE' : filter === 'ALL' || t.status === filter)), [tasks, filter])
 
@@ -226,6 +235,12 @@ function Tasks({ user }) {
 
       {isTeacher && open && (
         <form onSubmit={create} className="card grid gap-4 p-6 sm:grid-cols-2">
+          {lookupFailed.length > 0 && (
+            <p role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700 sm:col-span-2">
+              تعذّر تحميل قائمة: {lookupFailed.join('، ')}
+              <button type="button" onClick={loadLookups} className="btn-soft px-3 py-1 text-xs">إعادة المحاولة</button>
+            </p>
+          )}
           <label className="block text-xs font-bold sm:col-span-2">عنوان المهمة
             <input required maxLength={150} className="input mt-2" value={form.title} onChange={set('title')} placeholder="مثال: اتصل بأولياء أمور الغايبين" />
           </label>

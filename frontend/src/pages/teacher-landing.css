@@ -199,3 +199,8 @@ a.tl-cover{display:block;cursor:pointer}
 @media(max-width:1050px){.tl-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.tl-gallery{gap:12px}.tl-poster{border-width:4px;border-radius:14px}.tl-portrait.poster{max-width:340px}}
 
+
+/* Sample (demo) course cards: visibly not a real course, and without an invented price. */
+.tl-course.tl-sample{border-style:dashed;border-color:#b9c9c6;background:#fbfcfb}
+.tl-cover-flag.tl-sample-badge{background:#5f7480}
+.tl-price strong.tl-sample-price{font-size:12px;font-weight:800;color:#7a868a}

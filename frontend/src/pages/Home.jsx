@@ -33,6 +33,15 @@ function Counter({ value, suffix = '' }) {
   return <span ref={ref}>{n.toLocaleString('ar-EG')}{suffix}</span>
 }
 
+function LoadError({ what, onRetry }) {
+  return (
+    <div role="alert" className="card col-span-full p-10 text-center">
+      <p className="font-bold text-ink-700">تعذّر تحميل {what} حالياً.</p>
+      <button type="button" onClick={onRetry} className="btn-soft mt-4">إعادة المحاولة</button>
+    </div>
+  )
+}
+
 const HEADLINES = [
   'منصة كاملة باسمه',
   'طلابه.. وبس',
@@ -174,15 +183,22 @@ export default function Home() {
 
   const { hash } = useLocation()
 
-  useEffect(() => { api.get('/public/home').then(r => setData(r.data)).catch(() => setData({ stats: {}, teachers: [], bundles: [] })) }, [])
+  // A failed request is kept apart from an empty result: `failed` shows an error with a retry, never zeros or "no teachers".
+  const [failed, setFailed] = useState(false)
+  const load = () => {
+    setFailed(false)
+    api.get('/public/home').then(r => setData(r.data)).catch(() => { setData(null); setFailed(true) })
+  }
+  useEffect(() => { load() }, [])
+  const loading = !data && !failed
 
   // Links like /#packages from other pages: the router doesn't scroll to a hash by itself, and the target
   // section only has its full height once the data is in.
   useEffect(() => {
-    if (!hash || !data) return
+    if (!hash || loading) return
     const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
     return () => clearTimeout(t)
-  }, [hash, data])
+  }, [hash, loading])
 
   const teachers = data?.teachers || []
   const bundles = data?.bundles || []
@@ -217,7 +233,8 @@ export default function Home() {
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-10 grid max-w-md grid-cols-3 gap-3">
               {[['مدرس', stats.teachers], ['كورس', stats.courses], ['طالب', stats.students]].map(([l, v]) => (
                 <div key={l} className="rounded-2xl border border-white/70 bg-white/70 p-4 text-center shadow-soft backdrop-blur">
-                  <p className="text-3xl font-black text-brand-700"><Counter value={v || 0} />{v ? '+' : ''}</p>
+                  {/* A real 0 stays 0; a number that did not load (or is still loading) is a dash, never a made-up zero. */}
+                  <p className="text-3xl font-black text-brand-700">{v == null ? <span title={failed ? 'غير متاح حالياً' : undefined}>—</span> : <><Counter value={v} />{v ? '+' : ''}</>}</p>
                   <p className="mt-1 text-xs font-semibold text-ink-500">{l}</p>
                 </div>
               ))}
@@ -256,7 +273,8 @@ export default function Home() {
           {subjects.length > 1 && <select className="input max-w-[180px]" value={subject} onChange={e => setSubject(e.target.value)}><option value="">كل المواد</option>{subjects.map(s => <option key={s} value={s}>{s}</option>)}</select>}
         </motion.div>
         <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {!data ? Array.from({ length: 3 }).map((_, i) => <div key={i} className="card h-96 animate-pulse" />)
+          {loading ? Array.from({ length: 3 }).map((_, i) => <div key={i} className="card h-96 animate-pulse" />)
+            : failed ? <LoadError what="المدرسين" onRetry={load} />
             : shown.length === 0 ? <p className="card col-span-full p-10 text-center text-ink-400">لا يوجد مدرسون مطابقون بعد.</p>
             : shown.map((t, i) => <TeacherCard key={t.slug} t={t} i={i} />)}
         </div>
@@ -270,13 +288,14 @@ export default function Home() {
           <p className="mx-auto mt-3 max-w-2xl text-ink-500">افتح الباقة، اتعرّف على كل مدرس وشوف فيديوهاته، واختار اللي هتكمّل معاه — وكل مدرس ليه مساحته وكورساته.</p>
         </motion.div>
         <div className="mt-12 grid grid-flow-row-dense gap-6 lg:grid-cols-3">
-          {!data ? <div className="bx-card min-h-[30rem] animate-pulse lg:col-span-2 lg:row-span-2" />
+          {loading ? <div className="bx-card min-h-[30rem] animate-pulse lg:col-span-2 lg:row-span-2" />
+            : failed ? <LoadError what="الباقات" onRetry={load} />
             : bundles.map((b, i) => (
               <motion.div key={b.slug} {...reveal} transition={{ ...reveal.transition, delay: i * 0.1 }} className="lg:col-span-2 lg:row-span-2">
                 <BundleCard bundle={b} className="h-full" />
               </motion.div>
             ))}
-          {Array.from({ length: !data || bundles.length ? 2 : 3 }).map((_, i) => <EmptyBundleCard key={`empty-${i}`} i={i} />)}
+          {!failed && Array.from({ length: !data || bundles.length ? 2 : 3 }).map((_, i) => <EmptyBundleCard key={`empty-${i}`} i={i} />)}
         </div>
       </section>
 

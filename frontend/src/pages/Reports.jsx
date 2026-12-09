@@ -37,6 +37,7 @@ export default function Reports() {
   const [data, setData] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [lookupError, setLookupError] = useState('')
   const [exporting, setExporting] = useState(false)
   const sheet = useRef(null)
 
@@ -53,9 +54,16 @@ export default function Reports() {
       return
     }
     if (!staff) return
-    api.get('/courses').then((r) => setCourses(r.data || [])).catch(() => {})
-    api.get('/students?size=500').then((r) => setStudents(r.data?.content || r.data || [])).catch(() => {})
+    loadLookups()
   }, [staff, isParent])
+
+  // The course and student pickers are what a report is scoped by, so a failed list is said out loud and can be retried.
+  const loadLookups = () => {
+    setLookupError('')
+    api.get('/courses').then((r) => setCourses(r.data || [])).catch(() => setLookupError((m) => (m ? 'تعذّر تحميل قائمتي الكورسات والطلاب' : 'تعذّر تحميل قائمة الكورسات')))
+    api.get('/students?size=500').then((r) => setStudents(r.data?.content || r.data || []))
+      .catch(() => setLookupError((m) => (m ? 'تعذّر تحميل قائمتي الكورسات والطلاب' : 'تعذّر تحميل قائمة الطلاب')))
+  }
 
   const params = () => {
     const p = range === 'month' ? { month } : { term: range }
@@ -152,6 +160,12 @@ export default function Reports() {
           )}
         </div>
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
+        {lookupError && (
+          <p role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">
+            {lookupError}
+            <button type="button" onClick={loadLookups} className="btn-soft px-3 py-1 text-xs">إعادة المحاولة</button>
+          </p>
+        )}
       </div>
 
       {!data && !busy && (
