@@ -7,6 +7,15 @@ import { apiErrorMessage } from '../../lib/apiError'
 import { SCHOOL_YEARS } from '../../lib/format'
 import { EmptyState, Modal, PageLoader, Spinner, fadeUp, stagger } from '../../components/ui'
 import { DAYS, money, num } from './centerUtils'
+import TeacherLimitNotice from '../platform-subscriptions/components/TeacherLimitNotice'
+import ExistingTeacherRequestForm from '../platform-subscriptions/components/ExistingTeacherRequestForm'
+import { SegmentedTabs } from '../platform-subscriptions/components/ApplicationPrimitives'
+
+/** The add-teacher dialog's two ways in (design 23): the existing form, or a request to a teacher already on Droos. */
+const ADD_TEACHER_TABS = [
+  { key: 'new', label: 'مدرس جديد', id: 'add-teacher-tab-new', panelId: 'add-teacher-panel-new' },
+  { key: 'existing', label: 'مدرس موجود على دروس', id: 'add-teacher-tab-existing', panelId: 'add-teacher-panel-existing' },
+]
 
 /** The center's teachers, each with their groups: the days and hour a group meets, its fee, its room and its students. */
 export default function CenterTeachers() {
@@ -44,6 +53,8 @@ export default function CenterTeachers() {
         </p>
         <button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={17} /> مدرس جديد</button>
       </div>
+      {/* Teacher-seat warning: renders nothing until the server's limits (GET /api/center/me/limits) are integrated. */}
+      <TeacherLimitNotice seats={null} />
       {flash.error && <p role="alert" className="rounded-2xl bg-rose-50 p-4 text-sm font-bold text-rose-700">{flash.error}</p>}
       {flash.ok && <p role="status" className="rounded-2xl bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{flash.ok}</p>}
 
@@ -116,6 +127,9 @@ function TeacherModal({ teacher, onClose, onSaved }) {
     name: teacher.name || '', subject: teacher.subject || '', phone: teacher.phone || '', centerPercent: teacher.centerPercent ?? 0,
   })
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
+  // Adding (not editing) offers a second tab for a teacher already registered on Droos; the form below is unchanged.
+  const [tab, setTab] = useState('new')
+  const existing = !teacher.id && tab === 'existing'
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const save = async (e) => {
     e.preventDefault(); setBusy(true); setError('')
@@ -127,8 +141,15 @@ function TeacherModal({ teacher, onClose, onSaved }) {
     } catch (err) { setError(apiErrorMessage(err, 'تعذّر الحفظ')); setBusy(false) }
   }
   return (
-    <Modal open onClose={onClose} title={teacher.id ? `تعديل ${teacher.name}` : 'مدرس جديد'}>
-      <form onSubmit={save} className="space-y-4">
+    <Modal open onClose={onClose} title={teacher.id ? `تعديل ${teacher.name}` : existing ? 'إضافة مدرس موجود على دروس' : 'مدرس جديد'}>
+      {!teacher.id && <div className="mb-4"><SegmentedTabs tabs={ADD_TEACHER_TABS} value={tab} onChange={setTab} label="طريقة إضافة المدرس" /></div>}
+      {existing && (
+        <div id="add-teacher-panel-existing" role="tabpanel" aria-labelledby="add-teacher-tab-existing">
+          <ExistingTeacherRequestForm lookup={null} seats={null} />
+        </div>
+      )}
+      {!existing && <form onSubmit={save} className="space-y-4" id={teacher.id ? undefined : 'add-teacher-panel-new'}
+        role={teacher.id ? undefined : 'tabpanel'} aria-labelledby={teacher.id ? undefined : 'add-teacher-tab-new'}>
         <div><label className="label" htmlFor="t-name">اسم المدرس</label><input id="t-name" className="input" value={form.name} onChange={set('name')} placeholder="مستر أحمد علي" required /></div>
         <div className="grid grid-cols-2 gap-3">
           <div><label className="label" htmlFor="t-subject">المادة</label><input id="t-subject" className="input" value={form.subject} onChange={set('subject')} placeholder="الفيزياء" required /></div>
@@ -141,7 +162,7 @@ function TeacherModal({ teacher, onClose, onSaved }) {
         </div>
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</p>}
         <button type="submit" disabled={busy} className="btn-primary w-full justify-center">{busy ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : 'حفظ'}</button>
-      </form>
+      </form>}
     </Modal>
   )
 }

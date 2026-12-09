@@ -7,6 +7,7 @@ import { BrandMark, Wordmark } from '../Brand'
 export const NAV_LINKS = [
   { to: '/features', label: 'المميزات' },
   { to: '/#packages', label: 'باقات المدرسين' },
+  { to: '/plans', label: 'الأسعار' },
   { to: '/success-stories', label: 'قصص نجاح' },
   { to: '/blog', label: 'المدونة' },
   { to: '/about', label: 'من نحن' },

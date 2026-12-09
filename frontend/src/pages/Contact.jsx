@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { MessageCircle, Phone, Mail, Send, CheckCircle2 } from 'lucide-react'
 import api from '../lib/api'
@@ -7,6 +8,11 @@ import MarketingFooter from '../components/marketing/MarketingFooter'
 import PageHero from '../components/marketing/PageHero'
 import { Spinner } from '../components/ui'
 import { apiErrorMessage } from '../lib/apiError'
+import PlanSelector, { ExpectedTeachersField, PlanPaymentNotice } from '../features/platform-subscriptions/components/PlanSelector'
+import { planByKey, studentRangeHint } from '../features/platform-subscriptions/plans'
+import { applyPlanSummary, buildPlanSummary, summaryEdited } from '../features/platform-subscriptions/contactPlanSummary'
+import ContactPaymentSection from '../features/platform-subscriptions/components/ContactPaymentSection'
+import SubscriptionPendingNotice from '../features/platform-subscriptions/components/SubscriptionPendingNotice'
 
 const INSTITUTION_TYPES = ['مدرس مستقل', 'أكاديمية أونلاين', 'مركز تدريب', 'مدرسة', 'جامعة', 'أخرى']
 const STUDENT_RANGES = ['1 - 50', '50 - 200', '200 - 500', '500 - 1,000', 'أكثر من 1,000']
@@ -18,11 +24,36 @@ const CHANNELS = [
 ]
 
 export default function Contact() {
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', institutionType: '', expectedStudents: '', message: '' })
+  const [searchParams] = useSearchParams()
+  // A plan picked on the plans page arrives as /contact?plan=growth; unknown values mean "no plan", as before.
+  const initialPlan = planByKey(searchParams.get('plan'))
+  const initialSummary = buildPlanSummary(initialPlan, '')
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', institutionType: '', expectedStudents: '', message: initialSummary })
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState(false)
   const [err, setErr] = useState('')
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+
+  // The plan and expected teachers live outside `form`, so the request body stays the same six fields it always was.
+  // The only trace they leave is the visible, editable summary inside the message.
+  const [planKey, setPlanKey] = useState(initialPlan?.key || '')
+  const [expectedTeachers, setExpectedTeachers] = useState('')
+  const [summary, setSummary] = useState(initialSummary) // the summary text last placed in the message
+  const plan = planByKey(planKey)
+  const studentHint = studentRangeHint(plan, form.expectedStudents)
+  const summaryTouched = summaryEdited(form.message, summary)
+
+  // Keeps the summary in step with the plan fields where it is still intact. Once the person has edited it, their
+  // text is left alone and a warning below the message asks them to review it.
+  const syncSummary = (nextPlanKey, nextTeachers) => {
+    const next = buildPlanSummary(planByKey(nextPlanKey), nextTeachers)
+    const result = applyPlanSummary(form.message, summary, next)
+    if (!result.applied) return
+    setForm({ ...form, message: result.message })
+    setSummary(next)
+  }
+  const choosePlan = (key) => { setPlanKey(key); syncSummary(key, expectedTeachers) }
+  const chooseTeachers = (count) => { setExpectedTeachers(count); syncSummary(planKey, count) }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -65,6 +96,7 @@ export default function Contact() {
                 <CheckCircle2 size={56} className="text-emerald-500" />
                 <h3 className="mt-4 text-xl font-black text-ink-800">تم استلام رسالتك بنجاح!</h3>
                 <p className="mt-2 text-ink-500">سيتواصل معك فريقنا في أقرب وقت ممكن.</p>
+                <SubscriptionPendingNotice plan={plan} whatsappHref={CHANNELS[0].href} />
               </div>
             ) : (
               <form onSubmit={submit} className="space-y-4">
@@ -82,13 +114,24 @@ export default function Contact() {
                     </select>
                   </div>
                 </div>
+                <PlanSelector value={planKey} onChange={choosePlan} />
                 <div><label className="label">عدد الطلاب المتوقع</label>
                   <select className="input" value={form.expectedStudents} onChange={set('expectedStudents')}>
                     <option value="">اختر...</option>
                     {STUDENT_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}
                   </select>
+                  {studentHint && <p className={`mt-1.5 text-xs ${studentHint.overLimit ? 'font-bold text-amber-700' : 'text-ink-400'}`}>{studentHint.text}</p>}
                 </div>
-                <div><label className="label">رسالتك</label><textarea className="input" rows={4} value={form.message} onChange={set('message')} placeholder="كيف يمكننا مساعدتك؟" /></div>
+                <ExpectedTeachersField plan={plan} value={expectedTeachers} onChange={chooseTeachers} />
+                <div><label className="label">رسالتك</label><textarea className="input" rows={4} value={form.message} onChange={set('message')} placeholder="كيف يمكننا مساعدتك؟" />
+                  {summaryTouched && (
+                    <p role="status" className="mt-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold leading-5 text-amber-800">
+                      عدّلت ملخص الاشتراك في رسالتك، فمش هنغيّره تلقائياً — راجعه قبل الإرسال عشان يطابق الخطة اللي اخترتها.
+                    </p>
+                  )}
+                </div>
+                <PlanPaymentNotice plan={plan} />
+                <ContactPaymentSection plan={plan} />
                 {err && <p className="rounded-2xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-600">{err}</p>}
                 <button type="submit" disabled={saving} className="btn-primary w-full py-3 text-base">
                   {saving ? <Spinner className="h-5 w-5 border-white/40 border-t-white" /> : <>أرسل رسالتك <Send size={18} /></>}

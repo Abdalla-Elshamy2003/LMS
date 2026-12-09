@@ -15,6 +15,10 @@ import StudentCatalog from '../features/student-catalog/StudentCatalog'
 import PendingRequests from '../features/student-catalog/PendingRequests'
 import { SchedulePreview } from './Schedule'
 import CenterHome from '../features/center/CenterHome'
+import { usePlatformSubscription } from '../features/platform-subscriptions/PlatformSubscriptionContext'
+import { useCenterMemberships } from '../features/platform-subscriptions/CenterMembershipContext'
+import SubscriptionAccessBanner from '../features/platform-subscriptions/components/SubscriptionAccessBanner'
+import CenterInvitations from '../features/platform-subscriptions/components/CenterInvitations'
 
 const HW_STATUS = {
   PENDING: { label: 'لم يُسلَّم بعد', c: 'bg-ink-100 text-ink-500' },
@@ -179,8 +183,14 @@ export default function Dashboard() {
 
 function TeacherDashboard({ data }) {
   const { user } = useAuth()
+  // Designs 19 and 24: the teacher's own platform subscription and center requests. Both read server data that
+  // has no endpoint yet, so the banner renders nothing and the requests card shows its unavailable state.
+  const { subscription } = usePlatformSubscription()
+  const { invitations, memberships } = useCenterMemberships()
   return (
     <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-6">
+      {user.role === 'TEACHER' && <SubscriptionAccessBanner subscription={subscription} />}
+      {user.role === 'TEACHER' && <CenterInvitations invitations={invitations} memberships={memberships} />}
       {['TEACHER', 'ASSISTANT'].includes(user.role) && <PendingRequests />}
       {['TEACHER', 'ASSISTANT'].includes(user.role) && <DeskSummary />}
       {['TEACHER', 'ASSISTANT'].includes(user.role) && <LearningHub compact />}

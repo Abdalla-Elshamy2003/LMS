@@ -12,6 +12,7 @@ import MarketingFooter from '../components/marketing/MarketingFooter'
 import TiltCard from '../components/TiltCard'
 import BooksScene from '../components/BooksScene'
 import { BundleCard, EmptyBundleCard } from '../components/bundles/BundleCard'
+import PricingSection from '../features/platform-subscriptions/components/PricingSection'
 
 const reveal = { initial: { opacity: 0, y: 26 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-60px' }, transition: { duration: 0.55, ease: 'easeOut' } }
 
@@ -320,6 +321,9 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {/* ---------- Platform plans (what a teacher or center pays Droos) ---------- */}
+      <PricingSection />
 
       {/* ---------- AI ---------- */}
       <section className="mx-auto max-w-7xl px-5 pt-24">

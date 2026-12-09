@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { BookOpen, Eye, EyeOff, Pencil, Plus, Save, Search, Trash2, Users2 } from 'lucide-react'
+import { BookOpen, Eye, EyeOff, Lock, Pencil, Plus, Save, Search, Trash2, Users2, XOctagon } from 'lucide-react'
 import { distinctYears, sameYear } from '../lib/schoolYears'
 import api from '../lib/api'
 import { apiErrorMessage } from '../lib/apiError'
@@ -16,6 +16,10 @@ import { courseTeacherOptions } from '../lib/courseFilters'
 import ImageUpload from '../components/ImageUpload'
 import WeeklySchedulePicker, { emptySchedule, scheduleProblem, scheduleText } from '../components/WeeklySchedulePicker'
 import StudentCatalog from '../features/student-catalog/StudentCatalog'
+import { usePlatformSubscription } from '../features/platform-subscriptions/PlatformSubscriptionContext'
+import { COURSE_LOCK_NOTE, courseActionsLocked, lockCourseActions } from '../features/platform-subscriptions/subscription'
+import SubscriptionAccessBanner from '../features/platform-subscriptions/components/SubscriptionAccessBanner'
+import CloseCourseModal from '../features/platform-subscriptions/components/CloseCourseModal'
 
 const GRADIENTS = ['from-brand-500 to-brand-800', 'from-emerald-500 to-teal-700', 'from-sky-500 to-blue-700', 'from-amber-500 to-orange-700', 'from-rose-500 to-pink-700', 'from-teal-500 to-cyan-700']
 
@@ -30,7 +34,13 @@ export default function Courses() {
   const navigate = useNavigate()
   const [editing, setEditing] = useState(null)
   const [removing, setRemoving] = useState(null)
+  const [closing, setClosing] = useState(null)
   const [flash, setFlash] = useState({ ok: '', error: '' })
+  // Designs 18-20: the teacher's platform subscription. Unavailable today (no endpoint), so `locked` is false for
+  // everyone, including legacy owners; it becomes true only for an explicit GRACE / EXPIRED / SUSPENDED status
+  // from the server, and even then the lock is a display state: the server enforces it.
+  const { subscription } = usePlatformSubscription()
+  const locked = user.role === 'TEACHER' && courseActionsLocked(subscription)
   const isStudent = user.role === 'STUDENT'
   const isParent = user.role === 'PARENT'
   const [childrenCourseIds, setChildrenCourseIds] = useState(null)
@@ -69,13 +79,15 @@ export default function Courses() {
       await load(); setFlash({ ok: visible ? `${c.title} بقى ظاهر في الموقع` : `${c.title} اتخفى من الموقع`, error: '' })
     } catch (e) { setFlash({ ok: '', error: apiErrorMessage(e, 'تعذّر تغيير ظهور الكورس') }) }
   }
-  const courseActions = (c) => [
+  const courseActions = (c) => lockCourseActions([
     { label: 'تعديل', icon: Pencil, onClick: () => viaAdmin(c) ? navigate(`/app/control/teachers/${c.academyId}`) : setEditing(c) },
     c.status === 'ACTIVE'
       ? { label: 'إخفاء من الموقع', icon: EyeOff, onClick: () => setVisible(c, false) }
       : { label: 'إظهار في الموقع', icon: Eye, onClick: () => setVisible(c, true) },
     { label: 'حذف', icon: Trash2, danger: true, onClick: () => setRemoving(c) },
-  ]
+    // «إغلاق الكورس» (design 20): a teacher's own course only. The dialog explains the refund rule and sends nothing.
+    { label: 'إغلاق الكورس', icon: XOctagon, danger: true, hidden: user.role !== 'TEACHER', onClick: () => setClosing(c) },
+  ], locked)
 
   const scoped =isParent ? courses.filter((c) => childrenCourseIds.has(c.id)) : user.role === 'TEACHER' ? courses.filter(c => c.teacherId === user.id) : courses
   const subjects = [...new Set(scoped.map((c) => c.subject).filter(Boolean))]
@@ -87,6 +99,8 @@ export default function Courses() {
 
   return (
     <div className="space-y-5">
+      {/* Designs 18 and 19: renders nothing unless the server sent a restricted subscription status. */}
+      {user.role === 'TEACHER' && <SubscriptionAccessBanner subscription={subscription} />}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:max-w-xs">
           <Search size={17} className="pointer-events-none absolute right-3.5 top-3.5 text-ink-400" />
@@ -109,7 +123,11 @@ export default function Courses() {
           </select>
         )}
         <p className="text-sm text-ink-400">{filtered.length} كورس</p>
-        {canManage && <button onClick={() => setShowNew(true)} className="btn-primary mr-auto"><Plus size={18} /> كورس جديد</button>}
+        {canManage && (
+          <button onClick={() => setShowNew(true)} disabled={locked} title={locked ? COURSE_LOCK_NOTE : undefined} className="btn-primary mr-auto">
+            {locked ? <Lock size={18} aria-hidden="true" /> : <Plus size={18} />} كورس جديد
+          </button>
+        )}
       </div>
       {flash.error && <div role="alert" className="rounded-2xl bg-rose-50 p-4 text-sm font-semibold text-rose-700">{flash.error}</div>}
       {flash.ok && <div role="status" className="rounded-2xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-700">{flash.ok}</div>}
@@ -169,6 +187,8 @@ export default function Courses() {
         onSaved={(warning) => { setShowNew(false); load(); setFlash(warning ? { ok: '', error: warning } : { ok: 'اتضاف الكورس', error: '' }) }} />
       <EditCourse course={editing} onClose={() => setEditing(null)}
         onSaved={async (title) => { setEditing(null); await load(); setFlash({ ok: `اتحفظ كورس ${title}`, error: '' }) }} />
+      <CloseCourseModal course={closing} onClose={() => setClosing(null)}
+        onHideInstead={closing?.status === 'ACTIVE' ? () => { const c = closing; setClosing(null); setVisible(c, false) } : undefined} />
       <DeleteCourseModal open={!!removing} course={removing && { ...removing, students: removing.studentCount }} url={removing && courseUrl(removing)}
         onClose={() => setRemoving(null)} fail={(e, fallback) => setFlash({ ok: '', error: apiErrorMessage(e, fallback) })}
         onDeleted={async () => { const title = removing.title; setRemoving(null); await load(); setFlash({ ok: `اتحذف كورس ${title}`, error: '' }) }} />

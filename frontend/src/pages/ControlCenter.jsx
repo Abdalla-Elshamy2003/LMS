@@ -6,6 +6,7 @@ import {
   Activity, BarChart3, BookOpen, Building2, Eye, EyeOff, ExternalLink, GraduationCap, KeyRound, Layers, LayoutDashboard, LogIn, Pencil, Plus, Search,
   ShieldCheck, Sparkles, Trash2, UserCheck, UserCog, UserX, Users, Wallet, Wand2, Wrench,
 } from 'lucide-react'
+import { FileText, Receipt } from 'lucide-react'
 import { DeleteCourseModal, DeleteTeacherModal } from './TeacherStudio'
 import ActionMenu from '../components/ActionMenu'
 import { BlockDialog } from './BlocksPage'
@@ -18,10 +19,14 @@ import PaymentsAdmin from '../features/payments/PaymentsAdmin'
 import CentersAdmin from '../features/center/CentersAdmin'
 import AdminsAdmin from '../features/center/AdminsAdmin'
 import { useAuth } from '../lib/auth'
+import PlatformSubscriptionsAdmin from '../features/platform-subscriptions/components/PlatformSubscriptionsAdmin'
+import PlatformBillingAdmin from '../features/platform-subscriptions/components/PlatformBillingAdmin'
 
 const TABS = [
   ['overview', 'نظرة عامة', LayoutDashboard],
   ['payments', 'المدفوعات', Wallet],
+  ['platform-subscriptions', 'اشتراكات المنصة', Receipt],
+  ['platform-billing', 'فواتير الاشتراكات', FileText],
   ['teachers', 'المدرسين', GraduationCap],
   ['students', 'الطلاب', Users],
   ['courses', 'الكورسات والأسعار', BookOpen],
@@ -32,6 +37,9 @@ const TABS = [
   ['tools', 'أدوات وإعدادات', Wrench],
 ]
 
+/** Tabs only a super admin sees; their content is also guarded below, so ?tab= alone never opens them. */
+const SUPER_ADMIN_TABS = ['admins', 'platform-subscriptions', 'platform-billing']
+
 /**
  * Head office's control center: the whole platform from one screen — teachers, students (one row per person across
  * all of their teachers), courses and prices, packages with their prices, codes and subscribers — with links out to
@@ -40,9 +48,13 @@ const TABS = [
 export default function ControlCenter() {
   const { user } = useAuth()
   const routed = useLocation()
-  // Only a super admin manages the other admins; the tab isn't shown to anyone else.
-  const tabs = TABS.filter(([key]) => key !== 'admins' || user?.role === 'SUPER_ADMIN')
-  const [tab, setTab] = useState(() => new URLSearchParams(routed.search).get('tab') || 'overview')
+  // Only a super admin manages the other admins and the platform subscriptions; those tabs aren't shown to anyone else.
+  const tabs = TABS.filter(([key]) => !SUPER_ADMIN_TABS.includes(key) || user?.role === 'SUPER_ADMIN')
+  // A ?tab= this role can't open (or that doesn't exist) starts on the overview instead of an empty page.
+  const [tab, setTab] = useState(() => {
+    const requested = new URLSearchParams(routed.search).get('tab')
+    return tabs.some(([key]) => key === requested) ? requested : 'overview'
+  })
   // A teacher's page sends its result back here (e.g. "deleted") when it returns to the list.
   const [flash, setFlash] = useState({ ok: routed.state?.flash || '', error: '' })
   const say = (ok) => setFlash({ ok, error: '' })
@@ -78,6 +90,8 @@ export default function ControlCenter() {
       {tab === 'system' && <SystemHealth />}
       {tab === 'centers' && <CentersAdmin embedded />}
       {tab === 'admins' && user?.role === 'SUPER_ADMIN' && <AdminsAdmin embedded />}
+      {tab === 'platform-subscriptions' && user?.role === 'SUPER_ADMIN' && <PlatformSubscriptionsAdmin />}
+      {tab === 'platform-billing' && user?.role === 'SUPER_ADMIN' && <PlatformBillingAdmin />}
     </div>
   )
 }
