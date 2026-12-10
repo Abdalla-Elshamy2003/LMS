@@ -10,6 +10,7 @@ import GroupModal from './GroupModal'
 import TeacherCard from './TeacherCard'
 import TeacherModal from './TeacherModal'
 import { useDeskAction } from './useDeskAction'
+import TeacherLimitNotice from '../platform-subscriptions/components/TeacherLimitNotice'
 
 /** The center's teachers, each with their groups: the days and hour a group meets, its fee, its room and its students. */
 export default function CenterTeachers() {
@@ -35,6 +36,8 @@ export default function CenterTeachers() {
     <div className="space-y-5">
       <PageHero description="كل مدرس ليه مجموعاته. المجموعة هي الحصة: الأيام والساعة وسعر الحصة — وده اللي بيتطبع على كارت كل طالب فيها."
         actions={<button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} aria-hidden="true" /> مدرس جديد</button>} />
+      {/* Design 14, teacher-seat warning: renders nothing until the server's limits (GET /api/center/me/limits) are integrated. */}
+      <TeacherLimitNotice seats={null} />
       <ActionNotice notice={desk.notice} />
 
       <Resource resource={teachers} skeleton={<SkeletonList rows={3} className="h-40" />}

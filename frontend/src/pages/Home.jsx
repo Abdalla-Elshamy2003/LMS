@@ -9,6 +9,7 @@ import CapabilityStrip from '../features/home/CapabilityStrip'
 import TeachersSection from '../features/home/TeachersSection'
 import PackagesSection from '../features/home/PackagesSection'
 import FeaturesSection from '../features/home/FeaturesSection'
+import PricingSection from '../features/platform-subscriptions/components/PricingSection'
 import AiBand from '../features/home/AiBand'
 import HowItWorks from '../features/home/HowItWorks'
 import ProtectionSection from '../features/home/ProtectionSection'
@@ -42,6 +43,8 @@ export default function Home() {
         <CapabilityStrip />
         <TeachersSection teachers={data?.teachers || NO_TEACHERS} loading={loading} error={error} onRetry={reload} />
         <PackagesSection bundles={data?.bundles || NO_BUNDLES} loading={loading} />
+        {/* Platform plans: what a teacher or center pays Droos, distinct from the teacher packages above. */}
+        <PricingSection />
         <FeaturesSection />
         <AiBand />
         <HowItWorks />

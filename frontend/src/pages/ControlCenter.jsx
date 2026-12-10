@@ -16,6 +16,8 @@ import SystemHealth from '../features/ops/SystemHealth'
 import PaymentsAdmin from '../features/payments/PaymentsAdmin'
 import Bundles from './Bundles'
 import PageHero from '../components/shell/PageHero'
+import PlatformSubscriptionsAdmin from '../features/platform-subscriptions/components/PlatformSubscriptionsAdmin'
+import PlatformBillingAdmin from '../features/platform-subscriptions/components/PlatformBillingAdmin'
 
 /** What each section renders. `flash` is the page's shared message: { say, fail }. */
 const PANELS = {
@@ -29,6 +31,8 @@ const PANELS = {
   system: () => <SystemHealth />,
   centers: () => <CentersAdmin embedded />,
   admins: () => <AdminsAdmin embedded />,
+  'platform-subscriptions': () => <PlatformSubscriptionsAdmin />,
+  'platform-billing': () => <PlatformBillingAdmin />,
 }
 
 /**
@@ -43,10 +47,12 @@ export default function ControlCenter() {
   // Only a super admin manages the other admins; the tab isn't shown to anyone else.
   const owner = user?.role === 'SUPER_ADMIN'
   const tabs = tabsFor(user?.role)
-  const tab = search.get('tab') || DEFAULT_TAB
+  const requested = search.get('tab') || DEFAULT_TAB
+  // A ?tab= this role can't open (or that doesn't exist) shows the overview instead of an empty page; the URL is left as is.
+  const tab = tabs.some((t) => t.key === requested) ? requested : DEFAULT_TAB
   // A teacher's page sends its result back here (e.g. "deleted") when it returns to the list.
   const { flash, say, fail, clear } = useFlash(routed.state?.flash)
-  const panel = tabs.some((t) => t.key === tab) ? PANELS[tab] : null
+  const panel = PANELS[tab]
 
   return (
     <div className="space-y-5">

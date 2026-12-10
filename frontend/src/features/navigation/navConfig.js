@@ -1,9 +1,10 @@
 import {
   Award, BarChart3, Bell, BookMarked, BookOpen, Building2, CalendarCheck, CalendarDays, ClipboardCheck, ClipboardList, CreditCard, DoorOpen,
   FileQuestion, GraduationCap, HeartHandshake, Inbox, Layers, LayoutDashboard, LogOut, Megaphone, MessagesSquare,
-  Receipt, ScanLine, ShieldCheck, SlidersHorizontal, Trophy, UserCog, UserRound, UserX, Users, Wallet,
+  Banknote, Receipt, ScanLine, ShieldCheck, SlidersHorizontal, Trophy, UserCog, UserRound, UserX, Users, Wallet,
 } from 'lucide-react'
 import { ADMIN_ROLES } from '../../lib/roles'
+import SubscriptionNavBadge from '../platform-subscriptions/components/SubscriptionNavBadge'
 
 const ALL = 'ALL'
 
@@ -31,6 +32,9 @@ const ITEMS = {
   centerSettings: { group: 'comms', description: 'بيانات السنتر وإعداداته.', to: '/app/center/settings', label: 'إعدادات السنتر', icon: SlidersHorizontal, roles: ['CENTER_ADMIN'] },
   myPackage: { group: 'learning', description: 'باقتك ومدرسينها وكورساتها.', to: '/app/my-package', label: 'باقتي', icon: Layers, roles: ['STUDENT'] },
   myPayments: { group: 'money', description: 'فواتيرك والمدفوع والمتبقي.', to: '/app/my-payments', label: 'مدفوعاتي', icon: Receipt, roles: ['STUDENT'] },
+  // `badge` renders beside the label: the subscription's restricted status (grace / expired / suspended), when the server reports one.
+  mySubscription: { group: 'money', description: 'اشتراكك في المنصة: الخطة والاستهلاك ومواعيد التجديد.', to: '/app/my-subscription', label: 'اشتراكي', icon: Wallet, roles: ['TEACHER', 'CENTER_ADMIN'], badge: SubscriptionNavBadge },
+  settlements: { group: 'money', description: 'نصيبك من المبيعات والتسويات اللي اتحوّلت لك.', to: '/app/settlements', label: 'التسويات والأرباح', icon: Banknote, roles: ['TEACHER', 'CENTER_ADMIN'] },
   assistants: { group: 'people', description: 'حسابات مساعديك وصلاحياتهم.', to: '/app/assistants', label: 'المساعدون (إنشاء حساب)', icon: UserCog, roles: ['TEACHER'] },
   family: { group: 'home', description: 'مستوى كل ابن: درجاته وحضوره وآخر نشاط.', to: '/app/family', label: 'متابعة الأبناء', icon: HeartHandshake, roles: ['PARENT'] },
   familyFinance: { group: 'money', description: 'المدفوع والمتبقي لكل ابن.', to: '/app/family/finance', label: 'مصروفات الأبناء', icon: Wallet, roles: ['PARENT'] },
@@ -61,7 +65,7 @@ const ITEMS = {
   logout: { group: 'comms', description: '', action: 'logout', label: 'تسجيل الخروج', icon: LogOut, roles: ALL },
 }
 
-const ACCOUNT = { id: 'account', title: 'الحساب', items: ['profile', 'logout'] }
+const ACCOUNT = { id: 'account', title: 'الحساب', items: ['mySubscription', 'settlements', 'profile', 'logout'] }
 
 /** What each kind of user sees, grouped by task. Only items the role may see are rendered; empty sections vanish. */
 const LAYOUTS = {

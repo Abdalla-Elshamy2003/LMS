@@ -19,6 +19,7 @@ const PackageCheckout = lazy(() => import('./pages/PackageCheckout'))
 const About = lazy(() => import('./pages/About'))
 const Legal = lazy(() => import('./pages/Legal'))
 const Contact = lazy(() => import('./pages/Contact'))
+const Plans = lazy(() => import('./pages/Plans'))
 const SuccessStories = lazy(() => import('./pages/SuccessStories'))
 const Blog = lazy(() => import('./pages/Blog'))
 const BlogPost = lazy(() => import('./pages/BlogPost'))
@@ -66,6 +67,8 @@ const TeacherStudio = lazy(() => import('./pages/TeacherStudio'))
 const BlocksPage = lazy(() => import('./pages/BlocksPage'))
 const MyPackage = lazy(() => import('./pages/MyPackage'))
 const MyPayments = lazy(() => import('./pages/MyPayments'))
+const MySubscription = lazy(() => import('./pages/MySubscription'))
+const Settlements = lazy(() => import('./pages/Settlements'))
 const InvoicePage = lazy(() => import('./pages/InvoicePage'))
 const Assistants = lazy(() => import('./pages/Assistants'))
 const CenterPass = lazy(() => import('./features/center/CenterPass'))
@@ -106,6 +109,8 @@ export default function App() {
       <Route path="/packages/:slug/checkout" element={standalone(<PackageCheckout />)} />
       {/* The pricing page was retired; old links land on the home page. */}
       <Route path="/pricing" element={<Navigate to="/" replace />} />
+      {/* Platform subscription plans for teachers and centers (what they pay Droos), distinct from the retired page above. */}
+      <Route path="/plans" element={standalone(<Plans />)} />
       <Route path="/about" element={standalone(<About />)} />
       <Route path="/privacy" element={standalone(<Legal kind="privacy" />)} />
       <Route path="/terms" element={standalone(<Legal kind="terms" />)} />
@@ -167,6 +172,10 @@ export default function App() {
         {/* A student's invoices; the payment gateway sends them back to an invoice's own page. */}
         <Route path="my-payments" element={<MyPayments />} />
         <Route path="my-payments/:id" element={<InvoicePage />} />
+        {/* «اشتراكي»: the platform rental of a TEACHER or CENTER_ADMIN (the page notices other roles itself). */}
+        <Route path="my-subscription" element={<MySubscription />} />
+        {/* «التسويات والأرباح»: the 30/70 sales share of a TEACHER or CENTER_ADMIN (the page notices other roles itself). */}
+        <Route path="settlements" element={<Settlements />} />
         <Route path="assistant" element={<AssistantDesk />} />
         <Route path="assistants" element={<Assistants />} />
         <Route path="rules" element={<Rules />} />

@@ -1,6 +1,7 @@
 import { Tag } from '../../components/ui'
 import { fmtDateTime, fmtNum } from '../../lib/format'
 import { Ltr } from '../_shared'
+import ApplicationChips from '../platform-subscriptions/components/ApplicationChips'
 
 export const LEAD_COLUMNS = [
   { key: 'fullName', header: 'الاسم', sortable: true, primary: true, cell: (l) => <span className="font-semibold text-ink-900">{l.fullName}</span> },
@@ -18,3 +19,16 @@ export const LEAD_COLUMNS = [
   { key: 'message', header: 'الرسالة', className: 'min-w-[240px] max-w-[420px] whitespace-pre-line break-words', cell: (l) => l.message || '—' },
   { key: 'createdAt', header: 'التاريخ', sortable: true, cell: (l) => <span className="whitespace-nowrap">{fmtDateTime(l.createdAt)}</span> },
 ]
+
+/**
+ * The extra column for platform subscription applications: plan, expected teachers, payment evidence and status read
+ * from the lead's own message (labelled as request data, never verified), plus the way into ?application=<id>.
+ * `applicationOf(lead)` returns the lead's application view or null for an ordinary inquiry, which shows a dash.
+ */
+export const leadApplicationColumn = ({ applicationOf, onOpen }) => ({
+  key: 'application', header: 'طلب الاشتراك', className: 'min-w-[300px]',
+  cell: (l) => {
+    const application = applicationOf(l)
+    return application ? <ApplicationChips lead={l} application={application} onOpen={() => onOpen(l)} /> : '—'
+  },
+})

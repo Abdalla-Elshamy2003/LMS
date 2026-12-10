@@ -36,6 +36,7 @@ function ItemBody({ item, collapsed, active, idPrefix, anchor }) {
       )}
       <Icon size={20} aria-hidden="true" className="relative z-10 shrink-0" />
       {!collapsed && <span className="relative z-10 min-w-0 leading-snug">{item.label}</span>}
+      {!collapsed && item.badge && <item.badge />}
       {anchor && <Tooltip label={item.label} anchor={anchor} />}
     </>
   )

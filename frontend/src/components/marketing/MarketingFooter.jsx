@@ -8,6 +8,7 @@ const COLUMNS = [
     { to: '/features', label: 'المميزات' },
     { to: '/#teachers', label: 'المدرسين' },
     { to: '/#packages', label: 'باقات المدرسين' },
+    { to: '/plans', label: 'الأسعار' },
     { to: '/success-stories', label: 'قصص نجاح' },
   ] },
   { title: 'دروس', links: [

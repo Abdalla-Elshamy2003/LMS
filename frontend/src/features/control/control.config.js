@@ -1,5 +1,5 @@
 import {
-  Activity, BookOpen, Building2, GraduationCap, Layers, LayoutDashboard, UserCog, Users, Wallet, Wrench,
+  Activity, BookOpen, Building2, FileText, GraduationCap, Layers, LayoutDashboard, Receipt, UserCog, Users, Wallet, Wrench,
 } from 'lucide-react'
 
 export const DEFAULT_TAB = 'overview'
@@ -8,6 +8,9 @@ export const DEFAULT_TAB = 'overview'
 export const TABS = [
   { key: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
   { key: 'payments', label: 'المدفوعات', icon: Wallet },
+  // What teachers and centers pay Droos (platform rental and its invoices), distinct from student payments above.
+  { key: 'platform-subscriptions', label: 'اشتراكات المنصة', icon: Receipt, ownerOnly: true },
+  { key: 'platform-billing', label: 'فواتير الاشتراكات', icon: FileText, ownerOnly: true },
   { key: 'teachers', label: 'المدرسين', icon: GraduationCap },
   { key: 'students', label: 'الطلاب', icon: Users },
   { key: 'courses', label: 'الكورسات والأسعار', icon: BookOpen },

@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, BookOpen, GraduationCap, TrendingUp, Users, Wallet } from 'lucide-react'
-import { HeroFact, Section, Skeleton, StatTile } from '../../components/ui'
+import { ErrorState, HeroFact, Section, Skeleton, StatTile } from '../../components/ui'
 import { ACADEMIC_STATUS, fmtMoney, fmtNum } from '../../lib/format'
 import LearningHub from '../../components/LearningHub'
 import PendingRequests from '../student-catalog/PendingRequests'
@@ -21,12 +21,17 @@ const LEGEND = [
   { label: 'بحاجة لمتابعة', color: emphasis.attention },
 ]
 
+// A real 0 is shown as 0; a figure the server did not send is a dash, not a made-up zero.
+const money = (value) => (value == null ? '—' : fmtMoney(value))
+
 export default function AdminDashboard({ user, data }) {
   const accountant = user.role === 'ACCOUNTANT'
   const today = useToday(!accountant)
+  // An answer without the admin figures is a failed load, not a platform with zero students and zero revenue.
+  if (!data?.kpis) return <div className="card"><ErrorState message="تعذّر تحميل لوحة التحكم." onRetry={() => window.location.reload()} /></div>
   const k = data.kpis
   const followUp = data.atRiskStudents || []
-  const distribution = Object.entries(data.academicDistribution).map(([key, value]) => ({
+  const distribution = Object.entries(data.academicDistribution || {}).map(([key, value]) => ({
     key, value, name: ACADEMIC_STATUS[key]?.label || key, attention: NEEDS_FOLLOW_UP.includes(key),
   }))
   // Inside a teacher's space the admin can open paid requests for that teacher, the same as the teacher.
@@ -59,8 +64,8 @@ export default function AdminDashboard({ user, data }) {
         <StatTile icon={GraduationCap} tone="grape" label="المدرسون" value={k.teachers} />
         <StatTile icon={BookOpen} tone="mint" label="الكورسات" value={k.courses} />
         <StatTile icon={TrendingUp} tone="success" label="متوسط الأداء" value={k.avgOverall} suffix="٪" />
-        <StatTile icon={Wallet} tone="sun" label="المحصّل" value={k.collected} format={fmtMoney} />
-        <StatTile icon={AlertTriangle} tone="danger" label="المتأخرات" value={k.outstanding} format={fmtMoney} />
+        <StatTile icon={Wallet} tone="sun" label="المحصّل" value={k.collected} format={money} />
+        <StatTile icon={AlertTriangle} tone="danger" label="المتأخرات" value={k.outstanding} format={money} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -79,7 +84,7 @@ export default function AdminDashboard({ user, data }) {
 
         <div>
           <h2 className="section-title mb-3">الأعلى أداءً</h2>
-          <RankedStudents students={data.topStudents.slice(0, 5)}
+          <RankedStudents students={(data.topStudents || []).slice(0, 5)}
             empty={{ title: 'لا توجد نتائج بعد', hint: 'يظهر الترتيب هنا بعد تسجيل درجات الطلاب.' }} />
         </div>
 

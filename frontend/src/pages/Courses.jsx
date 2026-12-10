@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Lock, Pencil, Plus, Trash2, XOctagon } from 'lucide-react'
 import { distinctYears, sameYear } from '../lib/schoolYears'
 import api from '../lib/api'
 import { apiErrorMessage } from '../lib/apiError'
@@ -17,6 +17,10 @@ import CourseCard from '../features/learning/courses/CourseCard'
 import CourseFilters from '../features/learning/courses/CourseFilters'
 import EditCourseModal from '../features/learning/courses/EditCourseModal'
 import NewCourseModal from '../features/learning/courses/NewCourseModal'
+import { usePlatformSubscription } from '../features/platform-subscriptions/PlatformSubscriptionContext'
+import { COURSE_LOCK_NOTE, courseActionsLocked, lockCourseActions } from '../features/platform-subscriptions/subscription'
+import SubscriptionAccessBanner from '../features/platform-subscriptions/components/SubscriptionAccessBanner'
+import CloseCourseModal from '../features/platform-subscriptions/components/CloseCourseModal'
 
 const CAN_MANAGE = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'ASSISTANT', 'CONTENT_MANAGER']
 // Editing, hiding and deleting a course is the teacher's (and head office's), not their assistants'.
@@ -51,8 +55,14 @@ function CourseList({ user }) {
   const [showNew, setShowNew] = useState(false)
   const [editing, setEditing] = useState(null)
   const [removing, setRemoving] = useState(null)
+  const [closing, setClosing] = useState(null)
   const [flash, setFlash] = useState({ ok: '', error: '' })
   const load = coursesRes.reload
+  // Designs 18-20: the teacher's platform subscription. Unavailable today (no endpoint), so `locked` is false for
+  // everyone, including legacy owners; it becomes true only for an explicit GRACE / EXPIRED / SUSPENDED status
+  // from the server, and even then the lock is a display state: the server enforces it.
+  const { subscription } = usePlatformSubscription()
+  const locked = user.role === 'TEACHER' && courseActionsLocked(subscription)
 
   // A parent sees only the courses their children are enrolled in.
   const loadChildren = () => {
@@ -67,7 +77,11 @@ function CourseList({ user }) {
 
   const courses = coursesRes.data
   const hero = (
-    <PageHero actions={canManage && <button type="button" onClick={() => setShowNew(true)} className="btn-primary"><Plus size={18} aria-hidden="true" /> كورس جديد</button>} />
+    <PageHero actions={canManage && (
+      <button type="button" onClick={() => setShowNew(true)} disabled={locked} title={locked ? COURSE_LOCK_NOTE : undefined} className="btn-primary">
+        {locked ? <Lock size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />} كورس جديد
+      </button>
+    )} />
   )
   if (coursesRes.error && !courses) return <>{hero}<div className="card"><ErrorState message={coursesRes.error} onRetry={load} /></div></>
   if (isParent && childrenError) return <>{hero}<div className="card"><ErrorState onRetry={loadChildren} /></div></>
@@ -83,13 +97,15 @@ function CourseList({ user }) {
       await load(); setFlash({ ok: visible ? `${c.title} بقى ظاهر في الموقع` : `${c.title} اتخفى من الموقع`, error: '' })
     } catch (e) { setFlash({ ok: '', error: apiErrorMessage(e, 'تعذّر تغيير ظهور الكورس') }) }
   }
-  const courseActions = (c) => [
+  const courseActions = (c) => lockCourseActions([
     { label: 'تعديل', icon: Pencil, onClick: () => viaAdmin(c) ? navigate(`/app/control/teachers/${c.academyId}`) : setEditing(c) },
     c.status === 'ACTIVE'
       ? { label: 'إخفاء من الموقع', icon: EyeOff, onClick: () => setVisible(c, false) }
       : { label: 'إظهار في الموقع', icon: Eye, onClick: () => setVisible(c, true) },
     { label: 'حذف', icon: Trash2, danger: true, onClick: () => setRemoving(c) },
-  ]
+    // «إغلاق الكورس» (design 20): a teacher's own course only. The dialog explains the refund rule and sends nothing.
+    { label: 'إغلاق الكورس', icon: XOctagon, danger: true, hidden: user.role !== 'TEACHER', onClick: () => setClosing(c) },
+  ], locked)
 
   const scoped = isParent ? courses.filter((c) => childrenCourseIds.has(c.id)) : user.role === 'TEACHER' ? courses.filter(c => c.teacherId === user.id) : courses
   const subjects = [...new Set(scoped.map((c) => c.subject).filter(Boolean))]
@@ -102,6 +118,8 @@ function CourseList({ user }) {
   return (
     <div className="space-y-5">
       {hero}
+      {/* Designs 18 and 19: renders nothing unless the server sent a restricted subscription status. */}
+      {user.role === 'TEACHER' && <SubscriptionAccessBanner subscription={subscription} />}
       <CourseFilters filters={filters} onChange={setFilters} years={years} subjects={subjects} count={filtered.length}
         teachers={courseTeacherOptions(scoped, teachers)} showTeachers={user.role !== 'TEACHER'} />
       {flash.error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm font-semibold text-rose-700">{flash.error}</p>}
@@ -122,6 +140,8 @@ function CourseList({ user }) {
         onSaved={(warning) => { setShowNew(false); load(); setFlash(warning ? { ok: '', error: warning } : { ok: 'اتضاف الكورس', error: '' }) }} />
       <EditCourseModal course={editing} onClose={() => setEditing(null)}
         onSaved={async (title) => { setEditing(null); await load(); setFlash({ ok: `اتحفظ كورس ${title}`, error: '' }) }} />
+      <CloseCourseModal course={closing} onClose={() => setClosing(null)}
+        onHideInstead={closing?.status === 'ACTIVE' ? () => { const c = closing; setClosing(null); setVisible(c, false) } : undefined} />
       <DeleteCourseModal open={!!removing} course={removing && { ...removing, students: removing.studentCount }} url={removing && courseUrl(removing)}
         onClose={() => setRemoving(null)} fail={(e, fallback) => setFlash({ ok: '', error: apiErrorMessage(e, fallback) })}
         onDeleted={async () => { const title = removing.title; setRemoving(null); await load(); setFlash({ ok: `اتحذف كورس ${title}`, error: '' }) }} />

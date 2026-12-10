@@ -10,11 +10,21 @@ import DashboardBanner from './DashboardBanner'
 import TodayBoard from './TodayBoard'
 import { useToday } from './useToday'
 import { hubCopy } from '../learning/hub/hub.config'
+import { usePlatformSubscription } from '../platform-subscriptions/PlatformSubscriptionContext'
+import { useCenterMemberships } from '../platform-subscriptions/CenterMembershipContext'
+import SubscriptionAccessBanner from '../platform-subscriptions/components/SubscriptionAccessBanner'
+import CenterInvitations from '../platform-subscriptions/components/CenterInvitations'
 
 export default function TeacherDashboard({ user, data }) {
   const today = useToday()
   const courses = data.myCourses || []
   const [openRequests, setOpenRequests] = useState(null)
+  // Designs 19 and 24, for the teacher themself (assistants share this dashboard but not these). Both read server data
+  // with no endpoint yet: the banner renders nothing, and the center requests appear only once a data source is mounted.
+  const { subscription } = usePlatformSubscription()
+  const { invitations, memberships } = useCenterMemberships()
+  const isTeacher = user.role === 'TEACHER'
+  const hasMembershipData = invitations != null || memberships != null
   return (
     <div className="space-y-6">
       <DashboardBanner user={user} description={hubCopy('TEACHER').title}
@@ -23,6 +33,8 @@ export default function TeacherDashboard({ user, data }) {
         {openRequests != null && <HeroFact icon={Clock3} label="طلبات مستنية" value={fmtNum(openRequests)} />}
         {data.students != null && <HeroFact icon={Users} label="طلابي" value={fmtNum(data.students)} />}
       </DashboardBanner>
+      {isTeacher && <SubscriptionAccessBanner subscription={subscription} />}
+      {isTeacher && hasMembershipData && <CenterInvitations invitations={invitations} memberships={memberships} />}
       <TodayBoard today={today} />
       <PendingRequests onCount={setOpenRequests} />
       <DeskSummary />
