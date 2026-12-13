@@ -55,4 +55,21 @@ public class PlatformApplicationTokenService {
         }
             throw new com.manarah.common.exception.ApiExceptions.ForbiddenException("Application token scope denied");
     }
+
+    /** Strict receipt credential verification; does not create login or tenant authority. */
+    public ReceiptScope receiptScope(String token) {
+        var jwt = Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
+        Claims c = jwt.getPayload();
+        if (!"HS256".equals(jwt.getHeader().getAlgorithm()) || !PURPOSE.equals(c.get("purpose", String.class))
+                || c.getExpiration() == null || c.getIssuedAt() == null
+                || !c.getExpiration().toInstant().isAfter(Instant.now()))
+            throw new IllegalArgumentException("Invalid application credential");
+        long id = Long.parseLong(c.getSubject());
+        String ref = c.get("publicRef", String.class);
+        if (id <= 0 || ref == null || !ref.matches("SUB-[A-F0-9]{32}"))
+            throw new IllegalArgumentException("Invalid application scope");
+        return new ReceiptScope(id, ref, c.getExpiration().toInstant());
+    }
+
+    public record ReceiptScope(long applicationId, String publicRef, Instant expiresAt) {}
 }

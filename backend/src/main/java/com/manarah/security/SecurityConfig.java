@@ -1,6 +1,8 @@
 package com.manarah.security;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import com.manarah.platformsubscription.receipt.*;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
@@ -57,7 +59,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, PlatformReceiptBoundaryFilter receiptBoundary, PlatformReceiptAuthorizationManager receiptAuthorization, PlatformReceiptErrorWriter receiptErrors) throws Exception {
         http
                 .cors(c -> c.configurationSource(corsConfigurationSource()))
                 .csrf(c -> c.disable())
@@ -66,6 +68,7 @@ public class SecurityConfig {
                 .logout(c -> c.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(PlatformReceiptRequestMatcher.INSTANCE).access(receiptAuthorization)
                         .requestMatchers(
                                 "/api/auth/login",
                                 "/api/auth/email-code/status",
@@ -85,12 +88,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint((request, response, ex) -> {
+                    if (PlatformReceiptRequestMatcher.INSTANCE.matches(request)) { receiptErrors.write(response, PlatformReceiptException.unauthorized()); return; }
                     response.setStatus(401);
                     response.setContentType("application/json;charset=UTF-8");
                     response.getWriter().write("{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"يلزم تسجيل الدخول\"}");
                 }))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(publicEndpointRateLimitFilter, JwtAuthFilter.class);
+                .addFilterBefore(publicEndpointRateLimitFilter, JwtAuthFilter.class)
+                .addFilterBefore(receiptBoundary, PublicEndpointRateLimitFilter.class);
         return http.build();
     }
 
@@ -104,8 +109,8 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(allowedOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Academy-Id", "Accept", "Range"));
-        config.setExposedHeaders(List.of("Content-Disposition", "Content-Range", "Accept-Ranges"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Academy-Id", "Accept", "Range", "Idempotency-Key"));
+        config.setExposedHeaders(List.of("Content-Disposition", "Content-Range", "Accept-Ranges", "Retry-After"));
         // API authentication uses an Authorization header. The only authentication cookie is
         // SameSite=Strict and scoped to read-only /api/files GETs, so cross-origin credentials
         // are deliberately disabled.
@@ -113,5 +118,18 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+    // These filters belong only to the ordered security chain, never a second servlet chain.
+    @Bean
+    public FilterRegistrationBean<JwtAuthFilter> jwtServletRegistration(JwtAuthFilter filter) {
+        var registration = new FilterRegistrationBean<>(filter); registration.setEnabled(false); return registration;
+    }
+    @Bean
+    public FilterRegistrationBean<PublicEndpointRateLimitFilter> publicLimitServletRegistration(PublicEndpointRateLimitFilter filter) {
+        var registration = new FilterRegistrationBean<>(filter); registration.setEnabled(false); return registration;
+    }
+    @Bean
+    public FilterRegistrationBean<PlatformReceiptBoundaryFilter> receiptServletRegistration(PlatformReceiptBoundaryFilter filter) {
+        var registration = new FilterRegistrationBean<>(filter); registration.setEnabled(false); return registration;
     }
 }
