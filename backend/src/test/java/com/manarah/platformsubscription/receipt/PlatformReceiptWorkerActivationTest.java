@@ -9,7 +9,8 @@ import static org.assertj.core.api.Assertions.*;
 class PlatformReceiptWorkerActivationTest {
     @Test void noAutomaticRegistrationOrScheduling(){
         for(Class<?> type:new Class<?>[]{PlatformReceiptScanWorker.class,PlatformReceiptOutboxWorker.class,
-            PlatformReceiptMonitor.class,PlatformReceiptScanRepository.class,PlatformReceiptOutboxRepository.class}){
+            PlatformReceiptMonitor.class,PlatformReceiptScanRepository.class,PlatformReceiptOutboxRepository.class,
+            PlatformReceiptClamdSettings.class,PlatformReceiptClamdScanner.class,PlatformReceiptClamdVerifier.class,PlatformReceiptClamdProbe.class}){
             assertThat(AnnotatedElementUtils.hasAnnotation(type,Component.class)).isFalse();
             for(var method:type.getDeclaredMethods())assertThat(AnnotatedElementUtils.hasAnnotation(method,Scheduled.class)).isFalse();
         }

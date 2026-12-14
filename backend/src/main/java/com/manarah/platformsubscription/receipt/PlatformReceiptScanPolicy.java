@@ -37,7 +37,7 @@ public final class PlatformReceiptScanPolicy {
         Outcome outcome = result.outcome();
         // An untrusted failure classification must not trigger an automatic retry either.
         try {
-            if (!verifier.verify(request, result)) return halt(Outcome.UNKNOWN_FAILURE);
+            if (!verifier.verifyAt(request, result, now)) return halt(Outcome.UNKNOWN_FAILURE);
         } catch (RuntimeException untrusted) { return halt(Outcome.UNKNOWN_FAILURE); }
         if (outcome == Outcome.CLEAN || outcome == Outcome.INFECTED) {
             if (!request.expectedSha256().equals(result.observedSha256())) return halt(Outcome.INTEGRITY_FAILURE);

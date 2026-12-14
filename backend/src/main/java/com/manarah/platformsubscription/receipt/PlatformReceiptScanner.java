@@ -29,7 +29,11 @@ public interface PlatformReceiptScanner {
 
     /** Metadata is a claim, not proof of trust. Never include raw adapter errors or evidence bytes. */
     record Result(Outcome outcome, UUID attemptId, String observedSha256, String scannerIdentity,
-                  String engineVersion, String signatureVersion) {
+                  String engineVersion, String signatureVersion, PlatformReceiptClamdVerifier.Transcript transcript) {
+        public Result(Outcome outcome, UUID attemptId, String observedSha256, String scannerIdentity,
+                      String engineVersion, String signatureVersion) {
+            this(outcome, attemptId, observedSha256, scannerIdentity, engineVersion, signatureVersion, null);
+        }
         public Result { Objects.requireNonNull(outcome); }
         @Override public String toString() { return "ReceiptScanResult[" + outcome + "]"; }
     }
@@ -37,5 +41,9 @@ public interface PlatformReceiptScanner {
     /** A future genuine adapter needs independently established trust; a synthetic verdict is insufficient. */
     interface ResultVerifier {
         boolean verify(Request request, Result result);
+        /** Worker supplies database time; legacy verifiers retain their functional-interface contract. */
+        default boolean verifyAt(Request request, Result result, java.time.Instant trustedNow) {
+            return verify(request, result);
+        }
     }
 }

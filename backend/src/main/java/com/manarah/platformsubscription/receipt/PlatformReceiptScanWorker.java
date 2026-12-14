@@ -36,14 +36,17 @@ public final class PlatformReceiptScanWorker implements AutoCloseable {
             catch(InterruptedException e){Thread.currentThread().interrupt();return Run.OWNERSHIP_LOST;}
             catch(Exception ignored){/* Unknown result is classified locally; raw adapter errors are discarded. */}
             if(result!=null && !identity.equals(result.scannerIdentity()))result=null;
-            var decision=policy.evaluate(request,result,claim.attempt(),Instant.now(),0);
+            var decision=policy.evaluate(request,result,claim.attempt(),repository.databaseNow(),0);
+            // A legacy classifier cannot create authenticated scanner audit evidence.
+            if(decision.verifiedVerdict() && result.transcript()==null)
+                decision=new PlatformReceiptScanPolicy.Decision(Outcome.UNKNOWN_FAILURE,false,null,false);
             // Mandatory last renewal/check also covers adapters returning just after lease loss.
             repository.heartbeat(claim);
             // Audit digest binds the locally verified decision to evidence and attempt. It is
             // NOT a substitute for the independently supplied ResultVerifier or product trust.
-            String audit=attempt+":"+evidence.sha256()+":"+decision.outcome();
-            byte[] digest=HexFormat.of().parseHex(PlatformReceiptFingerprint.hash(audit.getBytes(StandardCharsets.UTF_8)));
+            String audit="LOCAL_FAILURE_V1:"+attempt+":"+claim.generation()+":"+evidence.sha256()+":"+decision.outcome();
             boolean verdict=decision.verifiedVerdict();
+            byte[] digest=HexFormat.of().parseHex(verdict?result.transcript().digest():PlatformReceiptFingerprint.hash(audit.getBytes(StandardCharsets.UTF_8)));
             repository.finish(claim,decision.outcome(),digest,verdict?result.observedSha256():null,
                 verdict?result.engineVersion():null,verdict?result.signatureVersion():null,
                 decision.outcome()==Outcome.CLEAN?null:relatedOutage);

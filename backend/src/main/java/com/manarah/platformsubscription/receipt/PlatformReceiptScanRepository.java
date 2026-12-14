@@ -19,6 +19,8 @@ public class PlatformReceiptScanRepository {
     }
     public void heartbeat(ScanClaim c){call(source,"SELECT public.s1w_scan_heartbeat(?,?,?,30)",c.receiptId(),c.workerId(),c.generation());}
     public int recover(){return query(source,"SELECT public.s1w_scan_recover(100)",r->{r.next();return r.getInt(1);});}
+    /** Fresh, short autocommit query; also suitable as the explicitly configured adapter's trusted clock. */
+    public java.time.Instant databaseNow(){return query(source,"SELECT clock_timestamp()",r->{r.next();return r.getTimestamp(1).toInstant();});}
     public void finish(ScanClaim c,PlatformReceiptScanner.Outcome outcome,byte[] auditDigest,
                        String observedHash,String engine,String signatures,UUID outage) {
         call(source,"SELECT public.s1w_scan_finish(?,?,?,?,?,?,?,?,?)",c.receiptId(),c.workerId(),c.generation(),outcome.name(),
