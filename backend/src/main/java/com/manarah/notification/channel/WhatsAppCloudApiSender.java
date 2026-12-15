@@ -43,6 +43,7 @@ public class WhatsAppCloudApiSender implements ExternalMessageSender {
     private final String accessToken;
     private final String phoneNumberId;
     private final String apiVersion;
+    private final String baseUrl;
     private final String defaultCountryCode;
     private final RestClient restClient = RestClient.create();
     private final ObjectMapper mapper = new ObjectMapper();
@@ -52,12 +53,16 @@ public class WhatsAppCloudApiSender implements ExternalMessageSender {
             @Value("${manarah.whatsapp.access-token:}") String accessToken,
             @Value("${manarah.whatsapp.phone-number-id:}") String phoneNumberId,
             @Value("${manarah.whatsapp.api-version:v20.0}") String apiVersion,
-            @Value("${manarah.whatsapp.default-country-code:20}") String defaultCountryCode) {
+            @Value("${manarah.whatsapp.default-country-code:20}") String defaultCountryCode,
+            @Value("${manarah.whatsapp.base-url:https://graph.facebook.com}") String baseUrl) {
         this.enabled = enabled;
         this.accessToken = accessToken;
         this.phoneNumberId = phoneNumberId;
         this.apiVersion = apiVersion;
         this.defaultCountryCode = defaultCountryCode;
+        // Meta's Graph API unless overridden (a local fake in tests and QA runs).
+        String b = baseUrl == null || baseUrl.isBlank() ? "https://graph.facebook.com" : baseUrl.trim();
+        this.baseUrl = b.endsWith("/") ? b.substring(0, b.length() - 1) : b;
     }
 
     @Override
@@ -83,7 +88,7 @@ public class WhatsAppCloudApiSender implements ExternalMessageSender {
         }
         String text = (title != null && !title.isBlank()) ? title + "\n" + safe(body) : safe(body);
         try {
-            String url = "https://graph.facebook.com/%s/%s/messages".formatted(apiVersion, phoneNumberId);
+            String url = "%s/%s/%s/messages".formatted(baseUrl, apiVersion, phoneNumberId);
             Map<String, Object> payload = Map.of(
                     "messaging_product", "whatsapp",
                     "to", to,
