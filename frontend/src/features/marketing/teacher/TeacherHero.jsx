@@ -53,7 +53,7 @@ export default function TeacherHero({ profile: p, poster, theme, demo }) {
           <span className="marker-note absolute -top-7 start-0 -rotate-6 text-2xl text-ink-300" dir="ltr" aria-hidden="true">{theme.floats[0]}</span>
           <span className="marker-note absolute -bottom-6 end-2 rotate-3 text-xl text-ink-300" dir="ltr" aria-hidden="true">{theme.floats[2]}</span>
           <Pinned magnet="sun" tilt={-2} className="pinned-lift p-2.5">
-            <img src={poster || p.photoUrl} alt={`مستر ${p.name}، ${p.tagline}`} fetchPriority="high" width="561" height="701"
+            <img src={poster || p.photoUrl} alt={`مستر ${p.name}، ${p.tagline}`} fetchpriority="high" width="561" height="701"
               className={`w-full rounded-[10px] bg-ink-100 object-cover ${poster ? 'aspect-[1122/1402]' : 'aspect-[4/5] object-top'}`} />
             {!poster && (
               <p className="px-2 pb-1 pt-3 text-center">

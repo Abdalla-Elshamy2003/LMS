@@ -30,10 +30,15 @@ public class FamilyFinanceController {
     public List<ChildFinance> finance(@AuthenticationPrincipal UserPrincipal actor) {
         return students.children(actor).stream().map(child -> {
             List<InvoiceView> invoices = payments.byStudent(child.id());
-            BigDecimal total = invoices.stream().map(InvoiceView::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal paid = invoices.stream().map(InvoiceView::paidAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal remaining = invoices.stream().map(InvoiceView::remaining).reduce(BigDecimal.ZERO, BigDecimal::add);
+            // What the family owes is each live invoice after its discount: counting the pre-discount amount (or a
+            // cancelled invoice) made "total" disagree with paid + remaining.
+            List<InvoiceView> live = invoices.stream().filter(i -> !"CANCELLED".equals(i.status())).toList();
+            BigDecimal total = live.stream().map(i -> nz(i.totalAmount()).subtract(nz(i.discount()))).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal paid = live.stream().map(i -> nz(i.paidAmount())).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal remaining = live.stream().map(i -> nz(i.remaining())).reduce(BigDecimal.ZERO, BigDecimal::add);
             return new ChildFinance(child.id(), child.fullName(), total, paid, remaining, invoices);
         }).toList();
     }
+
+    private static BigDecimal nz(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
 }

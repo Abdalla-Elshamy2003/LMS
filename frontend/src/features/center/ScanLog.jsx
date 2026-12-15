@@ -2,7 +2,7 @@ import DataTable from '../_shared/DataTable'
 import { outcomeOf } from './scanOutcome'
 import { fmtClock } from './centerUtils'
 
-const PAID_LABEL = { true: ['دفع', 'text-emerald-800'], false: ['لسه', 'text-amber-800'] }
+const PAID_LABEL = { true: ['اتدفع', 'text-emerald-800'], false: ['لسه', 'text-amber-800'] }
 
 const COLUMNS = [
   {

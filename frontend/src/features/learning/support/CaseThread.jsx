@@ -4,7 +4,7 @@ import { CATEGORY, PRIORITY, STATUS, statusOf } from './support.config'
 
 /** One request: its header, the whole conversation, and the reply box while it is not closed. */
 export default function CaseThread({ item, userId, canHandle, reply, onReplyChange, onSend, onStatus, pending }) {
-  const status = statusOf(item.status)
+  const status = statusOf(item.status, canHandle)
   return (
     <section aria-label={`طلب ${item.id}`} className="card flex min-h-[560px] flex-col overflow-hidden">
       <header className="border-b border-ink-200 p-5">
@@ -22,7 +22,7 @@ export default function CaseThread({ item, userId, canHandle, reply, onReplyChan
           </div>
           {canHandle && (
             <select aria-label="حالة الطلب" className="input w-full sm:w-44" value={item.status} disabled={pending} onChange={(e) => onStatus(e.target.value)}>
-              {Object.entries(STATUS).map(([key, val]) => <option key={key} value={key}>{val.label}</option>)}
+              {Object.keys(STATUS).map((key) => <option key={key} value={key}>{statusOf(key, true).label}</option>)}
             </select>
           )}
         </div>

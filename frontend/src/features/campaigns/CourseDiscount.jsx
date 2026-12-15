@@ -30,7 +30,7 @@ export default function CourseDiscount({ courses, onChanged, onApplied }) {
             {(p) => (
               <select {...p} className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
                 <option value="">اختر كورساً</option>
-                {courses.map((c) => <option key={c.id} value={c.id}>{c.title} ({fmtMoney(c.price)})</option>)}
+                {courses.filter((c) => Number(c.price) > 0).map((c) => <option key={c.id} value={c.id}>{c.title} ({fmtMoney(c.price)})</option>)}
               </select>
             )}
           </Field>

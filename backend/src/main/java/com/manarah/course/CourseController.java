@@ -46,7 +46,8 @@ public class CourseController {
 
     @GetMapping
     public List<CourseSummary> list(@AuthenticationPrincipal UserPrincipal actor,
-                                    @RequestParam(required = false) String gradeLevel) {
+                                    @RequestParam(required = false) String gradeLevel,
+                                    @RequestParam(required = false, defaultValue = "false") boolean editable) {
         // A teacher only ever manages their own courses, so their lists, dropdowns and filters start
         // there instead of the whole school's catalogue. Other staff already see everything their
         // tenant scope covers, and that scope now spans the academies they manage — running those
@@ -58,6 +59,12 @@ public class CourseController {
         else if (actor.isStaff()) visible = service.list();
         else visible = service.list().stream().filter(c -> {
             try { learning.access(actor, c.id(), false); return true; }
+            catch (com.manarah.common.exception.ApiExceptions.ApiException e) { return false; }
+        }).toList();
+        // Pickers that lead to a change (discounts, ...) ask for editable=true: a head office *sees* its academies'
+        // courses but may only change its own, so offering the others just ends in "course not found".
+        if (editable) visible = visible.stream().filter(c -> {
+            try { learning.access(actor, c.id(), true); return true; }
             catch (com.manarah.common.exception.ApiExceptions.ApiException e) { return false; }
         }).toList();
         if (gradeLevel == null || gradeLevel.isBlank()) return visible;

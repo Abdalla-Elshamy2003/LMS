@@ -55,7 +55,7 @@ export default function EnrollStep({ reg }) {
         )}
       </div>
 
-      <details open={extraOpen || Boolean(errorOf('nationalId'))} onToggle={(e) => setExtraOpen(e.currentTarget.open)}
+      <details open={extraOpen || Boolean(errorOf('nationalId') || errorOf('guardianPhone'))} onToggle={(e) => setExtraOpen(e.currentTarget.open)}
         className="rounded-2xl border border-ink-200 bg-white px-4">
         <summary className="flex min-h-[48px] cursor-pointer items-center text-sm font-semibold text-ink-700">بيانات إضافية (اختياري)</summary>
         <div className="grid gap-4 pb-4 pt-1 sm:grid-cols-2 sm:gap-3">
@@ -65,7 +65,7 @@ export default function EnrollStep({ reg }) {
           <TextField label="الرقم القومي" ltr inputMode="numeric" autoComplete="off" maxLength={14} placeholder="14 رقم"
             value={form.nationalId} error={errorOf('nationalId')} onChange={set('nationalId')} />
           <TextField label="اسم ولي الأمر" autoComplete="off" value={form.guardianName} onChange={set('guardianName')} />
-          <TextField label="هاتف ولي الأمر" ltr type="tel" inputMode="tel" autoComplete="off" value={form.guardianPhone} onChange={set('guardianPhone')} />
+          <TextField label="هاتف ولي الأمر" ltr type="tel" inputMode="tel" autoComplete="off" value={form.guardianPhone} error={errorOf('guardianPhone')} onChange={set('guardianPhone')} />
         </div>
       </details>
 

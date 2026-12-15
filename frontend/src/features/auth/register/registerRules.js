@@ -1,6 +1,6 @@
 import { GRADES } from '../../../lib/format'
 import { sameYear } from '../../../lib/schoolYears'
-import { EMAIL_RE, PASSWORD_MISMATCH, passwordProblem } from '../rules'
+import { EMAIL_RE, PASSWORD_MISMATCH, passwordProblem, phoneProblem } from '../rules'
 
 export const EDUCATION_TYPES = ['عادي', 'لغات', 'تجريبي']
 export const TEACHER_UNAVAILABLE = 'صفحة المدرس دي مش متاحة حالياً'
@@ -23,6 +23,7 @@ export function accountProblem(form, emailMode) {
     if (form.password !== form.confirmPassword) return problem('confirmPassword', PASSWORD_MISMATCH)
   }
   if (!form.phone.trim()) return problem('phone', 'رقم الهاتف مطلوب')
+  if (phoneProblem(form.phone)) return problem('phone', phoneProblem(form.phone))
   return null
 }
 
@@ -31,6 +32,7 @@ export function enrollProblem(form, slug) {
   if (!slug) return problem('teacher', 'اختار المدرس اللي عايز تسجّل معاه')
   if (!form.grade) return problem('grade', 'اختار سنتك الدراسية')
   if (form.nationalId && !/^\d{14}$/.test(form.nationalId.trim())) return problem('nationalId', 'الرقم القومي يجب أن يتكون من 14 رقماً')
+  if (form.guardianPhone?.trim() && phoneProblem(form.guardianPhone)) return problem('guardianPhone', phoneProblem(form.guardianPhone))
   return null
 }
 
@@ -45,7 +47,7 @@ export const registerPayload = (form, { slug, emailMode, emailVerificationToken 
   nationalId: form.nationalId.trim() || null,
   educationType: form.educationType,
   guardianName: form.guardianName || null,
-  guardianPhone: form.guardianPhone || null,
+  guardianPhone: form.guardianPhone?.trim() || null,
   courseId: form.courseId || null,
   tenantSlug: slug,
 })

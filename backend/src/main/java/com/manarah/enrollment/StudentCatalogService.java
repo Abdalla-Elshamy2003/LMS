@@ -123,6 +123,11 @@ public class StudentCatalogService {
         // Plans to show: every one the student has asked for here, and the one for their year.
         Set<Long> planIds = new LinkedHashSet<>(myPlans.keySet());
         list.stream().filter(c -> c.forYear() && c.planId() != null).forEach(c -> planIds.add(c.planId()));
+        // A year whose courses are all free still has its plan on sale (the public page and «مدفوعاتي» offer it, and it
+        // opens the courses still to come); without its card here a student holding a code has nowhere to type it.
+        if (planIds.isEmpty()) all.stream().filter(c -> "ACTIVE".equals(c.getStatus()) && SchoolYears.same(me.getGrade(), c.getGrade()))
+                .map(c -> planAccess.findPlanFor(c, me.getGrade()).orElse(null)).filter(Objects::nonNull)
+                .filter(p -> p.isActive() && p.getPrice() != null && p.getPrice().signum() > 0).findFirst().ifPresent(p -> planIds.add(p.getId()));
         var academyRow = academy.orElse(null);
         List<PlanInfo> planInfos = planIds.stream().map(id -> plans.findById(id).orElse(null)).filter(Objects::nonNull).map(p -> {
             var periods = myPlans.getOrDefault(p.getId(), List.of());

@@ -164,6 +164,9 @@ public class PlanService {
                                 String status, Instant startsAt, Instant endsAt, long daysLeft) {}
 
     public List<RequestRow> requests(UserPrincipal actor) {
+        // A space with no teacher page (head office's own school) has no year subscriptions, so nothing waits: the
+        // dashboards read this list for every teacher, and an error here only filled their logs with 400s.
+        if (academies.findByTenantId(actor.getTenantId()).isEmpty()) return List.of();
         Long tenantId = manage(actor);
         return subs.findByTenantIdAndStatus(tenantId, PENDING).stream()
                 .sorted(Comparator.comparing(PlanSubscription::getRequestedAt, Comparator.nullsLast(Comparator.reverseOrder())))

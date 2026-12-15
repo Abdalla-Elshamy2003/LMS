@@ -264,9 +264,8 @@ public class RegistrationService {
         boolean emailVerified = emailCodes.registrationProof(email, emailVerificationToken);
         String accountPassword = emailVerified && (password == null || password.isBlank())
                 ? UUID.randomUUID().toString() : PasswordPolicy.requireStrong(password);
-        if (phone == null || phone.isBlank()) {
-            throw new BadRequestException("رقم الهاتف مطلوب");
-        }
+        phone = com.manarah.common.util.Phones.required(phone);
+        guardianPhone = com.manarah.common.util.Phones.optional(guardianPhone);
         if (nationalId != null && !nationalId.isBlank() && !nationalId.matches("\\d{14}")) {
             throw new BadRequestException("الرقم القومي يجب أن يتكون من 14 رقماً");
         }

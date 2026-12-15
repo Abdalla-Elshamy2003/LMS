@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Search } from 'lucide-react'
 import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
@@ -13,7 +13,7 @@ const CONFIRMABLE = ['UNPAID', 'AWAITING_REVIEW']
  * A student who sent the transfer screenshot on WhatsApp quotes the invoice number (DR-…): look it up here, check the
  * amount against the transfer, and confirm — the subscription starts exactly as with an approved receipt.
  */
-export default function ConfirmByNumber({ onChanged }) {
+export default function ConfirmByNumber({ onChanged, refresh = 0 }) {
   const [number, setNumber] = useState(''), [reference, setReference] = useState('')
   const [invoice, setInvoice] = useState(null)
   const [done, setDone] = useState('')
@@ -26,6 +26,15 @@ export default function ConfirmByNumber({ onChanged }) {
       onChanged()
     },
   })
+
+  // A payment approved or rejected in the table below may be this very invoice: look it up again so the card
+  // never offers to confirm what was already settled.
+  const shown = useRef(null)
+  shown.current = invoice?.number
+  useEffect(() => {
+    if (!refresh || !shown.current) return
+    api.get('/admin/invoices/lookup', { params: { number: shown.current } }).then((r) => setInvoice(r.data)).catch(() => {})
+  }, [refresh])
 
   const submitFind = (e) => {
     e.preventDefault()

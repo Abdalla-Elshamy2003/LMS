@@ -5,7 +5,12 @@ export const STATUS = {
   RESOLVED: { label: 'تم الحل', tone: 'success' },
   CLOSED: { label: 'مغلق', tone: 'neutral' },
 }
-export const statusOf = (key) => STATUS[key] || STATUS.OPEN
+/**
+ * WAITING_REPLY means staff answered and it is the student's turn: «بانتظار ردك» to the student, but to whoever
+ * handles the request it must read as waiting on the student, not on them.
+ */
+export const statusOf = (key, staff = false) =>
+  staff && key === 'WAITING_REPLY' ? { ...STATUS.WAITING_REPLY, label: 'بانتظار رد الطالب' } : STATUS[key] || STATUS.OPEN
 export const isDone = (c) => ['RESOLVED', 'CLOSED'].includes(c.status)
 
 export const CATEGORY = {

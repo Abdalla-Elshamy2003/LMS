@@ -90,13 +90,16 @@ class AssessmentProWorkflowTest {
 
         // Late policy: 2 days late × 10% = 20% off the raw score, unless waived.
         var late=assignments.findById(assignment).orElseThrow(); late.setDeadline(Instant.now().minusSeconds(86400+60)); assignments.saveAndFlush(late);
-        JsonNode lateA=postJson("/api/homework/assignments",admin,Map.of("courseId",course(),"title","Late","maxScore",10,"latePenaltyPercent",10,"deadline",Instant.now().minusSeconds(86400+60).toString()));
+        // A new assignment can't be published with a deadline that already passed, so it is made open and then aged.
+        JsonNode lateA=postJson("/api/homework/assignments",admin,Map.of("courseId",course(),"title","Late","maxScore",10,"latePenaltyPercent",10,"deadline",Instant.now().plusSeconds(3600).toString()));
+        var aged=assignments.findById(lateA.path("id").asLong()).orElseThrow(); aged.setDeadline(Instant.now().minusSeconds(86400+60)); assignments.saveAndFlush(aged);
         long lateSub=postJson("/api/homework/submit",student,Map.of("assignmentId",lateA.path("id").asLong(),"text","late work")).path("id").asLong();
         JsonNode lateGraded=postJson("/api/homework/submissions/"+lateSub+"/grade",admin,Map.of("score",10));
         assertThat(lateGraded.path("status").asText()).isEqualTo("GRADED");
         assertThat(lateGraded.path("rawScore").asDouble()).isEqualTo(10); assertThat(lateGraded.path("penaltyPercent").asDouble()).isEqualTo(20); assertThat(lateGraded.path("score").asDouble()).isEqualTo(8);
         // A closed assignment refuses late submissions from students.
-        long closed=postJson("/api/homework/assignments",admin,Map.of("courseId",course(),"title","Closed","maxScore",10,"allowLate",false,"deadline",Instant.now().minusSeconds(60).toString())).path("id").asLong();
+        long closed=postJson("/api/homework/assignments",admin,Map.of("courseId",course(),"title","Closed","maxScore",10,"allowLate",false,"deadline",Instant.now().plusSeconds(3600).toString())).path("id").asLong();
+        var shut=assignments.findById(closed).orElseThrow(); shut.setDeadline(Instant.now().minusSeconds(60)); assignments.saveAndFlush(shut);
         mvc.perform(post("/api/homework/submit").header("Authorization","Bearer "+student).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("assignmentId",closed,"text","too late")))).andExpect(status().isBadRequest());
         // Max score frozen after grading; title still editable; delete blocked with grades.

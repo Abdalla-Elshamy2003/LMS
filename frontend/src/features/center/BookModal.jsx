@@ -51,7 +51,7 @@ export default function BookModal({ book, teachers, onClose, onSaved }) {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field label="السعر (ج.م)">{(p) => <input {...p} type="number" min="0" inputMode="numeric" className="input" value={form.price} onChange={set('price')} />}</Field>
           <Field label="ميعاد النزول" required>{(p) => <input {...p} type="date" className="input" value={form.releaseDate} onChange={set('releaseDate')} />}</Field>
-          <Field label="عدد النسخ" className="col-span-2 sm:col-span-1">{(p) => <input {...p} type="number" min="0" inputMode="numeric" className="input" value={form.stock} onChange={set('stock')} placeholder="من غير حد" />}</Field>
+          <Field label="عدد النسخ" hint="سيبه فاضي لو النسخ مش محدودة" className="col-span-2 sm:col-span-1">{(p) => <input {...p} type="number" min="1" inputMode="numeric" className="input" value={form.stock} onChange={set('stock')} placeholder="من غير حد" />}</Field>
         </div>
         <Field label="وصف قصير">{(p) => <textarea {...p} rows={3} className="input" value={form.description} onChange={set('description')} placeholder="شرح + تمارين + امتحانات على الباب الأول" />}</Field>
         {book.id && (

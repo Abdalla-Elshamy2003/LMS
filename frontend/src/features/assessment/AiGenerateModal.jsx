@@ -51,11 +51,11 @@ export default function AiGenerateModal({ onClose, onSaved }) {
         </label>}
         <p className="mt-1 text-xs text-ink-400">حد أقصى 120 م.ب (الملفات الكبيرة بتاخد وقت أطول شوية). بدون ملف، بيتولّد من المادة والموضوع اللي تكتبهم.</p>
       </div>
-      <div className="grid grid-cols-2 gap-3"><div><label className="label">المادة</label><input className="input" value={form.subject} onChange={set('subject')} placeholder="رياضيات" /></div><div><label className="label">{file ? 'ركّز على (اختياري)' : 'الموضوع (اختياري)'}</label><input className="input" value={form.topic} onChange={set('topic')} placeholder={file ? 'مثال: الفصل الثاني فقط' : 'مثال: التفاضل'} /></div></div>
+      <div className="grid grid-cols-2 gap-3"><div><label className="label">المادة</label><input aria-label="المادة" className="input" value={form.subject} onChange={set('subject')} placeholder="رياضيات" /></div><div><label className="label">{file ? 'ركّز على (اختياري)' : 'الموضوع (اختياري)'}</label><input className="input" value={form.topic} onChange={set('topic')} placeholder={file ? 'مثال: الفصل الثاني فقط' : 'مثال: التفاضل'} /></div></div>
       <div className="grid grid-cols-3 gap-3">
-        <div><label className="label">مستوى الصعوبة</label><select className="input" value={form.difficulty} onChange={set('difficulty')}><option value="EASY">سهل</option><option value="MEDIUM">متوسط</option><option value="HARD">صعب</option></select></div>
-        <div><label className="label">نوع السؤال</label><select className="input" value={form.type} onChange={set('type')}><option value="MCQ">اختيار من متعدد</option><option value="TRUE_FALSE">صح/خطأ</option></select></div>
-        <div><label className="label">عدد الأسئلة</label><input type="number" min="1" max={file ? 20 : 10} className="input" value={form.count} onChange={set('count')} /></div>
+        <div><label className="label">مستوى الصعوبة</label><select aria-label="مستوى الصعوبة" className="input" value={form.difficulty} onChange={set('difficulty')}><option value="EASY">سهل</option><option value="MEDIUM">متوسط</option><option value="HARD">صعب</option></select></div>
+        <div><label className="label">نوع السؤال</label><select aria-label="نوع السؤال" className="input" value={form.type} onChange={set('type')}><option value="MCQ">اختيار من متعدد</option><option value="TRUE_FALSE">صح/خطأ</option></select></div>
+        <div><label className="label">عدد الأسئلة</label><input aria-label="عدد الأسئلة" type="number" min="1" max={file ? 20 : 10} className="input" value={form.count} onChange={set('count')} /></div>
       </div>
       {err && <p className="rounded-2xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-600">{err}</p>}
     </div> : <div className="space-y-3">

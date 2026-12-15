@@ -7,7 +7,7 @@ import { Field, Modal } from '../../../components/ui'
 const GRADES = ['ممتاز', 'جيد جداً', 'جيد', 'مقبول']
 
 export default function IssueCertificateModal({ student, onClose, onIssued }) {
-  const courses = useResource('/courses', { initial: [] })
+  const courses = useResource(`/certificates/student/${student.id}/courses`, { initial: [] })
   const [courseId, setCourseId] = useState('')
   const [grade, setGrade] = useState(GRADES[0])
   const post = useCallback((body) => api.post('/certificates/issue', body), [])

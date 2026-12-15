@@ -143,7 +143,7 @@ export default function StudentCatalog({ compact = false }) {
       {(data.plans || []).length > 0 && (
         <ul className="grid gap-3 md:grid-cols-2">
           {data.plans.map((p) => <PlanCard key={p.id} p={p} busy={busyId === `plan-${p.id}`}
-            onSubscribe={() => subscribe(p)} onPay={() => setPayFor({ plan: p })} onCode={() => setCodeFor({ title: planLabel(p) })} />)}
+            onSubscribe={() => subscribe(p)} onPay={() => setPayFor({ plan: p })} onCode={() => setCodeFor({ title: planLabel(p), plan: true })} />)}
         </ul>
       )}
 

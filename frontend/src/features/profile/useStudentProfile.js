@@ -17,9 +17,11 @@ export function useStudentProfile(routeId) {
   const [grades, setGrades] = useState(null)
   const [loading, setLoading] = useState(true)
   const [attempt, setAttempt] = useState(0)
+  const [failure, setFailure] = useState(null) // 'forbidden' | 'missing' | 'error'
 
   useEffect(() => {
     setLoading(true)
+    setFailure(null)
     setTimelinePage(0)
     const load = async () => {
       let target = routeId
@@ -38,7 +40,11 @@ export function useStudentProfile(routeId) {
       setTimelineTotalPages(t.data.totalPages)
       setGrades(g.data)
     }
-    load().catch(() => setDetail(null)).finally(() => setLoading(false))
+    load().catch((e) => {
+      const status = e?.response?.status
+      setDetail(null)
+      setFailure(status === 403 ? 'forbidden' : status === 404 ? 'missing' : 'error')
+    }).finally(() => setLoading(false))
   }, [routeId, attempt])
 
   const loadMoreTimeline = async () => {
@@ -59,7 +65,7 @@ export function useStudentProfile(routeId) {
   }, [resolvedId])
 
   return {
-    resolvedId, detail, grades, timeline, loading, loadingMore,
+    resolvedId, detail, failure, grades, timeline, loading, loadingMore,
     hasMoreTimeline: timelinePage + 1 < timelineTotalPages,
     loadMoreTimeline, reloadGrades, retry: () => setAttempt((n) => n + 1),
   }

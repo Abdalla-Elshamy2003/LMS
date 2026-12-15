@@ -27,7 +27,14 @@ export default function SubmitHomeworkModal({ assignment, onClose }) {
       for (let i = 0; i < files.length; i++) {
         const f = files[i]; if (done.some(u => u.local === f)) continue
         const fd = new FormData(); fd.append('file', f); fd.append('folder', 'submissions')
-        const up = await api.post('/files/upload', fd, { onUploadProgress: e => setProgress(`رفع ${i + 1} من ${files.length} · ${Math.round(e.loaded / (e.total || e.loaded) * 100)}٪`) })
+        let up
+        try {
+          up = await api.post('/files/upload', fd, { onUploadProgress: e => setProgress(`رفع ${i + 1} من ${files.length} · ${Math.round(e.loaded / (e.total || e.loaded) * 100)}٪`) })
+        } catch (e) {
+          // Say which file the server refused, so the student removes that one instead of guessing.
+          const message = `الملف «${f.name}» اترفض: ${apiErrorMessage(e, 'تعذّر رفعه')} — شيله بعلامة ✕ وجرّب تاني.`
+          throw Object.assign(new Error(message), { response: { data: { message } } })
+        }
         done.push({ fileKey: up.data.fileKey, name: f.name, size: f.size, local: f }); setUploaded([...done])
       }
       setProgress('جارٍ تأكيد التسليم...')

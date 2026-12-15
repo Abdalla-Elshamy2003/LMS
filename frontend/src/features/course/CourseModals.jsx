@@ -42,7 +42,7 @@ function UnitForm({ heading, initial = '', placeholder, fallback, canSave, onSub
 }
 
 export function AddModule({ courseId, onClose, onSaved }) {
-  return <UnitForm heading="وحدة جديدة" placeholder="الوحدة الأولى: الجبر" fallback="تعذّر حفظ الوحدة" canSave={(t) => !!t} onClose={onClose}
+  return <UnitForm heading="وحدة جديدة" placeholder="مثال: الجبر" fallback="تعذّر حفظ الوحدة" canSave={(t) => !!t} onClose={onClose}
     onSubmit={async (title) => { await api.post(`/courses/${courseId}/modules`, { title }); onSaved() }} />
 }
 

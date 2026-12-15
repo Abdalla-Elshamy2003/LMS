@@ -17,23 +17,22 @@ const a4 = (orientation) => new jsPDF({ orientation, unit: 'mm', format: 'a4' })
 export async function exportElementToPdf(element, filename = 'report.pdf') {
   if (!element) return
   const canvas = await capture(element, 2)
-  const imgData = canvas.toDataURL('image/png')
 
   const pdf = a4('portrait')
   const pageWidth = pdf.internal.pageSize.getWidth()
   const pageHeight = pdf.internal.pageSize.getHeight()
-  const imgHeight = (canvas.height * pageWidth) / canvas.width
-
-  let heightLeft = imgHeight
-  let position = 0
-  pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight)
-  heightLeft -= pageHeight
-
-  while (heightLeft > 0) {
-    position = heightLeft - imgHeight
-    pdf.addPage()
-    pdf.addImage(imgData, 'PNG', 0, position, pageWidth, imgHeight)
-    heightLeft -= pageHeight
+  // Cut the picture into one slice per page and store each slice as a JPEG: the whole PNG on every page made a
+  // one-page report ~18 MB, far too big to send to a parent.
+  const slicePx = Math.floor((pageHeight * canvas.width) / pageWidth)
+  for (let top = 0, page = 0; top < canvas.height; top += slicePx, page++) {
+    const h = Math.min(slicePx, canvas.height - top)
+    const slice = document.createElement('canvas')
+    slice.width = canvas.width; slice.height = h
+    const ctx = slice.getContext('2d')
+    ctx.fillStyle = colors.board.DEFAULT; ctx.fillRect(0, 0, slice.width, h)
+    ctx.drawImage(canvas, 0, top, canvas.width, h, 0, 0, canvas.width, h)
+    if (page > 0) pdf.addPage()
+    pdf.addImage(slice.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, pageWidth, (h * pageWidth) / canvas.width, undefined, 'FAST')
   }
 
   pdf.save(filename)
@@ -49,6 +48,6 @@ export async function exportElementToPdfLandscape(element, filename = 'certifica
   const ratio = Math.min(pageWidth / canvas.width, pageHeight / canvas.height)
   const w = canvas.width * ratio
   const h = canvas.height * ratio
-  pdf.addImage(canvas.toDataURL('image/png'), 'PNG', (pageWidth - w) / 2, (pageHeight - h) / 2, w, h)
+  pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', (pageWidth - w) / 2, (pageHeight - h) / 2, w, h, undefined, 'FAST')
   pdf.save(filename)
 }

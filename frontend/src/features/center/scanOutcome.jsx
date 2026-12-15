@@ -16,7 +16,7 @@ export function FeeControls({ result, onPaid }) {
   }
   return (
     <>
-      <span className="chip min-h-[44px] bg-emerald-50 px-4 text-sm text-emerald-800"><CheckCircle2 size={16} aria-hidden="true" /> دفع <Money value={result.amount} /></span>
+      <span className="chip min-h-[44px] bg-emerald-50 px-4 text-sm text-emerald-800"><CheckCircle2 size={16} aria-hidden="true" /> اتدفع <Money value={result.amount} /></span>
       <button type="button" onClick={() => onPaid(false)} className="btn-ghost">لسه مدفعش</button>
     </>
   )

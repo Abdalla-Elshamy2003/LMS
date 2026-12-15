@@ -18,7 +18,7 @@ const entryClass = 'btn-primary min-h-[44px] whitespace-nowrap px-4 text-xs sm:p
 /** A teacher's own public page: who they are, their prices by year, their courses and videos, and the way in. */
 export default function TeacherLanding() {
   const { slug } = useParams()
-  const { data, error, reload, asStudent, mine, seat, joining, joinError, clearJoinError, enter } = useTeacherLanding(slug)
+  const { data, error, status, reload, asStudent, mine, seat, joining, joinError, clearJoinError, enter } = useTeacherLanding(slug)
   const [lesson, setLesson] = useState(null)
   const [poster, setPoster] = useState(null)
   const p = data?.profile
@@ -33,7 +33,16 @@ export default function TeacherLanding() {
     return (
       <div className="board grid min-h-screen place-items-center px-5" dir="rtl">
         {error
-          ? <div className="text-center"><ErrorState message="صفحة المدرس غير متاحة حالياً. حاول مرة أخرى لاحقاً." onRetry={reload} /><Link to="/login" className="btn-ghost">دخول الإدارة</Link></div>
+          ? status === 404
+            // A wrong or retired link: retrying can't help, so say so and point somewhere useful.
+            ? (
+              <div className="max-w-md text-center">
+                <h1 className="text-2xl font-extrabold text-ink-900">مفيش مدرس بالرابط ده</h1>
+                <p className="mt-3 leading-8 text-ink-600">ممكن الرابط اتكتب غلط، أو المدرس غيّر رابط صفحته أو قفلها. اطلب الرابط الصح من المدرس، أو ادخل على حسابك لو مشترك.</p>
+                <div className="mt-6 flex flex-wrap justify-center gap-3"><Link to="/" className="btn-primary">الصفحة الرئيسية</Link><Link to="/login" className="btn-ghost">تسجيل الدخول</Link></div>
+              </div>
+            )
+            : <div className="text-center"><ErrorState message="صفحة المدرس غير متاحة حالياً. حاول مرة أخرى لاحقاً." onRetry={reload} /><Link to="/login" className="btn-ghost">دخول الإدارة</Link></div>
           : <div className="text-center"><PageLoader /><p className="text-ink-600">بنجهّز لك مساحة التعلّم…</p></div>}
       </div>
     )

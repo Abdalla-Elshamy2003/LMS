@@ -73,7 +73,7 @@ export default function SupportCenter() {
                 </div>
               ) : (
                 <div className="grid gap-5 lg:grid-cols-[340px_1fr]">
-                  <CaseList cases={filtered} selectedId={selected?.id} onSelect={setSelectedId} />
+                  <CaseList cases={filtered} selectedId={selected?.id} onSelect={setSelectedId} staff={canHandle} />
                   {selected && (
                     <CaseThread key={selected.id} item={selected} userId={user.id} canHandle={canHandle} pending={pending}
                       reply={reply} onReplyChange={setReply}

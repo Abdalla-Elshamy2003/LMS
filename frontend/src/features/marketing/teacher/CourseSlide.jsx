@@ -48,7 +48,7 @@ export default function CourseSlide({ course: c, index, plans, subject, login, e
       </Link>
       <div className="flex flex-1 flex-col p-5">
         <p className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-ink-600">
-          <span>{c.isVideo ? 'درس بالفيديو' : art && c.year ? `${subject} · ${c.year}` : subject}</span>
+          <span>{c.isVideo ? 'درس بالفيديو' : art && c.year ? `${c.subject || subject} · ${c.year}` : (c.subject || subject)}</span>
           {sample && <Tag tone="warning">نموذج تجريبي</Tag>}
         </p>
         <h3 className="mt-2 text-xl font-bold leading-snug text-ink-900">{c.title}</h3>

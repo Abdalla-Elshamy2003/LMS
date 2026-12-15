@@ -10,7 +10,7 @@ import PageHero from '../components/shell/PageHero'
 
 export default function Campaigns() {
   const campaigns = useResource('/communication/announcements')
-  const courses = useResource('/courses', { initial: [] })
+  const courses = useResource('/courses?editable=true', { initial: [] })
   const [form, setForm] = useState(blankCampaign)
 
   const replaceCourse = (course) => courses.setData((list) => list.map((c) => (c.id === course.id ? course : c)))

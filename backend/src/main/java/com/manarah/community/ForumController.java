@@ -44,4 +44,14 @@ public class ForumController {
     public TopicView toggleLike(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
         return service.toggleLike(actor, id);
     }
+
+    @DeleteMapping("/topics/{id}")
+    public void deleteTopic(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
+        service.deleteTopic(actor, id);
+    }
+
+    @DeleteMapping("/topics/{id}/replies/{replyId}")
+    public void deleteReply(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @PathVariable Long replyId) {
+        service.deleteReply(actor, id, replyId);
+    }
 }

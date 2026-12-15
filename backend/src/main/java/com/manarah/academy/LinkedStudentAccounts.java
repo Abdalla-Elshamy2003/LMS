@@ -180,6 +180,7 @@ public class LinkedStudentAccounts {
     public Session join(UserPrincipal actor, String slug, Long courseId) {
         if (actor.getRole() != Role.STUDENT) throw new ForbiddenException("الانضمام لمدرس متاح لحسابات الطلاب فقط");
         var academy = academies.findBySlug(Objects.toString(slug, "")).filter(TeacherAcademy::isPublished)
+                .filter(a -> users.findById(a.getTeacherId() != null ? a.getTeacherId() : -1L).map(t -> t.getBlockedAt() == null).orElse(true))
                 .orElseThrow(() -> new NotFoundException("صفحة المدرس غير متاحة"));
         User me = users.findById(actor.getId()).orElseThrow(() -> new UnauthorizedException("الجلسة غير صالحة"));
         User owner = owner(me);

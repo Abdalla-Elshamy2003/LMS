@@ -62,8 +62,8 @@ public class ForumService {
         t.setCourseId(req.courseId());
         t.setAuthorUserId(actor.getId());
         t.setAuthorName(actor.getFullName());
-        t.setTitle(req.title().trim());
-        t.setBody(req.body().trim());
+        t.setTitle(limited(req.title(), 200, "عنوان الموضوع"));
+        t.setBody(limited(req.body(), 5000, "تفاصيل الموضوع"));
         topics.save(t);
         return toView(t, actor);
     }
@@ -77,7 +77,7 @@ public class ForumService {
         r.setTopicId(topicId);
         r.setAuthorUserId(actor.getId());
         r.setAuthorName(actor.getFullName());
-        r.setBody(req.body().trim());
+        r.setBody(limited(req.body(), 3000, "الرد"));
         replies.save(r);
         t.setReplyCount(t.getReplyCount() + 1);
         t.setLastActivityAt(Instant.now());
@@ -104,6 +104,50 @@ public class ForumService {
         }
         topics.save(t);
         return toView(t, actor);
+    }
+
+    /** Removes a topic with its replies and likes: its author can take it back, staff can moderate. */
+    @Transactional
+    public void deleteTopic(UserPrincipal actor, Long topicId) {
+        Long tenantId = TenantContext.require();
+        ForumTopic t = topics.findByTenantIdAndId(tenantId, topicId).orElseThrow(() -> NotFoundException.of("الموضوع", topicId));
+        requireOwnerOrModerator(actor, t.getAuthorUserId(), "تقدر تمسح مواضيعك انت بس");
+        replies.deleteAll(replies.findByTenantIdAndTopicIdOrderByCreatedAtAsc(tenantId, topicId));
+        likes.deleteAll(likes.findByTenantIdAndTopicId(tenantId, topicId));
+        topics.delete(t);
+    }
+
+    /** Removes one reply (its author or staff) and keeps the topic's reply count true. */
+    @Transactional
+    public void deleteReply(UserPrincipal actor, Long topicId, Long replyId) {
+        Long tenantId = TenantContext.require();
+        ForumTopic t = topics.findByTenantIdAndId(tenantId, topicId).orElseThrow(() -> NotFoundException.of("الموضوع", topicId));
+        ForumReply r = replies.findById(replyId).filter(x -> tenantId.equals(x.getTenantId()) && topicId.equals(x.getTopicId()))
+                .orElseThrow(() -> NotFoundException.of("الرد", replyId));
+        requireOwnerOrModerator(actor, r.getAuthorUserId(), "تقدر تمسح ردودك انت بس");
+        replies.delete(r);
+        t.setReplyCount(Math.max(0, t.getReplyCount() - 1));
+        topics.save(t);
+    }
+
+    private static final java.util.Set<com.manarah.identity.domain.Role> MODERATORS = java.util.EnumSet.of(
+            com.manarah.identity.domain.Role.SUPER_ADMIN, com.manarah.identity.domain.Role.BRANCH_ADMIN,
+            com.manarah.identity.domain.Role.ACADEMIC_MANAGER, com.manarah.identity.domain.Role.TEACHER,
+            com.manarah.identity.domain.Role.ASSISTANT, com.manarah.identity.domain.Role.CENTER_ADMIN,
+            com.manarah.identity.domain.Role.CONTENT_MANAGER);
+
+    static boolean canModerate(UserPrincipal actor) { return actor != null && MODERATORS.contains(actor.getRole()); }
+
+    private static void requireOwnerOrModerator(UserPrincipal actor, Long authorId, String message) {
+        if (actor.getId().equals(authorId) || canModerate(actor)) return;
+        throw new org.springframework.security.access.AccessDeniedException(message);
+    }
+
+    private static String limited(String value, int max, String field) {
+        String v = value == null ? "" : value.trim();
+        if (v.isEmpty()) throw new com.manarah.common.exception.ApiExceptions.BadRequestException("اكتب " + field);
+        if (v.length() > max) throw new com.manarah.common.exception.ApiExceptions.BadRequestException(field + " طويل — الحد " + max + " حرف");
+        return v;
     }
 
     private TopicView toView(ForumTopic t, UserPrincipal actor) {
