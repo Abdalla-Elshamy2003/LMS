@@ -51,6 +51,7 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
             new Rule("POST", "/api/public/checkout", 20, Duration.ofMinutes(15)),
             new Rule("POST", "/api/public/redeem-code", 10, Duration.ofMinutes(15)),
             new Rule("POST", "/api/public/contact", 5, Duration.ofMinutes(15)),
+            new Rule("POST", "/api/public/platform/applications", 5, Duration.ofMinutes(15)),
             // Student QR verification: a real scan is one request; this only stops token guessing/scraping.
             new Rule("GET", "/api/public/students/verify/", true, 60, Duration.ofMinutes(5)),
             // A center student's card page and its book reservations: same idea, the token is the key.
@@ -71,7 +72,14 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
                 .filter(r -> r.matches(request.getMethod(), request.getRequestURI()))
                 .findFirst().orElse(null);
 
-        if (rule != null && !allow(rule, clientIp(request))) {
+        Boolean allowed = rule == null ? Boolean.TRUE : allow(rule, clientIp(request));
+        if (allowed == null) {
+            response.setStatus(503);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"status\":503,\"error\":\"Service Unavailable\",\"message\":\"Application submission temporarily unavailable\"}");
+            return;
+        }
+        if (!allowed) {
             response.setStatus(429);
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write("{\"status\":429,\"error\":\"Too Many Requests\",\"message\":\"محاولات كثيرة. حاول مرة أخرى بعد قليل\"}");
@@ -80,18 +88,23 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    private boolean allow(Rule rule, String ip) {
+    private Boolean allow(Rule rule, String ip) {
         // The method is part of the key: a page view and a reservation on the same path prefix count separately.
         String key = KEY_PREFIX + rule.method() + ":" + rule.path() + ":" + ip;
+        boolean applicationSubmission = rule.method().equals("POST")
+                && rule.path().equals("/api/public/platform/applications");
         try {
             Long count = redis.opsForValue().increment(key);
             if (count != null && count == 1L) {
-                redis.expire(key, rule.window());
+                Boolean expirySet = redis.expire(key, rule.window());
+                if (applicationSubmission && !Boolean.TRUE.equals(expirySet)) return null;
             }
+            if (applicationSubmission && count == null) return null;
             return count == null || count <= rule.maxRequests();
         } catch (DataAccessException e) {
-            log.warn("Public endpoint rate limiter unavailable (Redis), failing open: {}", e.getMessage());
-            return true;
+            log.warn("Public endpoint rate limiter unavailable (Redis), {}: {}",
+                    applicationSubmission ? "application submission denied" : "failing open", e.getMessage());
+            return applicationSubmission ? null : true;
         }
     }
 
