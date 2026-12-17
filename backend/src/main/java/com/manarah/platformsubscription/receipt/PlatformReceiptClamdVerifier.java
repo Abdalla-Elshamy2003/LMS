@@ -52,6 +52,16 @@ public final class PlatformReceiptClamdVerifier implements ResultVerifier {
         return new Result(outcome,request.attemptId(),observed,settings.serverName(),engine,signatures,t);
     }
     Instant now(){return Objects.requireNonNull(settings.trustedTime().get());}
+    /** Export metadata only after this process's verifier accepts its own opaque record.
+     * This is not transferable authorization; only the independent service may persist it. */
+    public Binding binding(Request request,Result result) {
+        if(!verify(request,result))throw new SecurityException("Unverified scanner binding");
+        Transcript t=result.transcript();
+        if(t.outcome!=Outcome.CLEAN && t.outcome!=Outcome.INFECTED)throw new SecurityException("No conclusive binding");
+        return new Binding(t.peer,t.nonce,t.before,t.after,t.completedAt,t.digest);
+    }
+    public record Binding(String peer,String localSession,Freshness before,Freshness after,
+                          Instant completedAt,String transcriptDigest) {}
     boolean fresh(Freshness evidence,Context context,Instant now) {
         if(evidence==null || !context.equals(evidence.context()) || !digest(evidence.evidenceSha256())
                 || evidence.databasePublishedAt()==null || evidence.observedAt()==null)return false;
@@ -84,8 +94,7 @@ public final class PlatformReceiptClamdVerifier implements ResultVerifier {
         return settings.peerCertificateSha256().equals(t.peer) && request.originalBytes().length==t.count
                 && request.expectedSha256().equals(t.observed) && t.replies.size()==4
                 && "PONG".equals(t.replies.get(1)) && Objects.equals(t.replies.get(2),t.replies.get(4))
-                && (t.outcome==Outcome.CLEAN ? "stream: OK".equals(t.replies.get(3))
-                    : t.replies.getOrDefault(3,"").matches("stream: [A-Za-z0-9_.() -]{1,180} FOUND"))
+                && PlatformReceiptClamdClassification.classify(t.replies.get(3))==t.outcome
                 && fresh(t.before,context,now) && fresh(t.after,context,now)
                 && !t.after.observedAt().isBefore(t.before.observedAt())
                 && t.before.databasePublishedAt().equals(t.after.databasePublishedAt());

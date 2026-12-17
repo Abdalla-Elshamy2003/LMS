@@ -19,6 +19,7 @@ public final class PlatformReceiptClamdScanner implements PlatformReceiptScanner
     public PlatformReceiptClamdScanner(PlatformReceiptClamdSettings settings,PlatformReceiptClamdVerifier verifier) {
         this.settings=Objects.requireNonNull(settings);this.verifier=Objects.requireNonNull(verifier);
     }
+    String identity(){return settings.serverName();}
     @Override public Result scan(Request request) throws Exception {
         byte[] bytes=request.originalBytes();
         if(!PlatformReceiptFingerprint.hash(bytes).equals(request.expectedSha256()))return failure(request,Outcome.INTEGRITY_FAILURE);
@@ -84,9 +85,12 @@ public final class PlatformReceiptClamdScanner implements PlatformReceiptScanner
                         writeDeadline(phaseEnd,end);command(output,"IDSESSION");command(output,"PING");command(output,"VERSION");output.flush();phaseEnd.set(end);
                         first.get(remaining(end),TimeUnit.NANOSECONDS);
                         if(!"PONG".equals(replies.get(1)))throw new IOException("Invalid liveness response");
-                        String[] version=version(replies.get(2));String nonce=UUID.randomUUID().toString();
+                        String[] version=version(replies.get(2));
+                        String sessionReference=hash(session.getId());
+                        // Local correlation only; clamd does not acknowledge this nonce.
+                        String nonce="local:"+UUID.randomUUID()+":"+sessionReference;
                         Context context=new Context(peerPin,version[0],version[1],nonce);
-                        Freshness before=freshness(reader,context,end);
+                        Freshness before=freshness(reader,context,replies.get(2),sessionReference,end);
                         if(!verifier.fresh(before,context,trustedNow(reader,end)))return failure(request,Outcome.UNKNOWN_FAILURE);
                         MessageDigest digest=MessageDigest.getInstance("SHA-256");long count=0;
                         writeDeadline(phaseEnd,end);issued.set(3);command(output,"INSTREAM");
@@ -99,11 +103,9 @@ public final class PlatformReceiptClamdScanner implements PlatformReceiptScanner
                         streamFinished.set(true);data.writeInt(0);issued.set(4);command(output,"VERSION");command(output,"END");output.flush();phaseEnd.set(end);
                         completion.get(remaining(end),TimeUnit.NANOSECONDS);
                         if(!Objects.equals(replies.get(2),replies.get(4)))return failure(request,Outcome.UNKNOWN_FAILURE);
-                        Outcome outcome;
-                        if("stream: OK".equals(replies.get(3)))outcome=Outcome.CLEAN;
-                        else if(replies.get(3).matches("stream: [A-Za-z0-9_.() -]{1,180} FOUND"))outcome=Outcome.INFECTED;
-                        else return failure(request,Outcome.UNKNOWN_FAILURE);
-                        Freshness after=freshness(reader,context,end);
+                        Outcome outcome=PlatformReceiptClamdClassification.classify(replies.get(3));
+                        if(outcome==Outcome.UNKNOWN_FAILURE)return failure(request,outcome);
+                        Freshness after=freshness(reader,context,replies.get(4),sessionReference,end);
                         String observed=HexFormat.of().formatHex(digest.digest());
                         if(count!=bytes.length || !observed.equals(request.expectedSha256()))return failure(request,Outcome.INTEGRITY_FAILURE);
                         if(caller.isInterrupted() || System.nanoTime()>=end)throw new InterruptedException();
@@ -117,8 +119,8 @@ public final class PlatformReceiptClamdScanner implements PlatformReceiptScanner
         catch(Exception untrusted){if(caller.isInterrupted())throw new InterruptedException();return failure(request,Outcome.UNKNOWN_FAILURE);}
         finally {timer.shutdownNow();reader.shutdownNow();}
     }
-    private Freshness freshness(ExecutorService executor,Context context,long end)throws Exception {
-        var call=executor.submit(()->settings.loadedSignatures().verify(context));
+    private Freshness freshness(ExecutorService executor,Context context,String fullVersion,String sessionReference,long end)throws Exception {
+        var call=executor.submit(()->settings.loadedSignatures().verify(context,fullVersion,sessionReference));
         try{return call.get(remaining(end),TimeUnit.NANOSECONDS);}finally{call.cancel(true);}
     }
     private java.time.Instant trustedNow(ExecutorService executor,long end)throws Exception {

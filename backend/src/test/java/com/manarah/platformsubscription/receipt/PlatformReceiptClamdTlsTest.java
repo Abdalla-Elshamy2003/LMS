@@ -96,7 +96,14 @@ class PlatformReceiptClamdTlsTest {
                     mode.equals("client-pin")?"0".repeat(64):c.clientPin,
                     mode.equals("no-client")?c.noClient:mode.equals("untrusted")?c.untrusted:c.clientContext,
                     Duration.ofSeconds(1),Duration.ofMillis(400),Duration.ofMillis(500),Duration.ofMillis(500),Duration.ofSeconds(3),
-                    clock,ctx->freshness.apply(new Freshness(ctx,publishedAt,Instant.now(),"a".repeat(64))));
+                    clock,new LoadedSignatures(){
+                        public Freshness verify(Context ctx){throw new SecurityException("Full observation required");}
+                        public Freshness verify(Context ctx,String fullVersion,String localSession){
+                            if(!fullVersion.startsWith("ClamAV ") || !localSession.matches("[a-f0-9]{64}")
+                                    || !ctx.sessionNonce().endsWith(":"+localSession))throw new SecurityException("Missing channel metadata");
+                            return freshness.apply(new Freshness(ctx,publishedAt,Instant.now(),"a".repeat(64)));
+                        }
+                    });
             verifier=new PlatformReceiptClamdVerifier(settings);scanner=new PlatformReceiptClamdScanner(settings,verifier);
             executor.submit(()->{for(int n=0;n<connections;n++)try(Socket socket=server.accept()) {
                 accepted=socket;socket.setSoTimeout(2000);
@@ -126,6 +133,7 @@ class PlatformReceiptClamdTlsTest {
             if(mode.equals("duplicate-version")){reply(output,"4: ClamAV 1.4.0/12345/synthetic date");return;}
             String verdict=mode.equals("infected") || (!mode.equals("always-clean") && bytes.toString(StandardCharsets.US_ASCII).contains("EICAR-STANDARD"))?"Synthetic.Control FOUND":"OK";
             if(mode.equals("error"))verdict="size limit exceeded. ERROR";
+            if(mode.startsWith("found:"))verdict=mode.substring(6)+" FOUND";
             reply(output,"3: stream: "+verdict);
             if(mode.equals("trailing"))reply(output,"3: stream: OK");
         }

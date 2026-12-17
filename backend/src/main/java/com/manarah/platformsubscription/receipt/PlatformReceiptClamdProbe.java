@@ -12,7 +12,8 @@ public final class PlatformReceiptClamdProbe {
     private final PlatformReceiptScanner scanner;
     private final PlatformReceiptClamdVerifier verifier;
     private final AtomicReference<Observation> latest=new AtomicReference<>();
-    private record Observation(String scanner,UUID episode,String digest,Request negative,Result clean,Request positive,Result infected) {}
+    private record Observation(String scanner,UUID episode,String digest,Request negative,Result clean,Request positive,Result infected,
+                               boolean recovered,java.time.Instant observedAt) {}
     public record Report(boolean recovered,String evidenceDigest) {
         @Override public String toString(){return "ClamdProbe[recovered="+recovered+"]";}
     }
@@ -28,21 +29,40 @@ public final class PlatformReceiptClamdProbe {
                     || !verifier.verify(negative,clean) || !verifier.verify(positive,infected)
                     || !Objects.equals(clean.scannerIdentity(),infected.scannerIdentity())
                     || !Objects.equals(clean.engineVersion(),infected.engineVersion())
-                    || !Objects.equals(clean.signatureVersion(),infected.signatureVersion()))return new Report(false,null);
+                    || !Objects.equals(clean.signatureVersion(),infected.signatureVersion())) {
+                // Dedicated, paired health controls, never an individual receipt timeout.
+                // No raw replies/errors enter the canonical local failure record.
+                var time=verifier.now();
+                String failure=PlatformReceiptFingerprint.hash(("LOCAL_PROBE_FAILURE_V1:"+UUID.randomUUID()+":"+
+                        ((PlatformReceiptClamdScanner)scanner).identity()+":"+outageEpisode+":"+time+":"+
+                        negative.attemptId()+":"+clean.outcome()+":"+positive.attemptId()+":"+infected.outcome())
+                        .getBytes(StandardCharsets.US_ASCII));
+                latest.set(new Observation(((PlatformReceiptClamdScanner)scanner).identity(),outageEpisode,failure,
+                        negative,clean,positive,infected,false,time));
+                return new Report(false,failure);
+            }
             String digest=PlatformReceiptFingerprint.hash(("LOCAL_PROBE_V1:"+outageEpisode+":"+
                     clean.transcript().digest()+":"+infected.transcript().digest()).getBytes(StandardCharsets.US_ASCII));
-            latest.set(new Observation(clean.scannerIdentity(),outageEpisode,digest,negative,clean,positive,infected));
+            latest.set(new Observation(clean.scannerIdentity(),outageEpisode,digest,negative,clean,positive,infected,true,verifier.now()));
             return new Report(true,digest);
         } catch(InterruptedException cancelled){Thread.currentThread().interrupt();return new Report(false,null);}
         catch(Exception untrusted){return new Report(false,null);}
     }
     /** One-use, episode-bound recovery evidence. Failed persistence requires a fresh probe. */
     public PlatformReceiptMonitor.ObservationVerifier recoveryVerifier() {
+        var observations=observationVerifier();
+        return (scanner,recovered,episode,evidence)->recovered && observations.verify(scanner,true,episode,evidence);
+    }
+    /** Local failure evidence may open/continue an outage; only independent paired successes recover it. */
+    public PlatformReceiptMonitor.ObservationVerifier observationVerifier() {
         return (scanner,recovered,episode,evidence)->{
             Observation o=latest.get();
-            return recovered && o!=null && episode!=null && episode.equals(o.episode()) && o.scanner().equals(scanner)
+            var now=verifier.now();
+            return o!=null && recovered==o.recovered() && (!recovered || episode!=null)
+                    && Objects.equals(episode,o.episode()) && o.scanner().equals(scanner)
+                    && !o.observedAt().isBefore(now.minusSeconds(300)) && !o.observedAt().isAfter(now.plusSeconds(300))
                     && evidence!=null && HexFormat.of().formatHex(evidence).equals(o.digest())
-                    && verifier.verify(o.negative(),o.clean()) && verifier.verify(o.positive(),o.infected())
+                    && (!recovered || (verifier.verify(o.negative(),o.clean()) && verifier.verify(o.positive(),o.infected())))
                     && latest.compareAndSet(o,null);
         };
     }

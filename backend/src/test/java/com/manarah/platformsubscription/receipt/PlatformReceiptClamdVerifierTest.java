@@ -60,6 +60,18 @@ class PlatformReceiptClamdVerifierTest {
             assertThat(h.verifier.fresh(new Freshness(c,now.plusSeconds(300).plusNanos(1),now,"a".repeat(64)),c,now)).isFalse();
         }
     }
+    @ParameterizedTest @ValueSource(strings={"MaxFileSize","MaxScanSize","MaxFiles","MaxScanTime","MaxRecursion"})
+    void localRecordCannotMisclassifyKnownLimitAsInfection(String suffix)throws Exception {
+        try(var h=new Harness(credentials,"normal",0)) {
+            var q=request(new byte[]{1});var now=Instant.now();String nonce="local:test";
+            var context=new Context(credentials.serverPin,"1.5.5","12345",nonce);
+            var fresh=new Freshness(context,now.minusSeconds(1),now,"a".repeat(64));
+            var replies=Map.of(1,"PONG",2,"ClamAV 1.5.5/12345/date",3,"stream: Heuristics.Limits.Exceeded."+suffix+" FOUND",4,"ClamAV 1.5.5/12345/date");
+            var r=h.verifier.record(q,Outcome.INFECTED,q.expectedSha256(),1,credentials.serverPin,nonce,"1.5.5","12345",replies,fresh,fresh,now);
+            assertThat(h.verifier.verifyAt(q,r,now)).isFalse();
+            assertThatThrownBy(()->h.verifier.binding(q,r)).isInstanceOf(SecurityException.class);
+        }
+    }
     @Test void onlyLocallyObservedConnectFailureGetsBoundedRetries()throws Exception {
         try(var h=new Harness(credentials,"normal",0)) {
             h.server.close();Request q=request(new byte[]{1});Result r=h.scanner.scan(q);

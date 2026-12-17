@@ -15,7 +15,15 @@ public record PlatformReceiptClamdSettings(InetAddress address, int port, String
     /** Trusted deployment boundary: must attest the actually loaded database on this peer and session,
      * not an updater file, VERSION date, service availability, or cached unrelated observation.
      * Called before and after scanning; implementations must be bounded and cancellation aware. */
-    public interface LoadedSignatures { Freshness verify(Context context) throws Exception; }
+    public interface LoadedSignatures {
+        Freshness verify(Context context) throws Exception;
+        /** Full authenticated VERSION metadata plus a local TLS session reference. Neither the
+         * local nonce nor the session reference is a challenge acknowledged by clamd.
+         * Implementations must bind these observations to independently verified loaded state. */
+        default Freshness verify(Context context, String versionResponse, String localTlsSessionSha256) throws Exception {
+            throw new SecurityException("Loaded-state correlation implementation required");
+        }
+    }
     public record Context(String peerPin, String engine, String signatures, String sessionNonce) {}
     public record Freshness(Context context, Instant databasePublishedAt, Instant observedAt,
                             String evidenceSha256) {}

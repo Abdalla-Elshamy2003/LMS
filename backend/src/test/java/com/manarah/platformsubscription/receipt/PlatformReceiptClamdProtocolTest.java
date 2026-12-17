@@ -55,6 +55,23 @@ class PlatformReceiptClamdProtocolTest {
         var bytes=new ByteArrayOutputStream();PlatformReceiptClamdScanner.command(bytes,"INSTREAM");
         assertThat(bytes.toByteArray()).containsExactly("zINSTREAM\0".getBytes(StandardCharsets.US_ASCII));
     }
+    @ParameterizedTest @ValueSource(strings={"MaxFileSize","MaxScanSize","MaxFiles","MaxScanTime","MaxRecursion"})
+    void pinnedEngineLimitAlertsNeverAuthorizeInfection(String suffix)throws Exception {
+        try(var h=new Harness(credentials,"found:Heuristics.Limits.Exceeded."+suffix,1)) {
+            var q=request(new byte[]{1});var r=h.scanner.scan(q);
+            assertThat(r.outcome()).isEqualTo(Outcome.UNKNOWN_FAILURE);
+            assertThat(r.transcript()).isNull();
+            var decision=new PlatformReceiptScanPolicy(h.verifier).evaluate(q,r,1,Instant.now(),0);
+            assertThat(decision.verifiedVerdict()).isFalse();assertThat(decision.retryAt()).isNull();
+        }
+    }
+    @ParameterizedTest @ValueSource(strings={"Win.Test.Eicar_HDB-1","Heuristics.Encrypted.Zip","Heuristics.Limits.Exceeded.MaxFiles.Other"})
+    void infectionAndOtherHeuristicsAreNotExcluded(String name)throws Exception {
+        try(var h=new Harness(credentials,"found:"+name,1)) {
+            var q=request(new byte[]{1});var r=h.scanner.scan(q);
+            assertThat(r.outcome()).isEqualTo(Outcome.INFECTED);assertThat(h.verifier.verify(q,r)).isTrue();
+        }
+    }
     @Test void cancellationClosesAnOutstandingExchange()throws Exception {
         try(var h=new Harness(credentials,"read-stall",1);var executor=Executors.newSingleThreadExecutor()) {
             var call=executor.submit(()->h.scanner.scan(request(new byte[]{1})));
