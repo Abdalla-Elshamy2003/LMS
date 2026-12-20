@@ -14,12 +14,18 @@ public final class PlatformReceiptBoundaryFilter extends OncePerRequestFilter {
     private final TrustedClientIpResolver ips;
     private final PlatformReceiptRateLimiter limits;
     private final PlatformReceiptErrorWriter errors;
-    public PlatformReceiptBoundaryFilter(PlatformApplicationAccessService access, TrustedClientIpResolver ips, PlatformReceiptRateLimiter limits, PlatformReceiptErrorWriter errors) {
-        this.access = access; this.ips = ips; this.limits = limits; this.errors = errors;
+    private final PlatformApplicationTrackingRateLimiter trackingLimits;
+    public PlatformReceiptBoundaryFilter(PlatformApplicationAccessService access, TrustedClientIpResolver ips, PlatformReceiptRateLimiter limits, PlatformReceiptErrorWriter errors, PlatformApplicationTrackingRateLimiter trackingLimits) {
+        this.access = access; this.ips = ips; this.limits = limits; this.errors = errors; this.trackingLimits = trackingLimits;
     }
     @Override protected boolean shouldNotFilter(HttpServletRequest r) { return !PlatformReceiptRequestMatcher.INSTANCE.matches(r); }
     @Override protected void doFilterInternal(HttpServletRequest r, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
         response.setHeader("Cache-Control", "no-store");
+        String trackingRef = PlatformApplicationTrackingRoutes.reference(r);
+        if (trackingRef != null) {
+            tracking(r, response, chain, trackingRef);
+            return;
+        }
         try {
             if ("OPTIONS".equals(r.getMethod())) { chain.doFilter(r, response); return; }
             if (!"POST".equals(r.getMethod())) throw new PlatformReceiptException(405, "METHOD_NOT_ALLOWED");
@@ -31,6 +37,31 @@ public final class PlatformReceiptBoundaryFilter extends OncePerRequestFilter {
             r.setAttribute(PlatformApplicationAccess.ATTRIBUTE, credential);
             chain.doFilter(r, response);
         } catch (PlatformReceiptException e) { errors.write(response, e); }
+        finally { r.removeAttribute(PlatformApplicationAccess.ATTRIBUTE); }
+    }
+
+    private void tracking(HttpServletRequest r, HttpServletResponse response, FilterChain chain, String ref) throws IOException, ServletException {
+        PlatformApplicationTrackingRoutes.headers(response);
+        try {
+            if ("OPTIONS".equals(r.getMethod())) { chain.doFilter(r, response); return; }
+            if (!"GET".equals(r.getMethod())) throw new PlatformReceiptException(405, "TRACKING_METHOD_NOT_ALLOWED");
+            PlatformApplicationTrackingRoutes.validateInput(r);
+            try { trackingLimits.ip(ips.resolve(r)); }
+            catch (PlatformReceiptException e) {
+                if (e.code.startsWith("TRACKING_")) throw e;
+                throw PlatformApplicationTrackingRoutes.unavailable();
+            }
+            var headers = Collections.list(r.getHeaders("Authorization"));
+            if (headers.size() != 1 || headers.getFirst().length() > 4096
+                    || !headers.getFirst().matches("(?i:Application) [A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"))
+                throw PlatformApplicationTrackingRoutes.denied();
+            final PlatformApplicationAccess credential;
+            try { credential = access.authorize(headers.getFirst().substring(12), ref); }
+            catch (PlatformReceiptException e) { throw PlatformApplicationTrackingRoutes.mapped(e); }
+            trackingLimits.application(credential.applicationId);
+            r.setAttribute(PlatformApplicationAccess.ATTRIBUTE, credential);
+            chain.doFilter(r, response);
+        } catch (PlatformReceiptException e) { errors.writeTracking(response, e); }
         finally { r.removeAttribute(PlatformApplicationAccess.ATTRIBUTE); }
     }
 }

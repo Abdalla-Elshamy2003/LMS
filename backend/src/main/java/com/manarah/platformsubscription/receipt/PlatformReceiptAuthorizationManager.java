@@ -14,6 +14,10 @@ public final class PlatformReceiptAuthorizationManager implements AuthorizationM
         var r = context.getRequest();
         if ("OPTIONS".equals(r.getMethod())) return new AuthorizationDecision(true);
         Object value = r.getAttribute(PlatformApplicationAccess.ATTRIBUTE);
+        String trackingRef = PlatformApplicationTrackingRoutes.reference(r);
+        if (trackingRef != null) return new AuthorizationDecision("GET".equals(r.getMethod())
+                && value instanceof PlatformApplicationAccess a && a.expiresAt.isAfter(Instant.now())
+                && trackingRef.equals(a.publicRef));
         boolean allowed = "POST".equals(r.getMethod()) && value instanceof PlatformApplicationAccess a
                 && a.expiresAt.isAfter(Instant.now()) && a.publicRef.equals(PlatformReceiptRequestMatcher.reference(r));
         return new AuthorizationDecision(allowed);

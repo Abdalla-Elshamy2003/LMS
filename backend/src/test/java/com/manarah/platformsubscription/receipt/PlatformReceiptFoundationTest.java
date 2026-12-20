@@ -75,6 +75,17 @@ class PlatformReceiptFoundationTest {
         assertThat(new PlatformReceiptProperties().isEnabled()).isFalse();
         status(() -> new PlatformReceiptReadiness().requireNewAcceptance(), 503);
     }
+    @Test void trackingClassificationDoesNotNarrowReceiptFenceOrChangeUploadRoute() {
+        String root = PATH.substring(0, PATH.lastIndexOf('/'));
+        for (String suffix : List.of("", "/invoice", "/payment-instructions", "/unknown", "/%69nvoice"))
+            assertThat(PlatformReceiptRequestMatcher.INSTANCE.matches(new MockHttpServletRequest("GET", root + suffix))).isTrue();
+        var upload = new MockHttpServletRequest("POST", PATH);
+        assertThat(PlatformApplicationTrackingRoutes.reference(upload)).isNull();
+        assertThat(PlatformReceiptRequestMatcher.reference(upload)).isEqualTo(REF);
+        var properties = new org.springframework.boot.autoconfigure.web.servlet.MultipartProperties();
+        assertThat(new PlatformReceiptMultipartConfiguration().multipartResolver(properties).isMultipart(request(new byte[0]))).isFalse();
+        assertThat(PlatformReceiptConclusiveAuthority.classificationEstablished()).isFalse();
+    }
     @Test void proxyAndRedisFailClosed() {
         var properties = new PlatformReceiptProperties(); var resolver = new TrustedClientIpResolver(properties);
         var r = request(new byte[0]); status(() -> resolver.resolve(r), 503);

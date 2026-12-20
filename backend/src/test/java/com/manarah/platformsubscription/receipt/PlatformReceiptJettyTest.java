@@ -80,6 +80,16 @@ class PlatformReceiptJettyTest {
         assertThat(post(new byte[]{1},false,"Application "+expired).statusCode()).isEqualTo(401);
         verify(repository,never()).replay(any(),anyString(),anyString());
     }
+    @Test void trackingDoesNotRelaxReceiptMethodsOrMultipartBoundary() throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + PlatformReceiptFoundationTest.PATH))
+                    .header("Authorization", "Application " + token).header("X-Forwarded-For", "192.0.2.10").GET().build();
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(405);
+            assertThat(response.headers().firstValue("Allow")).contains("POST, OPTIONS");
+            assertThat(response.body()).contains("METHOD_NOT_ALLOWED").doesNotContain("TRACKING_METHOD_NOT_ALLOWED");
+        }
+    }
     @Test void fixedAndChunkedStreamingBoundariesRemainDisabled() throws Exception {
         byte[] exact=PlatformReceiptFoundationTest.multipart(new byte[3_000_000],"metadata","application/json");
         assertThat(post(exact,false,"Application "+token).statusCode()).isEqualTo(503);
