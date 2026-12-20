@@ -15,10 +15,16 @@ public class PlatformPlan {
     private String code;
     @Column(nullable = false)
     private String name;
-    @Column(nullable = false, precision = 12, scale = 2)
+    @Column(precision = 12, scale = 2)
     private BigDecimal price;
     @Column(nullable = false, length = 3)
     private String currency;
     @Column(nullable = false)
     private boolean published;
+    @Column(unique = true)
+    private String publicKey;
+    private String pricingMode;
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private PlatformPlanCatalogService.Terms commercialTerms;
 }

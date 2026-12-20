@@ -117,6 +117,22 @@ class PlatformSubscriptionHttpSecurityTest {
         return "Bearer " + jwt.generateAccessToken(user);
     }
 
+    @Test void draftReadsAreSuperAdminOnlyAndRejectScopeOverrides()throws Exception {
+        PlatformPlan p=new PlatformPlan();p.setCode("DRAFT_"+UUID.randomUUID().toString().substring(0,8).toUpperCase());
+        p.setName("Synthetic");p.setCurrency("EGP");p.setPrice(BigDecimal.ONE);p=plans.saveAndFlush(p);
+        for(String path:new String[]{"/api/platform/admin/plans","/api/platform/admin/plans/"+p.getId()}) {
+            mvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mvc.perform(get(path).header("Authorization",bearer(teacher))).andExpect(status().isForbidden());
+            mvc.perform(get(path).header("Authorization",bearer(admin)).header("X-Academy-Id",academy.getId())).andExpect(status().isForbidden());
+            mvc.perform(get(path).header("Authorization",bearer(admin))).andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/platform/admin/plans/{id}",p.getId()).header("Authorization",bearer(admin)))
+            .andExpect(jsonPath("$.catalogue.availability").value("DRAFT"))
+            .andExpect(jsonPath("$.catalogue.purchasable").value(false));
+        mvc.perform(post("/api/platform/admin/plans/{id}/publish",p.getId()).header("Authorization",bearer(admin)))
+            .andExpect(status().isConflict());
+    }
+
     @Test
     void anonymousAndInvalidTokensAreUnauthorized() throws Exception {
         for (String path : new String[]{"/api/platform/plans", "/api/platform/subscriptions/me"}) {
@@ -209,7 +225,7 @@ class PlatformSubscriptionHttpSecurityTest {
     void adminCreatesDraftThenPublishesWithOneAuditEventPerTransition() throws Exception {
         String code = "BASIC_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         mvc.perform(post("/api/platform/admin/plans").header("Authorization", bearer(admin))
-                        .contentType("application/json").content(planJson(code)))
+                        .contentType("application/json").content(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().writeValueAsString(new PlatformSubscriptionDtos.CreatePlanRequest(code,"Basic",new BigDecimal("120.00"),"EGP",code.toLowerCase(java.util.Locale.ROOT),"FIXED",PlatformPlanCatalogContractTest.terms()))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").value(code))
                 .andExpect(jsonPath("$.price").value(120.00))
@@ -260,9 +276,9 @@ class PlatformSubscriptionHttpSecurityTest {
         }
         String code = "UNIQUE_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         mvc.perform(post("/api/platform/admin/plans").header("Authorization", bearer(admin))
-                .contentType("application/json").content(planJson(code))).andExpect(status().isCreated());
+                .contentType("application/json").content(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().writeValueAsString(new PlatformSubscriptionDtos.CreatePlanRequest(code,"Basic",new BigDecimal("120.00"),"EGP",code.toLowerCase(java.util.Locale.ROOT),"FIXED",PlatformPlanCatalogContractTest.terms())))).andExpect(status().isCreated());
         mvc.perform(post("/api/platform/admin/plans").header("Authorization", bearer(admin))
-                .contentType("application/json").content(planJson(code))).andExpect(status().isConflict());
+                .contentType("application/json").content(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().writeValueAsString(new PlatformSubscriptionDtos.CreatePlanRequest(code,"Basic",new BigDecimal("120.00"),"EGP",code.toLowerCase(java.util.Locale.ROOT),"FIXED",PlatformPlanCatalogContractTest.terms())))).andExpect(status().isConflict());
         mvc.perform(post("/api/platform/admin/plans/{id}/publish", Long.MAX_VALUE)
                 .header("Authorization", bearer(admin))).andExpect(status().isNotFound());
     }

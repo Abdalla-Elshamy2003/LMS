@@ -270,6 +270,7 @@ class PlatformSubscriptionServiceTest {
         p.setName("Basic");
         p.setPrice(new BigDecimal("120.00"));
         p.setCurrency("EGP");
+        PlatformPlanCatalogContractTest.complete(p);
         when(plans.findByIdForUpdate(42L)).thenReturn(Optional.of(p));
         when(plans.saveAndFlush(p)).thenReturn(p);
         assertThat(service.publishPlan(admin(), null, 42L).published()).isTrue();

@@ -48,13 +48,16 @@ public class PlatformSubscriptionService {
         String name = request.name() == null ? "" : request.name().trim();
         String currency = request.currency() == null ? "" : request.currency().trim();
         BigDecimal price = request.price();
-        validatePlan(code, name, price, currency);
         if (plans.existsByCode(code)) throw new ConflictException("Platform plan code already exists");
         PlatformPlan plan = new PlatformPlan();
         plan.setCode(code);
         plan.setName(name);
         plan.setPrice(price);
         plan.setCurrency(currency);
+        plan.setPublicKey(request.publicKey());
+        plan.setPricingMode(request.pricingMode());
+        plan.setCommercialTerms(request.commercialTerms());
+        PlatformPlanCatalogService.validate(plan,false);
         plan.setPublished(false);
         try {
             plan = plans.saveAndFlush(plan);
@@ -74,7 +77,7 @@ public class PlatformSubscriptionService {
         if (plan.isPublished()) throw new ConflictException("Platform plan is already published");
         // Historical drafts must still satisfy today's publication contract.
         try {
-            validatePlan(plan.getCode(), plan.getName(), plan.getPrice(), plan.getCurrency());
+            PlatformPlanCatalogService.validate(plan,true);
         } catch (BadRequestException ex) {
             throw new ConflictException("Platform plan is invalid for publication");
         }
@@ -94,7 +97,7 @@ public class PlatformSubscriptionService {
     }
 
     private static AdminPlanView adminView(PlatformPlan p) {
-        return new AdminPlanView(p.getId(), p.getCode(), p.getName(), p.getPrice(), p.getCurrency(), p.isPublished());
+        return new AdminPlanView(p.getId(), p.getCode(), p.getName(), p.getPrice(), p.getCurrency(), p.isPublished(),PlatformPlanCatalogService.details(p));
     }
 
     private static void validatePlan(String code, String name, BigDecimal price, String currency) {
@@ -112,8 +115,19 @@ public class PlatformSubscriptionService {
     public List<PlanView> plans(UserPrincipal actor, String academyScope) {
         authorize(actor, academyScope);
         return plans.findByPublishedTrueOrderByIdAsc().stream()
-                .map(p -> new PlanView(p.getId(), p.getCode(), p.getName(), p.getPrice(), p.getCurrency()))
+                .map(p -> new PlanView(p.getId(), p.getCode(), p.getName(), p.getPrice(), p.getCurrency(),PlatformPlanCatalogService.details(p)))
                 .toList();
+    }
+
+    @Transactional(readOnly=true)
+    public List<AdminPlanView> adminPlans(UserPrincipal actor,String scope) {
+        authorizePlanAdmin(actor,scope);
+        return plans.findAll(org.springframework.data.domain.Sort.by("id")).stream().map(PlatformSubscriptionService::adminView).toList();
+    }
+    @Transactional(readOnly=true)
+    public AdminPlanView adminPlan(UserPrincipal actor,String scope,Long id) {
+        authorizePlanAdmin(actor,scope);
+        return adminView(plans.findById(id).orElseThrow(()->NotFoundException.of("PlatformPlan",id)));
     }
 
     @Transactional(readOnly = true)

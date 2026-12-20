@@ -39,6 +39,17 @@ public class PlatformSubscriptionController {
         return service.createPlan(actor, academyScope, request);
     }
 
+    @GetMapping("/admin/plans") @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public List<AdminPlanView> adminPlans(@AuthenticationPrincipal UserPrincipal actor,
+            @RequestHeader(value="X-Academy-Id",required=false) String scope) {
+        return service.adminPlans(actor,scope);
+    }
+    @GetMapping("/admin/plans/{id}") @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public AdminPlanView adminPlan(@AuthenticationPrincipal UserPrincipal actor,
+            @RequestHeader(value="X-Academy-Id",required=false) String scope,@PathVariable Long id) {
+        return service.adminPlan(actor,scope,id);
+    }
+
     @PostMapping("/admin/plans/{id}/publish")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public AdminPlanView publishPlan(@AuthenticationPrincipal UserPrincipal actor,

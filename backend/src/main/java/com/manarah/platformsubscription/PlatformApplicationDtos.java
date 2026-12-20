@@ -6,7 +6,8 @@ import java.time.Instant;
 public final class PlatformApplicationDtos {
     private PlatformApplicationDtos() {}
 
-    public record PublicPlanView(Long id, String code, String name, BigDecimal price, String currency) {}
+    public record PublicPlanView(Long id, String code, String name, BigDecimal price, String currency,
+                                 PlatformPlanCatalogService.Details catalogue) {}
 
     public record SubmitRequest(Long planId, String accountType, String fullName, String email,
                                 String phone, String institutionName, String institutionType,

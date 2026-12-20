@@ -74,6 +74,7 @@ class PlatformApplicationHttpSecurityTest {
         p.setName("Monthly plan");
         p.setPrice(new BigDecimal("125.00"));
         p.setCurrency("EGP");
+        PlatformPlanCatalogContractTest.complete(p);
         p.setPublished(published);
         return plans.saveAndFlush(p);
     }
@@ -82,6 +83,22 @@ class PlatformApplicationHttpSecurityTest {
         return "{\"planId\":" + planId + ",\"accountType\":\"CENTER\",\"fullName\":\"Owner\","
                 + "\"email\":\"owner@example.test\",\"phone\":\"+201234567890\","
                 + "\"institutionName\":\"Example Center\",\"expectedTeachers\":\"3\"}";
+    }
+
+    @Test void quoteCannotCreateInitialInvoiceAndEligibilityIsServerOwned()throws Exception {
+        var p=plan(false);p.setPricingMode("QUOTE");p.setPrice(null);p.setPublished(true);p=plans.saveAndFlush(p);
+        long before=applications.count(), invoiceCount=invoices.count();
+        mvc.perform(post("/api/public/platform/applications").header("Idempotency-Key","quote-"+UUID.randomUUID())
+            .contentType("application/json").content(body(p.getId())))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("PLAN_QUOTE_REQUIRED"));
+        assertThat(applications.count()).isEqualTo(before);assertThat(invoices.count()).isEqualTo(invoiceCount);
+        var fixed=plan(false);var t=PlatformPlanCatalogContractTest.terms();
+        fixed.setCommercialTerms(new PlatformPlanCatalogService.Terms(t.billingPeriod(),java.util.Set.of("TEACHER"),t.teacherSeats(),t.activeStudents(),t.storageBytes(),t.additionalStudentPrice(),t.features(),t.restrictions(),t.version(),t.effectiveAt()));
+        fixed.setPublished(true);fixed=plans.saveAndFlush(fixed);
+        mvc.perform(post("/api/public/platform/applications").header("Idempotency-Key","eligibility-"+UUID.randomUUID())
+            .contentType("application/json").content(body(fixed.getId())))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("PLAN_ACCOUNT_TYPE_INELIGIBLE"));
+        assertThat(applications.count()).isEqualTo(before);assertThat(invoices.count()).isEqualTo(invoiceCount);
     }
 
     private JsonNode submit(String key, String body) throws Exception {
@@ -127,7 +144,8 @@ class PlatformApplicationHttpSecurityTest {
                         .header("Authorization", "Bearer " + response.get("accessToken").asText()))
                 .andExpect(status().isUnauthorized());
         p.setPrice(new BigDecimal("999.00"));
-        plans.saveAndFlush(p);
+        assertThatThrownBy(() -> plans.saveAndFlush(p)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThat(plans.findById(p.getId()).orElseThrow().getPrice()).isEqualByComparingTo("125.00");
         assertThat(applications.findById(application.getId()).orElseThrow().getPlanPrice())
                 .isEqualByComparingTo("125.00");
         assertThatThrownBy(() -> jdbc.update("UPDATE platform_applications SET plan_price = 0 WHERE id = ?",

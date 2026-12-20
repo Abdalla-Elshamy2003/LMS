@@ -46,7 +46,7 @@ public class PlatformApplicationService {
     @Transactional(readOnly = true)
     public List<PublicPlanView> plans() {
         return plans.findByPublishedTrueOrderByIdAsc().stream()
-                .map(p -> new PublicPlanView(p.getId(), p.getCode(), p.getName(), p.getPrice(), p.getCurrency()))
+                .map(p -> new PublicPlanView(p.getId(), p.getCode(), p.getName(), p.getPrice(), p.getCurrency(),PlatformPlanCatalogService.details(p)))
                 .toList();
     }
 
@@ -72,6 +72,7 @@ public class PlatformApplicationService {
 
         PlatformPlan plan = plans.findById(request.planId()).filter(PlatformPlan::isPublished)
                 .orElseThrow(() -> NotFoundException.of("PlatformPlan", request.planId()));
+        PlatformPlanCatalogService.requirePurchase(plan,request.accountType());
         if (plan.getPrice() == null || plan.getPrice().signum() < 0 || plan.getCurrency() == null)
             throw new IllegalStateException("Published platform plan is invalid");
         Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);

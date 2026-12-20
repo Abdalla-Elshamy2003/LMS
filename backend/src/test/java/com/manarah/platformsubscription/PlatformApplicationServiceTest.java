@@ -40,6 +40,7 @@ class PlatformApplicationServiceTest {
         published.setName("Monthly");
         published.setPrice(new BigDecimal("125.00"));
         published.setCurrency("EGP");
+        PlatformPlanCatalogContractTest.complete(published);
         published.setPublished(true);
         when(plans.findById(7L)).thenReturn(Optional.of(published));
     }
