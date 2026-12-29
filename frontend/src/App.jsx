@@ -68,6 +68,7 @@ const BlocksPage = lazy(() => import('./pages/BlocksPage'))
 const MyPackage = lazy(() => import('./pages/MyPackage'))
 const MyPayments = lazy(() => import('./pages/MyPayments'))
 const MySubscription = lazy(() => import('./pages/MySubscription'))
+const MySubscriptionRenew = lazy(() => import('./pages/MySubscriptionRenew'))
 const Settlements = lazy(() => import('./pages/Settlements'))
 const InvoicePage = lazy(() => import('./pages/InvoicePage'))
 const Assistants = lazy(() => import('./pages/Assistants'))
@@ -174,6 +175,8 @@ export default function App() {
         <Route path="my-payments/:id" element={<InvoicePage />} />
         {/* «اشتراكي»: the platform rental of a TEACHER or CENTER_ADMIN (the page notices other roles itself). */}
         <Route path="my-subscription" element={<MySubscription />} />
+        {/* Renewing it (design 15): the summary, InstaPay steps and the receipt form, opened from «اشتراكي». */}
+        <Route path="my-subscription/renew" element={<MySubscriptionRenew />} />
         {/* «التسويات والأرباح»: the 30/70 sales share of a TEACHER or CENTER_ADMIN (the page notices other roles itself). */}
         <Route path="settlements" element={<Settlements />} />
         <Route path="assistant" element={<AssistantDesk />} />

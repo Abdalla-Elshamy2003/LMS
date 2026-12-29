@@ -37,12 +37,15 @@ function Meter({ icon: Icon, label, hint, used, limit, format = (n) => n, neutra
   )
 }
 
-/** Teacher seats, active students and storage. `usage` is the future usage endpoint response; null today. */
-export default function UsageMeters({ role, usage = null }) {
+/**
+ * Teacher seats, active students and storage. `usage` is the future usage endpoint response; null today.
+ * `stacked` lays the three meters one under another, for the half-width column of «اشتراكي» (design 12).
+ */
+export default function UsageMeters({ role, usage = null, stacked = false }) {
   const copy = roleCopy(role)
   return (
     <SectionCard icon={Gauge} title="الاستخدام الحالي" aside={usage?.measuredAt ? null : <span className="text-xs text-ink-500">بيانات الاستخدام غير متاحة بعد</span>}>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className={`grid gap-3 ${stacked ? "" : "md:grid-cols-3"}`}>
         <Meter icon={GraduationCap} label={copy.seatsLabel} hint={copy.seatsHint}
           used={usage?.teacherSeats?.used} limit={usage?.teacherSeats?.limit} neutralWhenFull={role === 'TEACHER'} />
         <Meter icon={Users} label="الطلاب النشطون" hint={`${STUDENT_COUNT_RULES.active} ${STUDENT_COUNT_RULES.extra}`}

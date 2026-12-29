@@ -1,7 +1,7 @@
-import { CalendarClock, Gift, Receipt, Wallet } from 'lucide-react'
-import { Card } from '../../../components/ui'
+import { Link } from 'react-router-dom'
+import { ArrowUpCircle, CalendarClock, Gift, RefreshCw, Receipt } from 'lucide-react'
 import { fmtDate } from '../../../lib/format'
-import { BONUS_RULE, planByKey, planPriceLabel } from '../plans'
+import { BONUS_RULE, planByKey, planPriceLabel, storageShort, teachersLabel } from '../plans'
 import { UNAVAILABLE } from '../applications'
 import { renewalDayNote } from '../subscription'
 import { Field } from './ApplicationPrimitives'
@@ -14,19 +14,30 @@ const SUBTITLE = {
   CENTER_ADMIN: 'إيجار منصة دروس الشهري لسنترك',
 }
 
+/** Where the two hero actions lead: the renewal page (design 15) and the plan-change section below. */
+export const RENEW_PATH = '/app/my-subscription/renew'
+export const PLAN_CHANGE_ANCHOR = 'plan-change'
+
 /** One summary fact: a date or a short status in words, so it stays a labelled field rather than a big StatTile figure. */
-function Tile({ icon: Icon, children }) {
+function Tile({ icon: Icon, tint, children }) {
   return (
     <div className="card flex items-start gap-3 p-4 sm:p-5">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700"><Icon size={18} aria-hidden="true" /></span>
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${tint}`}><Icon size={18} aria-hidden="true" /></span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
 }
 
+/** The plan's limits in one line ("499 ج.م / شهرياً · مدرس واحد · 100 طالب نشط · 100 GB"), from the catalogue. */
+function planLine(plan) {
+  if (plan.custom) return planPriceLabel(plan)
+  return <>{planPriceLabel(plan)} · {teachersLabel(plan.teacherLimit)} · {plan.studentLimit} طالب نشط · <span dir="ltr">{storageShort(plan)}</span></>
+}
+
 /**
- * The plan card (a flat theme card carrying the droos mark) and the three summary tiles. `subscription` is the future GET /api/me/platform-subscription
- * response; it is null today, so the plan, status and dates read "غير متاح". The plan is never guessed.
+ * Design 12: the navy plan hero with its two actions, then the three summary tiles. `subscription` is the future
+ * GET /api/me/platform-subscription response; it is null today, so the plan, status and dates read "غير متاح". The
+ * plan is never guessed. "تجديد الاشتراك" opens the renewal page, whose submit stays disabled until its endpoint exists.
  */
 export default function SubscriptionOverview({ role, subscription = null }) {
   const plan = planByKey(subscription?.planKey)
@@ -34,32 +45,37 @@ export default function SubscriptionOverview({ role, subscription = null }) {
   const renewalNote = renewalDayNote(subscription?.nextRenewalDate)
   return (
     <div className="space-y-4">
-      <Card as="section" mark ink="brand">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-start gap-4">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-600 text-white"><Wallet size={22} aria-hidden="true" /></span>
-            <div className="min-w-0">
-              <p className="text-sm text-ink-600">{SUBTITLE[role]}</p>
-              <h2 className="mt-1 font-display text-2xl font-extrabold text-ink-900">
-                {plan ? <>خطة <span dir="ltr">{plan.name}</span></> : <>الخطة الحالية <span className="text-ink-500">{UNAVAILABLE}</span></>}
-              </h2>
-              <p className="mt-1 text-sm text-ink-600">{plan ? planPriceLabel(plan) : 'السعر يظهر بعد ربط بيانات الاشتراك'}</p>
-            </div>
+      <section className="ink-field-navy overflow-hidden rounded-3xl p-6 sm:p-8" aria-label="خطتك الحالية">
+        <div className="flex flex-wrap items-center justify-between gap-6">
+          <div className="min-w-0">
+            <div className="w-fit rounded-full bg-white p-0.5"><SubscriptionStatusBadge status={subscription?.status} /></div>
+            <p className="mt-3 text-sm text-white/70">{SUBTITLE[role]}</p>
+            <h2 className="mt-1 font-display text-3xl font-extrabold sm:text-4xl">
+              {plan ? <span dir="ltr">{plan.name}</span> : <>الخطة الحالية <span className="text-white/60">{UNAVAILABLE}</span></>}
+            </h2>
+            <p className="mt-2 text-sm text-white/80">{plan ? planLine(plan) : 'السعر والحدود تظهر بعد ربط بيانات الاشتراك'}</p>
           </div>
-          <SubscriptionStatusBadge status={subscription?.status} />
+          <div className="hero-actions flex flex-wrap gap-2">
+            <a href={`#${PLAN_CHANGE_ANCHOR}`} className="btn-primary">
+              <ArrowUpCircle size={18} aria-hidden="true" /> ترقية الخطة
+            </a>
+            <Link to={RENEW_PATH} className="btn-ghost">
+              <RefreshCw size={18} aria-hidden="true" /> تجديد الاشتراك
+            </Link>
+          </div>
         </div>
-      </Card>
+      </section>
 
       <div className="grid gap-3 md:grid-cols-3">
-        <Tile icon={CalendarClock}>
-          <Field label="موعد التجديد القادم" value={dateOrNull(subscription?.nextRenewalDate)} />
+        <Tile icon={CalendarClock} tint="bg-brand-50 text-brand-700">
+          <Field label="تاريخ التجديد القادم" value={dateOrNull(subscription?.nextRenewalDate)} />
           {renewalNote && <p className="mt-1 text-xs text-ink-500">{renewalNote}</p>}
         </Tile>
-        <Tile icon={Gift}>
+        <Tile icon={Gift} tint="bg-sun-50 text-sun-700">
           <Field label="مكافأة أول دفعة" value={subscription?.bonusAppliedAt ? `أُضيفت ${fmtDate(subscription.bonusAppliedAt)}` : null} />
           <p className="mt-1 text-xs text-ink-500">{BONUS_RULE}</p>
         </Tile>
-        <Tile icon={Receipt}><Field label="آخر دفعة مؤكدة" value={dateOrNull(subscription?.lastConfirmedPaymentAt)} /></Tile>
+        <Tile icon={Receipt} tint="bg-emerald-50 text-emerald-700"><Field label="آخر دفعة مؤكدة" value={dateOrNull(subscription?.lastConfirmedPaymentAt)} /></Tile>
       </div>
     </div>
   )

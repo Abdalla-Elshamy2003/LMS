@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import BrandLogo, { LatinWordmark } from '../Brand'
 
-const EMAIL = 'hello@droos.com.co'
+import { CONTACT_EMAIL as EMAIL } from '../../features/marketing/contactChannels'
 
 const COLUMNS = [
   { title: 'المنصة', links: [

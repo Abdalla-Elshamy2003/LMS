@@ -6,11 +6,12 @@ import { usePageMeta } from '../lib/seo'
 import MarketingPage from '../features/marketing/MarketingPage'
 import ContactForm from '../features/marketing/ContactForm'
 import { INK_TILE } from '../features/marketing/inks'
+import { CONTACT_EMAIL, PHONE_HREF, PHONE_LABEL, WHATSAPP_HREF } from '../features/marketing/contactChannels'
 
 const CHANNELS = [
-  { icon: MessageCircle, ink: 'mint', title: 'واتساب', value: 'راسلنا على واتساب', href: 'https://wa.me/201000000000', external: true },
-  { icon: Phone, ink: 'blue', title: 'اتصل بنا', value: '+20 100 000 0000', href: 'tel:+201000000000', ltr: true },
-  { icon: Mail, ink: 'grape', title: 'البريد الإلكتروني', value: 'hello@droos.com.co', href: 'mailto:hello@droos.com.co', ltr: true },
+  { icon: MessageCircle, ink: 'mint', title: 'واتساب', value: 'راسلنا على واتساب', href: WHATSAPP_HREF, external: true },
+  { icon: Phone, ink: 'blue', title: 'اتصل بنا', value: PHONE_LABEL, href: PHONE_HREF, ltr: true },
+  { icon: Mail, ink: 'grape', title: 'البريد الإلكتروني', value: CONTACT_EMAIL, href: `mailto:${CONTACT_EMAIL}`, ltr: true },
 ]
 
 export default function Contact() {

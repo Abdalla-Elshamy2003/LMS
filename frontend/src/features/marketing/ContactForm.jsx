@@ -9,6 +9,7 @@ import ContactPaymentSection from '../platform-subscriptions/components/ContactP
 import SubscriptionPendingNotice from '../platform-subscriptions/components/SubscriptionPendingNotice'
 import { planByKey, studentRangeHint } from '../platform-subscriptions/plans'
 import { applyPlanSummary, buildPlanSummary, summaryEdited } from '../platform-subscriptions/contactPlanSummary'
+import { WHATSAPP_HREF } from './contactChannels'
 
 const INSTITUTION_TYPES = ['مدرس مستقل', 'أكاديمية أونلاين', 'مركز تدريب', 'مدرسة', 'جامعة', 'أخرى']
 const STUDENT_RANGES = ['1 - 50', '50 - 200', '200 - 500', '500 - 1,000', 'أكثر من 1,000']
@@ -45,20 +46,21 @@ export default function ContactForm() {
   const choosePlan = (key) => { setPlanKey(key); syncSummary(key, expectedTeachers) }
   const chooseTeachers = (count) => { setExpectedTeachers(count); syncSummary(planKey, count) }
 
+  // Design 06: a plan request swaps the form for the pending-review card; a plain message keeps the thank-you card.
+  if (done && plan) return <SubscriptionPendingNotice plan={plan} email={form.email} whatsappHref={WHATSAPP_HREF} />
   if (done) {
     return (
       <div role="status" className="flex flex-col items-center py-10 text-center">
         <CheckCircle2 size={52} className="text-emerald-600" aria-hidden="true" />
         <h2 className="mt-4 text-2xl font-bold text-ink-900">تم استلام رسالتك بنجاح!</h2>
         <p className="mt-2 text-ink-600">سيتواصل معك فريقنا في أقرب وقت ممكن.</p>
-        <SubscriptionPendingNotice plan={plan} />
       </div>
     )
   }
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <h2 className="text-2xl font-bold text-ink-900">أرسل رسالتك</h2>
+      <h2 className="text-2xl font-bold text-ink-900">{plan ? 'اطلب اشتراكك' : 'أرسل رسالتك'}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="الاسم الكامل" required>{(p) => <input {...p} className="input" autoComplete="name" value={form.fullName} onChange={set('fullName')} placeholder="اسمك الكامل" />}</Field>
         <Field label="البريد الإلكتروني" required>{(p) => <input {...p} type="email" dir="ltr" className="input text-start" autoComplete="email" value={form.email} onChange={set('email')} placeholder="you@example.com" />}</Field>
@@ -95,7 +97,7 @@ export default function ContactForm() {
       <ContactPaymentSection plan={plan} />
       {send.error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700">{send.error}</p>}
       <button type="submit" disabled={send.pending} className="btn-primary btn-lg w-full">
-        {send.pending ? <><Spinner className="h-5 w-5 border-white/40 border-t-white" /> جارٍ الإرسال…</> : <>أرسل رسالتك <Send size={18} aria-hidden="true" /></>}
+        {send.pending ? <><Spinner className="h-5 w-5 border-white/40 border-t-white" /> جارٍ الإرسال…</> : <>{plan ? 'أرسل الطلب' : 'أرسل رسالتك'} <Send size={18} aria-hidden="true" /></>}
       </button>
     </form>
   )

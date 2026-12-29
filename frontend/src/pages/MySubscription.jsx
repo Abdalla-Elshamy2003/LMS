@@ -11,7 +11,6 @@ import UsageMeters from '../features/platform-subscriptions/components/UsageMete
 import RenewalInfo from '../features/platform-subscriptions/components/RenewalInfo'
 import BillingHistory from '../features/platform-subscriptions/components/BillingHistory'
 import PlanChangeOptions from '../features/platform-subscriptions/components/PlanChangeOptions'
-import RenewalRequest from '../features/platform-subscriptions/components/RenewalRequest'
 
 /**
  * «اشتراكي»: the platform rental of a TEACHER or CENTER_ADMIN. Routes have no role guard, so any other role that
@@ -44,13 +43,14 @@ export default function MySubscription() {
       )}
       {/* Design 22: a plan change the server scheduled, with its effective date and payment state. */}
       <ScheduledPlanChangeBanner change={pendingPlanChange(subscription)} />
+      {/* Design 12, top to bottom: the plan hero and its tiles, usage beside the next invoice, then the invoice history. */}
       <SubscriptionOverview role={role} subscription={subscription} />
-      <UsageMeters role={role} usage={usage} />
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <UsageMeters role={role} usage={usage} stacked />
         <RenewalInfo subscription={subscription} usage={usage} upcoming={upcomingInvoice(subscription)} />
-        <BillingHistory role={role} invoices={invoices} />
       </div>
-      <RenewalRequest subscription={subscription} usage={usage} invoices={invoices} />
+      <BillingHistory role={role} invoices={invoices} />
+      {/* «ترقية الخطة» in the hero scrolls here; «تجديد الاشتراك» opens its own page (design 15). */}
       <PlanChangeOptions role={role} currentPlanKey={subscription?.planKey} subscription={subscription} />
     </div>
   )

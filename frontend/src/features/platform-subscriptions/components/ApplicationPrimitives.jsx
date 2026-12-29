@@ -81,9 +81,9 @@ export function Field({ label, value, ltr = false, note }) {
 }
 
 /** A details-page card with the design's numbered-step header, on the theme's flat card and section-title type. */
-export function SectionCard({ step, icon: Icon, title, aside, children }) {
+export function SectionCard({ id, step, icon: Icon, title, aside, children }) {
   return (
-    <section className="card min-w-0 p-5 sm:p-6">
+    <section id={id} className="card min-w-0 scroll-mt-24 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="section-title flex items-center gap-2">
           {step != null && <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-600 font-display text-sm font-bold text-white">{step}</span>}

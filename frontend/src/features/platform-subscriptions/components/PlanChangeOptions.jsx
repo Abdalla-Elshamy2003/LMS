@@ -6,6 +6,7 @@ import { SUBSCRIPTION_CAPABILITIES, pendingPlanChange, planChangeOptions } from 
 import { SectionCard, StatusChip } from './ApplicationPrimitives'
 import PlanComparisonTable from './PlanComparisonTable'
 import PlanChangeRequestModal from './PlanChangeRequestModal'
+import { PLAN_CHANGE_ANCHOR } from './SubscriptionOverview'
 
 function OptionCard({ plan, current, scheduled, onRequest }) {
   const tag = current ? <StatusChip tone="brand">خطتك الحالية</StatusChip>
@@ -47,7 +48,7 @@ export default function PlanChangeOptions({ role, currentPlanKey = null, subscri
   const [target, setTarget] = useState(null)
   const scheduled = pendingPlanChange(subscription)
   return (
-    <SectionCard icon={ArrowUpDown} title="تغيير الخطة" aside={<span className="text-xs text-ink-500">ادفع دلوقتي والتغيير يتطبق في تاريخ السريان · {SUBSCRIPTION_CAPABILITIES.reason}</span>}>
+    <SectionCard id={PLAN_CHANGE_ANCHOR} icon={ArrowUpDown} title="تغيير الخطة" aside={<span className="text-xs text-ink-500">ادفع دلوقتي والتغيير يتطبق في تاريخ السريان · {SUBSCRIPTION_CAPABILITIES.reason}</span>}>
       <div className={`grid gap-3 sm:grid-cols-2 ${options.length > 3 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
         {options.map(({ plan, current }) => (
           <OptionCard key={plan.key} plan={plan} current={current} onRequest={setTarget}

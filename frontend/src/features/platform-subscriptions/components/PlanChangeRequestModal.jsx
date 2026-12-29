@@ -5,6 +5,7 @@ import { fmtPlanMoney, planPriceLabel, storageShort, teachersLabel } from '../pl
 import { PLAN_CHANGE_STATES, SUBSCRIPTION_CAPABILITIES } from '../subscription'
 import { LockedInput, StatusChip, Unavailable } from './ApplicationPrimitives'
 import ReceiptUploadField from './ReceiptUploadField'
+import InstapayAccount from './InstapayAccount'
 
 const money = (n) => (n == null ? <Unavailable /> : <span dir="ltr">{fmtPlanMoney(n)}</span>)
 const date = (iso) => (iso ? fmtDate(iso) : <Unavailable />)
@@ -34,8 +35,8 @@ function Row({ label, value, total = false }) {
 
 /**
  * «طلب تغيير الخطة» (design 21): pay now, the new plan starts on the server's effective date, the current month
- * finishes on the current plan. `quote` is the server's answer to the request (effective date, amounts, the InstaPay
- * account to pay to) and is null today, so every figure reads "غير متاح": nothing is prorated or computed here,
+ * finishes on the current plan. `quote` is the server's answer to the request (effective date, amounts; the InstaPay
+ * account is platformPayment.js) and is null today, so every figure reads "غير متاح": nothing is prorated or computed here,
  * "first of next month" is never assumed, and the submit stays disabled until the endpoint exists.
  */
 export default function PlanChangeRequestModal({ open, onClose, currentPlan = null, targetPlan = null, quote = null }) {
@@ -76,9 +77,7 @@ export default function PlanChangeRequestModal({ open, onClose, currentPlan = nu
           <h4 className="flex items-center gap-2 font-display font-bold text-ink-900"><Smartphone size={18} className="text-grape-600" aria-hidden="true" /> الدفع عبر <span dir="ltr">InstaPay</span></h4>
           <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-ink-600">
             <ShieldCheck size={16} className="mt-1 shrink-0 text-emerald-600" aria-hidden="true" />
-            {quote?.paymentAccount
-              ? <span>حوّل المبلغ على حساب دروس: <b dir="ltr" className="font-mono">{quote.paymentAccount}</b></span>
-              : <span>بيانات حساب InstaPay الخاص بدروس هتظهر هنا من الخادم بعد تجهيز خدمة الدفع. متحوّلش لأي حساب غير المعروض هنا رسمياً.</span>}
+            <span>حوّل المبلغ على حساب InstaPay الخاص بدروس: <InstapayAccount /></span>
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

@@ -1,5 +1,5 @@
 export const UPDATED = '29 سبتمبر 2026'
-export const CONTACT = 'hello@droos.com.co'
+export { CONTACT_EMAIL as CONTACT } from '../contactChannels'
 
 /**
  * The platform's policies: privacy, terms of use and refunds. Written to match what the platform actually does —
