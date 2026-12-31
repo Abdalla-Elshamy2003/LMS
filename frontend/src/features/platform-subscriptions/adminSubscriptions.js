@@ -1,5 +1,4 @@
 // Extension kept so Node's test runner can load this file as well as Vite.
-import { PLANS, planByKey } from './plans.js'
 import { INVOICE_STATES, SUBSCRIPTION_STATUS } from './subscription.js'
 
 /**
@@ -29,13 +28,13 @@ const ATTENTION_PAYMENTS = ['PENDING_REVIEW', 'REJECTED']
 
 export const DEFAULT_ADMIN_FILTERS = { q: '', status: '', plan: '', ownerType: '', payment: '' }
 
-/** Filter options built from the catalogue and the proposed enums, so nothing is listed twice. */
-export const FILTER_OPTIONS = {
+/** Filter options built from the published catalogue and the proposed enums, so nothing is listed twice. */
+export const filterOptions = (plans) => ({
   status: Object.entries(SUBSCRIPTION_STATUS).filter(([k]) => k !== 'NONE').map(([value, s]) => ({ value, label: s.label })),
-  plan: PLANS.map((p) => ({ value: p.key, label: p.name })),
+  plan: plans.map((p) => ({ value: p.key, label: p.name })),
   ownerType: Object.values(OWNER_TYPES).map((o) => ({ value: o.key, label: o.label })),
   payment: Object.entries(INVOICE_STATES).map(([value, s]) => ({ value, label: s.label })),
-}
+})
 
 const matchesQuery = (row, q) => {
   const needle = String(q || '').trim().toLowerCase()
@@ -48,7 +47,7 @@ export function filterSubscriptions(rows, filters) {
   const f = { ...DEFAULT_ADMIN_FILTERS, ...filters }
   return rows.filter((row) => {
     if (f.status && row.status !== f.status) return false
-    if (f.plan && planByKey(row.planKey)?.key !== f.plan) return false
+    if (f.plan && row.planKey !== f.plan) return false
     if (f.ownerType && row.ownerType !== f.ownerType) return false
     if (f.payment && row.paymentState !== f.payment) return false
     return matchesQuery(row, f.q)
@@ -67,10 +66,10 @@ const isCount = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0
  * The plan distribution from the server's summary `planCounts` ({ starter: 17, ... }), in catalogue order with
  * rounded shares. Null unless every plan has a count, so a partial answer is never drawn as a complete one.
  */
-export function planDistribution(planCounts) {
-  if (!planCounts || !PLANS.every((p) => isCount(planCounts[p.key]))) return null
-  const total = PLANS.reduce((sum, p) => sum + planCounts[p.key], 0)
-  return PLANS.map((plan) => ({
+export function planDistribution(planCounts, plans) {
+  if (!planCounts || !plans.length || !plans.every((p) => isCount(planCounts[p.key]))) return null
+  const total = plans.reduce((sum, p) => sum + planCounts[p.key], 0)
+  return plans.map((plan) => ({
     plan,
     count: planCounts[plan.key],
     percent: total === 0 ? 0 : Math.round((planCounts[plan.key] / total) * 100),

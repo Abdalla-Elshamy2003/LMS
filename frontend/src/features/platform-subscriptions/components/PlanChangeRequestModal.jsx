@@ -1,7 +1,7 @@
 import { ArrowUpDown, Lock, Send, ShieldCheck, Smartphone } from 'lucide-react'
 import { Modal } from '../../../components/ui'
 import { fmtDate } from '../../../lib/format'
-import { fmtPlanMoney, planPriceLabel, storageShort, teachersLabel } from '../plans'
+import { fmtPlanMoney, planPriceLabel, storageShort, studentsLabel, teachersLabel } from '../plans'
 import { PLAN_CHANGE_STATES, SUBSCRIPTION_CAPABILITIES } from '../subscription'
 import { LockedInput, StatusChip, Unavailable } from './ApplicationPrimitives'
 import ReceiptUploadField from './ReceiptUploadField'
@@ -17,7 +17,7 @@ function PlanCard({ plan, tag, highlight = false, footer }) {
       {plan ? (
         <>
           <p className="mt-2 font-display font-bold text-ink-900"><span dir="ltr">{plan.name}</span> · {planPriceLabel(plan)}</p>
-          <p className="mt-1 text-xs text-ink-600">{teachersLabel(plan.teacherLimit)} · {plan.studentLimit} طالب نشط · <span dir="ltr">{storageShort(plan)}</span></p>
+          <p className="mt-1 text-xs text-ink-600">{teachersLabel(plan.teacherLimit)} · {studentsLabel(plan.studentLimit)} · <span dir="ltr">{storageShort(plan)}</span></p>
         </>
       ) : <p className="mt-2 font-bold text-ink-900">الخطة الحالية <Unavailable /></p>}
       <p className="mt-2 text-xs font-bold text-ink-800">{footer}</p>

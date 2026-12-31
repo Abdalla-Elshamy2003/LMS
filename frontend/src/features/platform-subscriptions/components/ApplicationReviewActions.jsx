@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AlertTriangle, CheckCircle2, Lock, UserPlus, XCircle } from 'lucide-react'
 import { Modal, Spinner } from '../../../components/ui'
 import {
-  BACKEND_PENDING_NOTE, PROVISIONING_STEPS, REJECT_REASONS, REVIEW_CAPABILITIES, UNAVAILABLE, applicationRef,
+  BACKEND_PENDING_NOTE, PROVISIONING_STEPS, REJECT_REASONS, REVIEW_CAPABILITIES, UNAVAILABLE,
   rejectFormComplete, rejectReasonByCode,
 } from '../applications'
 import { SectionCard, StatusChip, Unavailable } from './ApplicationPrimitives'
@@ -15,7 +15,7 @@ const FORM_ID = 'reject-application-form'
  * button is enabled only when a backend handler is supplied, REVIEW_CAPABILITIES.canReject is true AND the admin
  * acknowledged; today neither exists, so the flow can be walked through but never submitted.
  */
-export function ApplicationRejectDialog({ open, onClose, lead, onConfirm, busy = false, error = '' }) {
+export function ApplicationRejectDialog({ open, onClose, reference, onConfirm, busy = false, error = '' }) {
   const [reasonCode, setReasonCode] = useState(REJECT_REASONS[0].code)
   const [message, setMessage] = useState('')
   const [confirming, setConfirming] = useState(false)
@@ -44,7 +44,7 @@ export function ApplicationRejectDialog({ open, onClose, lead, onConfirm, busy =
     </>
   )
   return (
-    <Modal open={open} onClose={onClose} icon={XCircle} tone="danger" footer={footer} title={<>رفض الطلب — <span dir="ltr">{applicationRef(lead)}</span></>}>
+    <Modal open={open} onClose={onClose} icon={XCircle} tone="danger" footer={footer} title={<>رفض الطلب — <span dir="ltr">{reference}</span></>}>
       <form id={FORM_ID} onSubmit={submit} className="space-y-4">
         <p className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -98,9 +98,9 @@ export function ApplicationRejectDialog({ open, onClose, lead, onConfirm, busy =
 /**
  * Step 2 of the review: provisioning status and the approve / reject actions. Both actions are disabled until the
  * backend exposes them (REVIEW_CAPABILITIES) and a handler is passed in; the server must also restrict them to
- * SUPER_ADMIN, since BRANCH_ADMIN can open this page. Nothing here simulates an outcome.
+ * SUPER_ADMIN. Nothing here simulates an outcome.
  */
-export default function ApplicationReviewActions({ lead, provisioning = null, onApprove, onReject, busy = false, error = '' }) {
+export default function ApplicationReviewActions({ reference, provisioning = null, onApprove, onReject, busy = false, error = '' }) {
   const [rejecting, setRejecting] = useState(false)
   // Each opening mounts a fresh dialog (new key), so it always starts at step 1 with nothing filled in. Resetting on
   // close instead would flash step 1 while the dialog animates out.
@@ -128,7 +128,7 @@ export default function ApplicationReviewActions({ lead, provisioning = null, on
           {busy ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <CheckCircle2 size={16} aria-hidden="true" />} اعتماد الطلب
         </button>
       </div>
-      <ApplicationRejectDialog key={rejectSession} open={rejecting} onClose={() => setRejecting(false)} lead={lead} onConfirm={onReject} busy={busy} />
+      <ApplicationRejectDialog key={rejectSession} open={rejecting} onClose={() => setRejecting(false)} reference={reference} onConfirm={onReject} busy={busy} />
     </SectionCard>
   )
 }

@@ -4,6 +4,8 @@ import { ArrowLeft } from 'lucide-react'
 import { reveal } from '../../../components/ui'
 import SectionHead from '../../home/SectionHead'
 import { BONUS_DAYS } from '../plans'
+import { usePlatformPlans } from '../usePlatformPlans'
+import PlanCatalogue from './PlanCatalogue'
 import PlanGrid from './PlanGrid'
 
 /** The plan footnote: the bonus is a one-time reward on the first confirmed payment, and nothing runs before payment review. */
@@ -21,6 +23,7 @@ export function PricingFootnote({ className = '' }) {
  * edge, its one line of context under it, and the audience as a short handwritten note instead of a label above.
  */
 export default function PricingSection() {
+  const catalogue = usePlatformPlans()
   return (
     <section id="pricing" className="mx-auto max-w-[82rem] scroll-mt-24 px-5 pt-24 sm:px-8 sm:pt-32 xl:px-10">
       <motion.div {...reveal}>
@@ -29,7 +32,7 @@ export default function PricingSection() {
         </SectionHead>
         <p className="marker-note mt-4 w-fit -rotate-2 text-lg text-grape-600">اشتراك المنصة للمدرسين والسناتر</p>
       </motion.div>
-      <PlanGrid className="mt-12" />
+      <PlanCatalogue resource={catalogue} className="mt-12">{(plans) => <PlanGrid plans={plans} className="mt-12" />}</PlanCatalogue>
       <PricingFootnote className="mt-6" />
       <div className="mt-6">
         <Link to="/plans" className="btn-ghost">قارن الخطط بالتفصيل <ArrowLeft size={16} aria-hidden="true" /></Link>

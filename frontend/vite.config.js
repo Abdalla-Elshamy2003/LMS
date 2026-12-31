@@ -6,7 +6,8 @@ export default defineConfig({
   server: {
     port: 5174,
     proxy: {
-      '/api': { target: process.env.MANARAH_API_TARGET || 'http://localhost:8091', changeOrigin: true },
+      // xfwd sends X-Forwarded-For, as nginx does: the backend refuses application tracking without it.
+      '/api': { target: process.env.MANARAH_API_TARGET || 'http://localhost:8091', changeOrigin: true, xfwd: true },
     },
   },
   build: {

@@ -1,10 +1,9 @@
 import { motion } from 'framer-motion'
 import { reveal } from '../../../components/ui'
-import { PLANS } from '../plans'
 import PlanCard from './PlanCard'
 
-/** The four plan cards: one column on phones, two from `sm`, all four side by side from `xl`. They come in once, in order. */
-export default function PlanGrid({ plans = PLANS, className = '' }) {
+/** The published plans as cards: one column on phones, two from `sm`, all four side by side from `xl`. They come in once, in order. */
+export default function PlanGrid({ plans, className = '' }) {
   return (
     <div className={`grid gap-6 sm:grid-cols-2 xl:grid-cols-4 ${className}`}>
       {plans.map((plan, i) => (

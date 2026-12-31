@@ -19,6 +19,7 @@ const PackageCheckout = lazy(() => import('./pages/PackageCheckout'))
 const About = lazy(() => import('./pages/About'))
 const Legal = lazy(() => import('./pages/Legal'))
 const Contact = lazy(() => import('./pages/Contact'))
+const ApplicationStatus = lazy(() => import('./pages/ApplicationStatus'))
 const Plans = lazy(() => import('./pages/Plans'))
 const SuccessStories = lazy(() => import('./pages/SuccessStories'))
 const Blog = lazy(() => import('./pages/Blog'))
@@ -117,6 +118,8 @@ export default function App() {
       <Route path="/terms" element={standalone(<Legal kind="terms" />)} />
       <Route path="/refund" element={standalone(<Legal kind="refund" />)} />
       <Route path="/contact" element={standalone(<Contact />)} />
+      {/* A visitor's own platform subscription application: its status and invoice, opened from this tab's session. */}
+      <Route path="/application-status" element={standalone(<ApplicationStatus />)} />
       <Route path="/success-stories" element={standalone(<SuccessStories />)} />
       <Route path="/blog" element={standalone(<Blog />)} />
       <Route path="/blog/:slug" element={standalone(<BlogPost />)} />

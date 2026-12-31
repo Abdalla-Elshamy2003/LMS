@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SUMMARY_HEADER, applyPlanSummary, buildPlanSummary, summaryEdited } from './contactPlanSummary.js'
-import { planByKey } from './plans.js'
+import { planByKey } from './plans.fixtures.js'
 
 const growth = buildPlanSummary(planByKey('growth'), '')
 const growthWithTeachers = buildPlanSummary(planByKey('growth'), '2')

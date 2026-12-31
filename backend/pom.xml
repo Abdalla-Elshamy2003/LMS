@@ -27,6 +27,15 @@
     </properties>
 
     <dependencies>
+        <!-- Receipt streaming uses the same Jetty version managed by Spring Boot. -->
+        <dependency>
+            <groupId>org.eclipse.jetty</groupId>
+            <artifactId>jetty-http</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.jetty</groupId>
+            <artifactId>jetty-io</artifactId>
+        </dependency>
         <!-- Web / REST -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

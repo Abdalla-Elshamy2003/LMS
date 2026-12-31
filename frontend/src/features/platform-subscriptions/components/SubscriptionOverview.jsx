@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpCircle, CalendarClock, Gift, RefreshCw, Receipt } from 'lucide-react'
 import { fmtDate } from '../../../lib/format'
-import { BONUS_RULE, planByKey, planPriceLabel, storageShort, teachersLabel } from '../plans'
+import { BONUS_RULE, planPriceLabel, storageShort, studentsLabel, teachersLabel } from '../plans'
 import { UNAVAILABLE } from '../applications'
 import { renewalDayNote } from '../subscription'
 import { Field } from './ApplicationPrimitives'
@@ -31,16 +31,16 @@ function Tile({ icon: Icon, tint, children }) {
 /** The plan's limits in one line ("499 ج.م / شهرياً · مدرس واحد · 100 طالب نشط · 100 GB"), from the catalogue. */
 function planLine(plan) {
   if (plan.custom) return planPriceLabel(plan)
-  return <>{planPriceLabel(plan)} · {teachersLabel(plan.teacherLimit)} · {plan.studentLimit} طالب نشط · <span dir="ltr">{storageShort(plan)}</span></>
+  return <>{planPriceLabel(plan)} · {teachersLabel(plan.teacherLimit)} · {studentsLabel(plan.studentLimit)} · <span dir="ltr">{storageShort(plan)}</span></>
 }
 
 /**
- * Design 12: the navy plan hero with its two actions, then the three summary tiles. `subscription` is the future
- * GET /api/me/platform-subscription response; it is null today, so the plan, status and dates read "غير متاح". The
- * plan is never guessed. "تجديد الاشتراك" opens the renewal page, whose submit stays disabled until its endpoint exists.
+ * Design 12: the navy plan hero with its two actions, then the summary tiles. `subscription` is toSubscription()'s
+ * result: null while unknown, or with `none` when the server said there is no subscription on record. The end of the
+ * period is labelled as that, never as a renewal date. "تجديد الاشتراك" opens the renewal page, whose submit stays disabled until its endpoint exists.
  */
-export default function SubscriptionOverview({ role, subscription = null }) {
-  const plan = planByKey(subscription?.planKey)
+export default function SubscriptionOverview({ role, subscription = null, none = false }) {
+  const plan = subscription?.plan
   // Design 22: the agreed wording for a renewal day that shorter months lack; the server still sets the date.
   const renewalNote = renewalDayNote(subscription?.nextRenewalDate)
   return (
@@ -48,12 +48,12 @@ export default function SubscriptionOverview({ role, subscription = null }) {
       <section className="ink-field-navy overflow-hidden rounded-3xl p-6 sm:p-8" aria-label="خطتك الحالية">
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div className="min-w-0">
-            <div className="w-fit rounded-full bg-white p-0.5"><SubscriptionStatusBadge status={subscription?.status} /></div>
+            <div className="w-fit rounded-full bg-white p-0.5"><SubscriptionStatusBadge status={none ? 'NONE' : subscription?.status} /></div>
             <p className="mt-3 text-sm text-white/70">{SUBTITLE[role]}</p>
             <h2 className="mt-1 font-display text-3xl font-extrabold sm:text-4xl">
-              {plan ? <span dir="ltr">{plan.name}</span> : <>الخطة الحالية <span className="text-white/60">{UNAVAILABLE}</span></>}
+              {plan || subscription?.planCode ? <bdi>{plan?.name || subscription.planCode}</bdi> : none ? 'مفيش اشتراك مسجل' : <>الخطة الحالية <span className="text-white/60">{UNAVAILABLE}</span></>}
             </h2>
-            <p className="mt-2 text-sm text-white/80">{plan ? planLine(plan) : 'السعر والحدود تظهر بعد ربط بيانات الاشتراك'}</p>
+            <p className="mt-2 text-sm text-white/80">{plan ? planLine(plan) : none ? 'لما يتسجل اشتراك على حسابك هتلاقي خطته ومواعيده هنا.' : 'سعر الخطة وحدودها غير متاحين حالياً'}</p>
           </div>
           <div className="hero-actions flex flex-wrap gap-2">
             <a href={`#${PLAN_CHANGE_ANCHOR}`} className="btn-primary">
@@ -68,7 +68,9 @@ export default function SubscriptionOverview({ role, subscription = null }) {
 
       <div className="grid gap-3 md:grid-cols-3">
         <Tile icon={CalendarClock} tint="bg-brand-50 text-brand-700">
-          <Field label="تاريخ التجديد القادم" value={dateOrNull(subscription?.nextRenewalDate)} />
+          <Field label="نهاية الفترة الحالية" value={dateOrNull(subscription?.expiresAt)} />
+          {subscription?.startsAt && <p className="mt-1 text-xs text-ink-500">بدأت {fmtDate(subscription.startsAt)}</p>}
+          {subscription?.graceEndsAt && <p className="mt-1 text-xs text-ink-500">فترة السماح لحد {fmtDate(subscription.graceEndsAt)}</p>}
           {renewalNote && <p className="mt-1 text-xs text-ink-500">{renewalNote}</p>}
         </Tile>
         <Tile icon={Gift} tint="bg-sun-50 text-sun-700">

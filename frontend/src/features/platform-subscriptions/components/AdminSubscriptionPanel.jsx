@@ -1,6 +1,6 @@
 import { ArrowUpCircle, Building2, Lock, PauseCircle, Receipt, UserRound } from 'lucide-react'
 import { fmtDate } from '../../../lib/format'
-import { planByKey } from '../plans'
+import { findPlan } from '../plans'
 import { fmtBytes } from '../subscription'
 import { UNAVAILABLE } from '../applications'
 import { ADMIN_SUBSCRIPTION_CAPABILITIES, ownerType } from '../adminSubscriptions'
@@ -14,9 +14,9 @@ const date = (iso) => (iso ? fmtDate(iso) : null)
  * The selected subscription: owner, plan, status, dates, usage and the latest payment, plus the three admin actions
  * from the design. Every action stays disabled while ADMIN_SUBSCRIPTION_CAPABILITIES says so; none has a handler.
  */
-export default function AdminSubscriptionPanel({ row }) {
+export default function AdminSubscriptionPanel({ row, plans = [] }) {
   const { canRecordRenewal, canChangePlan, canPause, reason } = ADMIN_SUBSCRIPTION_CAPABILITIES
-  const plan = planByKey(row?.planKey)
+  const plan = findPlan(plans, row?.planKey)
   const owner = ownerType(row?.ownerType)
   const storage = row?.usage?.storageBytes
   return (

@@ -1,6 +1,5 @@
-import { CreditCard } from 'lucide-react'
 import { Tag } from '../../../components/ui'
-import { BACKEND_PENDING_NOTE, UNAVAILABLE, reviewStatus } from '../applications'
+import { BACKEND_PENDING_NOTE, UNAVAILABLE } from '../applications'
 
 /**
  * The feature's status tones, drawn as the theme's Tag so every chip on the dashboard speaks one colour language.
@@ -10,17 +9,6 @@ const TAG_TONE = { sky: 'brand', brand: 'brand', amber: 'warning', emerald: 'suc
 
 export function StatusChip({ tone = 'ink', icon, children, className = '' }) {
   return <Tag tone={TAG_TONE[tone] || 'neutral'} icon={icon} className={className}>{children}</Tag>
-}
-
-/** The stored review status. The backend writes only NEW today; a missing value is said to be missing. */
-export function ApplicationStatusBadge({ status }) {
-  const s = reviewStatus(status)
-  return s ? <StatusChip tone={s.tone}>{s.label}</StatusChip> : <StatusChip>الحالة {UNAVAILABLE}</StatusChip>
-}
-
-/** Payment evidence, shown apart from the review status so payment and approval are never conflated. */
-export function PaymentEvidenceBadge({ state }) {
-  return <StatusChip tone={state.tone} icon={CreditCard}>{state.label}</StatusChip>
 }
 
 /** A value the backend does not provide yet. Always this word, never a dash that could read as "none". */

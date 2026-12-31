@@ -1,57 +1,59 @@
-import { useMemo, useState } from 'react'
+import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { Layers, MessageSquare } from 'lucide-react'
+import { useAuth } from '../lib/auth'
 import { useResource } from '../hooks/useResource'
 import { fmtNum } from '../lib/format'
-import { EmptyState, ErrorState, PageLoader } from '../components/ui'
-import { DataTable } from '../features/_shared'
-import { LEAD_COLUMNS, leadApplicationColumn } from '../features/ops/leadColumns'
 import PageHero from '../components/shell/PageHero'
-import ApplicationsToolbar from '../features/platform-subscriptions/components/ApplicationsToolbar'
+import { DataTable, TabPanel, Tabs } from '../features/_shared'
+import { LEAD_COLUMNS } from '../features/ops/leadColumns'
+import PlatformApplicationsList from '../features/platform-subscriptions/components/PlatformApplicationsList'
 import SubscriptionApplicationDetails from '../features/platform-subscriptions/components/SubscriptionApplicationDetails'
-import { DEFAULT_FILTERS, filterEntries, toEntry } from '../features/platform-subscriptions/applications'
 
-const NO_LEADS = { title: 'لا توجد طلبات تواصل بعد', hint: 'أي طلب يُرسل من صفحة «تواصل معنا» العامة يظهر هنا.' }
-const NO_MATCHES = { title: 'لا توجد نتائج مطابقة', hint: 'جرّب تغيير البحث أو الفلاتر.' }
+const INQUIRIES = 'inquiries'
+const APPLICATIONS = 'applications'
+const TABS = [
+  { key: INQUIRIES, label: 'استفسارات عامة', icon: MessageSquare },
+  { key: APPLICATIONS, label: 'طلبات الاشتراك', icon: Layers },
+]
+const NO_LEADS = { title: 'لا توجد طلبات تواصل بعد', hint: 'أي رسالة من صفحة «تواصل معنا» هتظهر هنا.' }
 
-/** One application on this route (?application=<id>), read from the list already loaded: no second request. */
-function ApplicationView({ leads, entries, id, onBack }) {
-  if (leads.loading && leads.data == null) return <PageLoader />
-  if (leads.error && leads.data == null) return <div className="card"><ErrorState message={leads.error} onRetry={leads.reload} /></div>
-  const selected = entries.find((e) => String(e.lead.id) === id && e.application)
-  if (selected) return <SubscriptionApplicationDetails lead={selected.lead} application={selected.application} onBack={onBack} />
+/** Messages from the public contact page (GET /api/leads), quote requests included. */
+function Inquiries() {
+  const leads = useResource('/leads')
   return (
-    <div className="card">
-      <EmptyState topic="search" title="الطلب غير موجود" hint="الطلب المطلوب مش ضمن طلبات الاشتراك الحالية."
-        action={<button type="button" onClick={onBack} className="btn-soft">رجوع إلى طلبات التواصل</button>} />
+    <div className="space-y-4">
+      {leads.data && <p className="tabular text-sm text-ink-600">{fmtNum(leads.data.length)} طلب تواصل من صفحة «تواصل معنا» العامة</p>}
+      <DataTable caption="طلبات التواصل" columns={LEAD_COLUMNS} rows={leads.data} loading={leads.loading}
+        error={leads.error} onRetry={leads.reload} topic="messages" empty={NO_LEADS} />
     </div>
   )
 }
 
+/**
+ * «طلبات التواصل»: two inboxes with separate sources, ids and permissions. Subscription applications are the
+ * platform's and only offered to a SUPER_ADMIN (the server decides again); ?application=<id> is an application's
+ * internal id, never a lead's.
+ */
 export default function Leads() {
-  const leads = useResource('/leads')
-  // Subscription applications are leads whose message carries the Contact plan summary, read off this same list.
-  const entries = useMemo(() => (leads.data || []).map(toEntry), [leads.data])
-  const [filters, setFilters] = useState(DEFAULT_FILTERS)
+  const { user } = useAuth()
   const [params, setParams] = useSearchParams()
+  const canReadApplications = user?.role === 'SUPER_ADMIN'
   const selectedId = params.get('application')
-  const columns = useMemo(() => {
-    const byLead = new Map(entries.map((e) => [e.lead, e.application]))
-    return [...LEAD_COLUMNS, leadApplicationColumn({ applicationOf: (l) => byLead.get(l) ?? null, onOpen: (l) => setParams({ application: String(l.id) }) })]
-  }, [entries, setParams])
-  const hasLeads = leads.data?.length > 0
-  const rows = leads.data && filterEntries(entries, filters).map((e) => e.lead)
+  const tab = canReadApplications && (selectedId || params.get('tab') === APPLICATIONS) ? APPLICATIONS : INQUIRIES
+  const openApplication = useCallback((id) => setParams({ tab: APPLICATIONS, application: String(id) }), [setParams])
 
   return (
     <div className="space-y-4">
       <PageHero />
-      {selectedId ? <ApplicationView leads={leads} entries={entries} id={selectedId} onBack={() => setParams({})} /> : (
-        <>
-          {hasLeads && <ApplicationsToolbar entries={entries} filters={filters} onChange={setFilters} />}
-          {leads.data && <p className="tabular text-sm text-ink-600">{fmtNum(leads.data.length)} طلب تواصل من صفحة «تواصل معنا» العامة</p>}
-          <DataTable caption="طلبات التواصل" columns={columns} rows={rows} loading={leads.loading}
-            error={leads.error} onRetry={leads.reload} topic={hasLeads ? 'search' : 'messages'}
-            empty={hasLeads ? NO_MATCHES : NO_LEADS} />
-        </>
+      {canReadApplications && <Tabs label="نوع الطلبات" tabs={TABS} value={tab} onChange={(key) => setParams({ tab: key })} />}
+      {!canReadApplications ? <Inquiries /> : (
+        <TabPanel tab={tab}>
+          {tab === INQUIRIES && <Inquiries />}
+          {tab === APPLICATIONS && (/^\d+$/.test(selectedId || '')
+            ? <SubscriptionApplicationDetails key={selectedId} id={selectedId} onBack={() => setParams({ tab: APPLICATIONS })} />
+            : <PlatformApplicationsList onOpen={openApplication} />)}
+        </TabPanel>
       )}
     </div>
   )

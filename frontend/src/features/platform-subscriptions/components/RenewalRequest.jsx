@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { AlertTriangle, ChevronLeft, Info, Lock, Send, Smartphone } from 'lucide-react'
 import { fmtDate } from '../../../lib/format'
-import { BONUS_DAYS, fmtPlanMoney, planByKey } from '../plans'
+import { BONUS_DAYS, fmtPlanMoney } from '../plans'
 import { INVOICE_STATES, SUBSCRIPTION_CAPABILITIES, billingPeriod, latestRenewalState, nextInvoiceEstimate } from '../subscription'
 import { RECEIPT_RULES_LABEL } from '../receipt'
 import { UNAVAILABLE } from '../applications'
@@ -78,7 +78,7 @@ function LatestRequest({ invoices, loadError }) {
  * disabled until the renewal endpoint exists. Nothing here confirms or extends a subscription.
  */
 export default function RenewalRequest({ subscription = null, usage = null, invoices = null, loadError = '' }) {
-  const plan = planByKey(subscription?.planKey)
+  const plan = subscription?.plan
   const period = billingPeriod(subscription)
   const estimate = nextInvoiceEstimate(plan, usage?.activeStudents?.used)
   const canSubmit = SUBSCRIPTION_CAPABILITIES.canRenew

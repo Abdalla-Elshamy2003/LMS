@@ -49,6 +49,11 @@ spring:
       max-request-size: 512MB
 
 manarah:
+  receipts:
+    enabled: false
+    trusted-boundary-verified: false
+    trusted-proxy-cidrs: []
+    # S1-A has no scanner/worker/release authorization. Readiness remains closed in code.
   # This app's own public base URL (e.g. https://manarah.example.com). Used to build the links we
   # send out — password-reset mails, payment redirects. Without it those links are relative and
   # unusable from an inbox, so set MANARAH_PUBLIC_APP_URL on any real deployment.
@@ -228,3 +233,5 @@ logging:
     root: INFO
     com.manarah: INFO
     org.hibernate.SQL: WARN
+    "org.eclipse.jetty.http.MultiPart": INFO
+    "org.eclipse.jetty.http.MultiPart$Parser": INFO

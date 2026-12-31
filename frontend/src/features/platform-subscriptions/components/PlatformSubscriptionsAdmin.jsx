@@ -25,12 +25,12 @@ const tileValue = (value, money) => (value == null ? <Unavailable /> : money ? f
  * The Control Center tab «اشتراكات المنصة» (design 11), SUPER_ADMIN only. `summary` and `subscriptions` are the
  * future admin endpoints' responses; both are null today, so every figure and the table read "غير متاح" — never 0.
  */
-export default function PlatformSubscriptionsAdmin({ summary = null, subscriptions = null }) {
+export default function PlatformSubscriptionsAdmin({ summary = null, subscriptions = null, plans = [] }) {
   const [filters, setFilters] = useState(DEFAULT_ADMIN_FILTERS)
   const [selectedId, setSelectedId] = useState(null)
   const rows = filterSubscriptions(subscriptions, filters)
   const attention = needsAttention(subscriptions)
-  const distribution = planDistribution(summary?.planCounts)
+  const distribution = planDistribution(summary?.planCounts, plans)
   const selected = Array.isArray(subscriptions) ? subscriptions.find((r) => r.id === selectedId) || null : null
 
   return (
@@ -91,8 +91,8 @@ export default function PlatformSubscriptionsAdmin({ summary = null, subscriptio
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <AdminSubscriptionsTable allRows={subscriptions} rows={rows} filters={filters} onFilters={setFilters} selectedId={selectedId} onSelect={setSelectedId} />
-        <AdminSubscriptionPanel row={selected} />
+        <AdminSubscriptionsTable allRows={subscriptions} rows={rows} filters={filters} onFilters={setFilters} selectedId={selectedId} onSelect={setSelectedId} plans={plans} />
+        <AdminSubscriptionPanel row={selected} plans={plans} />
       </div>
     </div>
   )

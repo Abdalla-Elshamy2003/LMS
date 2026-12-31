@@ -1,10 +1,32 @@
-import { PLANS, planByKey } from './plans.js'
+import { findPlan } from './plans.js'
 
 /**
  * My Platform Subscription ("اشتراكي"): the monthly rental a TEACHER or CENTER_ADMIN pays Droos.
- * Pure helpers only. No endpoint returns the subscription, usage or invoices yet, so every helper returns null
- * when any input is missing; the UI then shows "غير متاح" instead of a guess. The server owns every number.
+ * Pure helpers only. The server sends the plan code, status and dates; usage, invoices and renewal have no endpoint
+ * yet, so every helper returns null when any input is missing and the UI shows "غير متاح" instead of a guess.
  */
+
+/**
+ * GET /api/platform/subscriptions/me as the UI's subscription, with its plan looked up in the catalogue by code
+ * (null when the plan is not published; the code is still shown). Null when no subscription is recorded.
+ * `expiresAt` is the end of the period and is never presented as a renewal date.
+ */
+export function toSubscription(mine, plans) {
+  const s = mine?.subscription
+  if (!s) return null
+  const plan = plans?.find((p) => p.code === s.planCode) || null
+  return {
+    id: s.id, status: s.status, planCode: s.planCode, plan, planKey: plan?.key || null,
+    startsAt: s.startsAt || null, expiresAt: s.expiresAt || null, graceEndsAt: s.graceEndsAt || null,
+  }
+}
+
+/** Why the subscription could not be read. None of these says anything about the subscription itself. */
+export function subscriptionLoadError(status) {
+  if (status === 403) return 'بيانات الاشتراك متاحة لصاحب الأكاديمية أو السنتر بس.'
+  if (status === 409) return 'فيه أكتر من فترة اشتراك نشطة على حسابك. تواصل مع فريق دروس لمراجعتها.'
+  return 'تعذّر تحميل بيانات الاشتراك. حاول مرة أخرى.'
+}
 
 /** The only roles that rent the platform. Everyone else gets no navigation item and an in-page notice. */
 export const SUBSCRIBER_ROLES = ['TEACHER', 'CENTER_ADMIN']
@@ -80,19 +102,19 @@ export function meterLevel(used, limit) {
 
 /** Active students above the plan's limit (0 when within it). Null for an unknown plan, Enterprise or count. */
 export function extraStudents(plan, activeStudents) {
-  if (!plan || plan.custom || !isCount(activeStudents)) return null
+  if (!plan || plan.custom || plan.studentLimit == null || !isCount(activeStudents)) return null
   return Math.max(0, activeStudents - plan.studentLimit)
 }
 
 export function extraStudentsCharge(plan, activeStudents) {
   const extra = extraStudents(plan, activeStudents)
-  return extra == null ? null : extra * plan.extraStudentPrice
+  return extra == null || plan.extraStudentPrice == null ? null : extra * plan.extraStudentPrice
 }
 
 /** Base fee plus extra-student charge for the next cycle. Null unless both the plan and the count are known. */
 export function nextInvoiceEstimate(plan, activeStudents) {
   const charge = extraStudentsCharge(plan, activeStudents)
-  if (charge == null) return null
+  if (charge == null || plan.monthlyPrice == null) return null
   return { base: plan.monthlyPrice, extra: extraStudents(plan, activeStudents), charge, total: plan.monthlyPrice + charge }
 }
 
@@ -141,15 +163,15 @@ export function fmtBytes(bytes) {
 }
 
 /**
- * The catalogue plans offered for a plan-change request. A teacher sees the priced plans; a center also sees
- * Enterprise for more than 5 teachers. The current plan is marked only when the backend has said which it is.
+ * The published plans whose terms accept this kind of owner. The current plan is marked only when the server has
+ * said which it is.
  */
-export function planChangeOptions(role, currentPlanKey = null) {
+export function planChangeOptions(role, plans, currentPlanKey = null) {
   if (!canViewSubscription(role)) return []
-  const current = planByKey(currentPlanKey)
-  return PLANS
-    .filter((p) => role === 'CENTER_ADMIN' || !p.custom)
-    .map((plan) => ({ plan, current: current?.key === plan.key }))
+  const kind = role === 'TEACHER' ? 'TEACHER' : 'CENTER'
+  return plans
+    .filter((p) => p.accountTypes?.includes(kind))
+    .map((plan) => ({ plan, current: plan.key === currentPlanKey }))
 }
 
 /* ------------------------------------------------------------------------------------------------------------------
@@ -183,8 +205,11 @@ export function graceState(subscription, now = Date.now()) {
   return { endsAt: subscription.graceEndsAt, daysLeft, totalDays: GRACE_PERIOD_DAYS }
 }
 
-/** Whether course-management actions are shown locked: only for an explicit restricted status from the server. */
-export const courseActionsLocked = (subscription) => RESTRICTED_STATUSES.includes(subscription?.status)
+/**
+ * Whether course-management actions are shown locked. A status alone never locks anything here: what an owner may do
+ * after a period ends is the server's decision, and it does not send one yet, so nothing is locked until it does.
+ */
+export const courseActionsLocked = (subscription) => subscription?.courseManagementLocked === true
 
 export const COURSE_LOCK_NOTE = 'مقفول لحد ما تجدّد الباقة. الطلاب مش متأثرين.'
 
@@ -210,13 +235,13 @@ export const planChangeState = (key) => PLAN_CHANGE_STATES[key] || null
  * The owner's pending plan change (designs 21, 22) with both plans resolved from the catalogue. Null when the server
  * sent none. The effective date and the amount are the server's; nothing is computed from "first of next month".
  */
-export function pendingPlanChange(subscription) {
+export function pendingPlanChange(subscription, plans = []) {
   const change = subscription?.pendingPlanChange
   if (!change?.targetPlanKey) return null
   return {
     ...change,
-    fromPlan: planByKey(subscription.planKey),
-    toPlan: planByKey(change.targetPlanKey),
+    fromPlan: findPlan(plans, subscription.planKey),
+    toPlan: findPlan(plans, change.targetPlanKey),
     stateKey: change.state || null,
     state: planChangeState(change.state),
     effectiveDate: change.effectiveDate || null,
@@ -243,11 +268,11 @@ const amountOrNull = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : n
  * The server's own preview of the next invoice (design 22), or null until it is sent. Every figure is taken as
  * issued; nothing is added up here, and the catalogue estimate in nextInvoiceEstimate stays separate.
  */
-export function upcomingInvoice(subscription) {
+export function upcomingInvoice(subscription, plans = []) {
   const inv = subscription?.upcomingInvoice
   if (!inv) return null
   return {
-    plan: planByKey(inv.planKey),
+    plan: findPlan(plans, inv.planKey),
     periodStart: inv.periodStart || null,
     periodEnd: inv.periodEnd || null,
     baseAmount: amountOrNull(inv.baseAmount),

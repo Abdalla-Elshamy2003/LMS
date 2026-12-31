@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  ADMIN_SUBSCRIPTION_CAPABILITIES, FILTER_OPTIONS, filterSubscriptions, needsAttention, ownerType, planDistribution,
+  ADMIN_SUBSCRIPTION_CAPABILITIES, filterOptions, filterSubscriptions, needsAttention, ownerType, planDistribution,
   summaryValue,
 } from './adminSubscriptions.js'
+import { PLANS } from './plans.fixtures.js'
 
 // Synthetic fixtures for these tests only.
 const rows = [
@@ -43,20 +44,21 @@ test('needs attention: expiring, expired, grace or suspended, or a payment under
 })
 
 test('plan distribution comes from the server summary and is null unless complete', () => {
-  assert.equal(planDistribution(null), null)
-  assert.equal(planDistribution({ starter: 1, growth: 2, academy: 3 }), null, 'missing enterprise')
-  assert.equal(planDistribution({ starter: 1, growth: 2, academy: 3, enterprise: -1 }), null)
-  const d = planDistribution({ starter: 17, growth: 13, academy: 7, enterprise: 1 })
+  assert.equal(planDistribution(null, PLANS), null)
+  assert.equal(planDistribution({ starter: 1, growth: 2, academy: 3 }, PLANS), null, 'missing enterprise')
+  assert.equal(planDistribution({ starter: 1 }, []), null, 'no catalogue')
+  assert.equal(planDistribution({ starter: 1, growth: 2, academy: 3, enterprise: -1 }, PLANS), null)
+  const d = planDistribution({ starter: 17, growth: 13, academy: 7, enterprise: 1 }, PLANS)
   assert.deepEqual(d.map((r) => [r.plan.key, r.count, r.percent]), [['starter', 17, 45], ['growth', 13, 34], ['academy', 7, 18], ['enterprise', 1, 3]])
-  assert.deepEqual(planDistribution({ starter: 0, growth: 0, academy: 0, enterprise: 0 }).map((r) => r.percent), [0, 0, 0, 0])
+  assert.deepEqual(planDistribution({ starter: 0, growth: 0, academy: 0, enterprise: 0 }, PLANS).map((r) => r.percent), [0, 0, 0, 0])
 })
 
 test('summary values are the server numbers or null, and options come from the catalogue', () => {
   assert.equal(summaryValue(null, 'active'), null)
   assert.equal(summaryValue({ active: 0 }, 'active'), 0)
   assert.equal(summaryValue({ active: '38' }, 'active'), null)
-  assert.deepEqual(FILTER_OPTIONS.plan.map((o) => o.value), ['starter', 'growth', 'academy', 'enterprise'])
-  assert.equal(FILTER_OPTIONS.status.some((o) => o.value === 'NONE'), false)
+  assert.deepEqual(filterOptions(PLANS).plan.map((o) => o.value), ['starter', 'growth', 'academy', 'enterprise'])
+  assert.equal(filterOptions(PLANS).status.some((o) => o.value === 'NONE'), false)
   assert.equal(ownerType('TEACHER').label, 'مدرس')
   assert.equal(ownerType('STUDENT'), null)
 })

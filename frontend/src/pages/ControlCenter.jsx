@@ -17,6 +17,7 @@ import PaymentsAdmin from '../features/payments/PaymentsAdmin'
 import Bundles from './Bundles'
 import PageHero from '../components/shell/PageHero'
 import PlatformSubscriptionsAdmin from '../features/platform-subscriptions/components/PlatformSubscriptionsAdmin'
+import PlatformPlansAdmin from '../features/platform-subscriptions/components/PlatformPlansAdmin'
 import PlatformBillingAdmin from '../features/platform-subscriptions/components/PlatformBillingAdmin'
 
 /** What each section renders. `flash` is the page's shared message: { say, fail }. */
@@ -32,6 +33,7 @@ const PANELS = {
   centers: () => <CentersAdmin embedded />,
   admins: () => <AdminsAdmin embedded />,
   'platform-subscriptions': () => <PlatformSubscriptionsAdmin />,
+  'platform-plans': (flash) => <PlatformPlansAdmin {...flash} />,
   'platform-billing': () => <PlatformBillingAdmin />,
 }
 

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { planByKey } from './plans.js'
+import { LEGACY_ROW, PLANS, planByKey } from './plans.fixtures.js'
+import { toPlan } from './plans.js'
 import {
   INVOICE_STATES, ROLE_COPY, SUBSCRIPTION_CAPABILITIES, SUBSCRIPTION_STATUS, canViewSubscription, extraStudents,
   billingPeriod, extraStudentsCharge, fmtBytes, invoiceState, latestRenewalState, meterLevel, nextInvoiceEstimate,
-  planChangeOptions, roleCopy, subscriptionStatus, teacherLimitState, usagePercent,
+  planChangeOptions, roleCopy, subscriptionLoadError, subscriptionStatus, teacherLimitState, toSubscription, usagePercent,
 } from './subscription.js'
 
 const ROLES = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER', 'ACCOUNTANT', 'SUPPORT', 'TEACHER', 'ASSISTANT', 'CONTENT_MANAGER', 'STUDENT', 'PARENT', 'CENTER_ADMIN']
@@ -45,6 +46,8 @@ test('extra students and the next-invoice estimate need both a priced plan and a
   assert.equal(extraStudents(null, 400), null)
   assert.equal(extraStudents(planByKey('enterprise'), 400), null)
   assert.equal(extraStudents(growth, null), null)
+  assert.equal(extraStudents(toPlan(LEGACY_ROW), 400), null, 'an unstated limit is not zero')
+  assert.equal(nextInvoiceEstimate(toPlan(LEGACY_ROW), 400), null)
   assert.equal(extraStudents(growth, 250), 0)
   assert.equal(extraStudents(growth, 340), 40)
   assert.equal(extraStudentsCharge(growth, 340), 280)
@@ -59,12 +62,23 @@ test('bytes are formatted in decimal units, null when unknown', () => {
   assert.equal(fmtBytes(1e12), '1 TB')
 })
 
-test('plan-change options come from the catalogue: Enterprise for centers only, none for other roles', () => {
-  assert.deepEqual(planChangeOptions('TEACHER').map((o) => o.plan.key), ['starter', 'growth', 'academy'])
-  assert.deepEqual(planChangeOptions('CENTER_ADMIN').map((o) => o.plan.key), ['starter', 'growth', 'academy', 'enterprise'])
-  assert.deepEqual(planChangeOptions('STUDENT'), [])
-  assert.equal(planChangeOptions('TEACHER').some((o) => o.current), false, 'no current plan is assumed')
-  assert.deepEqual(planChangeOptions('TEACHER', 'growth').filter((o) => o.current).map((o) => o.plan.key), ['growth'])
+test('the subscription is read as sent, with its plan found by code', () => {
+  assert.equal(toSubscription(null, PLANS), null)
+  assert.equal(toSubscription({ tenantId: 1, legacyPlan: 'PRO', subscription: null }, PLANS), null, 'a legacy label is not a subscription')
+  const row = { id: 5, planCode: 'GROWTH', status: 'ACTIVE', startsAt: '2026-12-01T00:00:00Z', expiresAt: '2027-01-01T00:00:00Z', graceEndsAt: null }
+  const known = toSubscription({ subscription: row }, PLANS)
+  assert.deepEqual([known.plan.key, known.planKey, known.status, known.expiresAt, known.graceEndsAt], ['growth', 'growth', 'ACTIVE', '2027-01-01T00:00:00Z', null])
+  assert.equal(known.nextRenewalDate, undefined, 'the end of the period is not a renewal date')
+  for (const plans of [null, []]) assert.deepEqual([toSubscription({ subscription: row }, plans).plan, toSubscription({ subscription: row }, plans).planCode], [null, 'GROWTH'])
+  assert.equal(new Set([403, 409, 500].map(subscriptionLoadError)).size, 3)
+})
+
+test('plan-change options are the published plans that accept this kind of owner, none for other roles', () => {
+  assert.deepEqual(planChangeOptions('TEACHER', PLANS).map((o) => o.plan.key), ['starter', 'growth', 'academy'])
+  assert.deepEqual(planChangeOptions('CENTER_ADMIN', PLANS).map((o) => o.plan.key), ['growth', 'academy', 'enterprise'])
+  assert.deepEqual(planChangeOptions('STUDENT', PLANS), [])
+  assert.equal(planChangeOptions('TEACHER', PLANS).some((o) => o.current), false, 'no current plan is assumed')
+  assert.deepEqual(planChangeOptions('TEACHER', PLANS, 'growth').filter((o) => o.current).map((o) => o.plan.key), ['growth'])
 })
 
 test('role wording exists for both subscriber roles only', () => {

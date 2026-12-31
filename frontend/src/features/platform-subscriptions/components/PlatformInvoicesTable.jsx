@@ -1,5 +1,5 @@
 import { fmtDate } from '../../../lib/format'
-import { fmtPlanMoney, planByKey } from '../plans'
+import { findPlan, fmtPlanMoney } from '../plans'
 import { invoiceKind } from '../billing'
 import { Unavailable } from './ApplicationPrimitives'
 import InvoiceStateBadge from './InvoiceStateBadge'
@@ -14,7 +14,7 @@ export const DateOrUnavailable = ({ iso }) => (iso ? <>{fmtDate(iso)}</> : <Unav
  * Selecting an invoice number opens its details via `onOpen`. Styled like DataTable but kept as a plain table: callers
  * already frame it in their own card and empty states, and DataTable would add a second card and its own empty state.
  */
-export default function PlatformInvoicesTable({ invoices, showOwner = false, onOpen }) {
+export default function PlatformInvoicesTable({ invoices, showOwner = false, onOpen, plans = [] }) {
   const headers = ['رقم الفاتورة', ...(showOwner ? ['العميل'] : []), 'الفترة', 'الخطة', 'رسوم الخطة', 'الطلاب الإضافيون', 'الإجمالي', 'المرجع', 'التاريخ', 'حالة الدفع']
   return (
     <div className="overflow-x-auto">
@@ -27,7 +27,7 @@ export default function PlatformInvoicesTable({ invoices, showOwner = false, onO
         </thead>
         <tbody className="divide-y divide-ink-100">
           {invoices.map((inv) => {
-            const plan = planByKey(inv.planKey)
+            const plan = findPlan(plans, inv.planKey)
             const kind = invoiceKind(inv.kind)
             return (
               <tr key={inv.id} className="text-ink-700 transition-colors hover:bg-brand-50/40">

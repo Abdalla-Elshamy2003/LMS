@@ -1,14 +1,41 @@
 /**
- * The approved platform rental catalogue: what a teacher or a center pays Droos each month.
- * This is the only file that states a plan's price or limits; every pricing surface reads from here.
- * "Academy" is the plan a center (CENTER_ADMIN) subscribes to, not a new role.
+ * The platform rental catalogue: what a teacher or a center pays Droos each month. The published catalogue on the
+ * server is the only source of a price or a limit; this file turns its rows into the shape every pricing surface
+ * reads, and formats them. There is deliberately no fallback list: a failed load shows an error, never old prices.
+ *
+ * A limit is a number, Infinity when the server says UNLIMITED, or null when the terms do not state it. Null is
+ * "unknown" and is always worded that way, never as unlimited.
  */
-export const PLANS = [
-  { key: 'starter', name: 'Starter', monthlyPrice: 499, teacherLimit: 1, studentLimit: 100, storage: { value: 100, unit: 'GB' }, extraStudentPrice: 10 },
-  { key: 'growth', name: 'Growth', monthlyPrice: 999, teacherLimit: 3, studentLimit: 300, storage: { value: 300, unit: 'GB' }, extraStudentPrice: 7 },
-  { key: 'academy', name: 'Academy', monthlyPrice: 1999, teacherLimit: 5, studentLimit: 600, storage: { value: 1, unit: 'TB' }, extraStudentPrice: 5 },
-  { key: 'enterprise', name: 'Enterprise', custom: true },
-]
+
+const finite = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : null)
+
+function limitValue(limit) {
+  if (limit?.mode === 'UNLIMITED') return Infinity
+  return limit?.mode === 'LIMITED' ? finite(limit.value) : null
+}
+
+/** One catalogue row (public, signed-in or admin) as the UI's plan. */
+export function toPlan(row) {
+  const catalogue = row.catalogue || {}
+  const terms = catalogue.terms || {}
+  return {
+    id: row.id,
+    code: row.code,
+    key: catalogue.key || String(row.code || '').toLowerCase(),
+    name: row.name,
+    custom: catalogue.pricingMode === 'QUOTE',
+    monthlyPrice: row.price == null ? null : finite(Number(row.price)),
+    currency: row.currency || 'EGP',
+    teacherLimit: limitValue(terms.teacherSeats),
+    studentLimit: limitValue(terms.activeStudents),
+    storageBytes: limitValue(terms.storageBytes),
+    extraStudentPrice: terms.additionalStudentPrice == null ? null : finite(Number(terms.additionalStudentPrice)),
+    accountTypes: terms.eligibleAccountTypes || null,
+    availability: catalogue.availability || null,
+    purchasable: catalogue.purchasable === true,
+  }
+}
+export const toPlans = (rows) => (Array.isArray(rows) ? rows.map(toPlan) : [])
 
 /** Days added to the first confirmed payment, once per owner. Not a free trial: nothing runs before payment review. */
 export const BONUS_DAYS = 14
@@ -18,24 +45,50 @@ export const REVENUE_SHARE = { platformPercent: 30, ownerPercent: 70 }
 
 export const BONUS_RULE = `أول دفعة مؤكدة = شهر + ${BONUS_DAYS} يوم هدية`
 
-/** The plan for a key from a link like /contact?plan=growth; null for anything unknown. */
-export const planByKey = (key) => PLANS.find((p) => p.key === String(key || '').trim().toLowerCase()) || null
+/** The plan for a key from a link like /contact?plan=growth; null for anything the catalogue does not hold. */
+export function findPlan(plans, key) {
+  const wanted = String(key || '').trim().toLowerCase()
+  return (wanted && plans?.find((p) => p.key === wanted)) || null
+}
 
-/**
- * "1,999 ج.م". The approved references write prices with Western digits and a comma group separator, so this
- * deliberately differs from lib/format's fmtMoney (Arabic-Indic digits) and is only used for the plan catalogue.
- */
-export const fmtPlanMoney = (n) => `${Number(n).toLocaleString('en-US')} ج.م`
+export const currencyLabel = (currency = 'EGP') => (currency === 'EGP' ? 'ج.م' : currency)
 
-/** "999 ج.م / شهرياً", or the custom-price wording for Enterprise. */
-export const planPriceLabel = (plan) => (plan?.custom ? 'سعر مخصّص' : `${fmtPlanMoney(plan.monthlyPrice)} / شهرياً`)
+/** "1,999": Western digits with a comma group separator, as the approved references write prices. */
+export const fmtPlanNumber = (n) => Number(n).toLocaleString('en-US')
 
-export const teachersLabel = (n) => (n === 1 ? 'مدرس واحد' : `${n} مدرسين`)
+/** "1,999 ج.م". Differs on purpose from lib/format's fmtMoney (Arabic-Indic digits); for platform plans only. */
+export const fmtPlanMoney = (n, currency = 'EGP') => `${fmtPlanNumber(n)} ${currencyLabel(currency)}`
 
-export const storageLabel = (plan) => (plan.storage.unit === 'TB' ? `${plan.storage.value} تيرابايت` : `${plan.storage.value} جيجابايت`)
+/** "999 ج.م / شهرياً", the custom-price wording for a quote plan, or a plain "not available". */
+export function planPriceLabel(plan) {
+  if (plan?.custom) return 'سعر مخصّص'
+  return plan?.monthlyPrice == null ? 'السعر غير متاح' : `${fmtPlanMoney(plan.monthlyPrice, plan.currency)} / شهرياً`
+}
 
-/** "100 GB" / "1 TB" for tight table cells (render inside dir="ltr"). */
-export const storageShort = (plan) => `${plan.storage.value} ${plan.storage.unit}`
+export const UNSTATED = 'غير محدد'
+const counted = (n, unlimited, words) => (n == null ? UNSTATED : n === Infinity ? unlimited : words(n))
+
+export const teachersLabel = (n) => counted(n, 'مدرسين بدون حد', (v) => (v === 1 ? 'مدرس واحد' : v > 10 ? `${fmtPlanNumber(v)} مدرس` : `${v} مدرسين`))
+export const studentsLabel = (n) => counted(n, 'طلاب بدون حد', (v) => `${fmtPlanNumber(v)} طالب نشط`)
+export const extraStudentLabel = (plan) => (plan.extraStudentPrice == null ? UNSTATED : fmtPlanMoney(plan.extraStudentPrice, plan.currency))
+/** A bare figure for table cells. */
+export const limitLabel = (n) => counted(n, 'بدون حد', fmtPlanNumber)
+
+/** Bytes per unit. Storage is sold in decimal units; every place that shows or enters it goes through these. */
+export const STORAGE_UNITS = { GB: 1e9, TB: 1e12 }
+
+function storageParts(bytes) {
+  const unit = bytes >= STORAGE_UNITS.TB ? 'TB' : 'GB'
+  return { value: Math.round((bytes / STORAGE_UNITS[unit]) * 100) / 100, unit }
+}
+
+/** "100 GB" / "1 TB" for tight cells (render inside dir="ltr"). */
+export const storageShort = (plan) => counted(plan.storageBytes, 'بدون حد', (b) => { const s = storageParts(b); return `${s.value} ${s.unit}` })
+
+export const storageLabel = (plan) => counted(plan.storageBytes, 'بدون حد', (b) => {
+  const s = storageParts(b)
+  return `${s.value} ${s.unit === 'TB' ? 'تيرابايت' : 'جيجابايت'}`
+})
 
 /** Lower bound of an existing Contact student range such as "200 - 500" or "أكثر من 1,000"; null when there is none. */
 export function rangeLowerBound(range) {
@@ -44,21 +97,22 @@ export function rangeLowerBound(range) {
 }
 
 /**
- * The hint shown under the existing "expected students" select once a plan is chosen: the plan's limit and the
- * per-student price above it, flagged when the chosen range already starts above the limit.
+ * The hint under the "expected students" select once a plan is chosen: the plan's limit and the per-student price
+ * above it, flagged when the chosen range already starts above the limit. Null when the plan states no finite limit.
  */
 export function studentRangeHint(plan, range) {
-  if (!plan || plan.custom) return null
+  if (!plan || plan.custom || finite(plan.studentLimit) == null) return null
   const low = rangeLowerBound(range)
+  const extra = plan.extraStudentPrice == null ? '' : `، وفوقهم ${extraStudentLabel(plan)} لكل طالب شهرياً`
   return {
-    text: `الحد ${plan.studentLimit} طالب نشط في خطة ${plan.name}، وفوقهم ${plan.extraStudentPrice} ج.م لكل طالب شهرياً`,
+    text: `الحد ${studentsLabel(plan.studentLimit)} في خطة ${plan.name}${extra}`,
     overLimit: low != null && low > plan.studentLimit,
   }
 }
 
-/** Whether an expected-teachers count exceeds the chosen plan's seats (never for Enterprise or an empty value). */
+/** Whether an expected-teachers count exceeds the chosen plan's stated seats. */
 export function teachersOverLimit(plan, expectedTeachers) {
-  if (!plan || plan.custom) return false
+  if (!plan || plan.custom || plan.teacherLimit == null) return false
   const n = Number(expectedTeachers)
   return Number.isFinite(n) && n > plan.teacherLimit
 }

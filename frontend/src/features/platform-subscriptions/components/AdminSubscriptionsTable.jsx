@@ -1,9 +1,9 @@
 import { Search, SearchX, ServerOff, X } from 'lucide-react'
 import { EmptyState } from '../../../components/ui'
 import { fmtDate } from '../../../lib/format'
-import { planByKey } from '../plans'
+import { findPlan } from '../plans'
 import { UNAVAILABLE } from '../applications'
-import { DEFAULT_ADMIN_FILTERS, FILTER_OPTIONS, ownerType } from '../adminSubscriptions'
+import { DEFAULT_ADMIN_FILTERS, filterOptions, ownerType } from '../adminSubscriptions'
 import { StatusChip, Unavailable } from './ApplicationPrimitives'
 import SubscriptionStatusBadge from './SubscriptionStatusBadge'
 import InvoiceStateBadge from './InvoiceStateBadge'
@@ -33,8 +33,9 @@ export const PaymentChip = ({ state }) => <InvoiceStateBadge state={state} fallb
  * because the controls must be disabled while the list is unavailable and rows are selectable (with the selected
  * row highlighted), which those components do not offer.
  */
-export default function AdminSubscriptionsTable({ allRows, rows, filters, onFilters, selectedId, onSelect }) {
+export default function AdminSubscriptionsTable({ allRows, rows, filters, onFilters, selectedId, onSelect, plans = [] }) {
   const unavailable = !Array.isArray(allRows)
+  const options = filterOptions(plans)
   const set = (key) => (e) => onFilters({ ...filters, [key]: e.target.value })
   const filtered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_ADMIN_FILTERS)
   return (
@@ -48,7 +49,7 @@ export default function AdminSubscriptionsTable({ allRows, rows, filters, onFilt
         {SELECTS.map(([key, all]) => (
           <select key={key} aria-label={all} className="input w-auto min-w-[140px]" value={filters[key]} onChange={set(key)} disabled={unavailable}>
             <option value="">{all}</option>
-            {FILTER_OPTIONS[key].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {options[key].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         ))}
         {!unavailable && filtered && (
@@ -76,7 +77,7 @@ export default function AdminSubscriptionsTable({ allRows, rows, filters, onFilt
               </thead>
               <tbody className="divide-y divide-ink-100">
                 {rows.map((r) => {
-                  const plan = planByKey(r.planKey)
+                  const plan = findPlan(plans, r.planKey)
                   const selected = r.id === selectedId
                   return (
                     <tr key={r.id} className={`cursor-pointer transition-colors hover:bg-brand-50/40 ${selected ? 'bg-brand-50' : ''}`} onClick={() => onSelect(r.id)}>

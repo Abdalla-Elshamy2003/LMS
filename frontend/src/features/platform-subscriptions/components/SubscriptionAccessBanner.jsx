@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { AlertOctagon, Hourglass, RefreshCw } from 'lucide-react'
 import { ProgressBar } from '../../../components/ui'
 import { fmtDate } from '../../../lib/format'
-import { GRACE_PERIOD_DAYS, RESTRICTED_STATUSES, graceState } from '../subscription'
+import { GRACE_PERIOD_DAYS, RESTRICTED_STATUSES, courseActionsLocked, graceState } from '../subscription'
 
 const date = (iso) => (iso ? fmtDate(iso) : null)
 
@@ -74,9 +74,9 @@ function RestrictedBanner({ subscription }) {
 
 /**
  * The subscription-restriction banner for a teacher's courses page and dashboard. Renders nothing unless the
- * server sent GRACE, EXPIRED or SUSPENDED: a missing subscription, a legacy owner or a failed load shows no banner.
+ * server sent GRACE, EXPIRED or SUSPENDED and said course management is locked (the banner states that it is): a missing subscription, a legacy owner or a failed load shows no banner.
  */
 export default function SubscriptionAccessBanner({ subscription = null }) {
-  if (!RESTRICTED_STATUSES.includes(subscription?.status)) return null
+  if (!courseActionsLocked(subscription) || !RESTRICTED_STATUSES.includes(subscription.status)) return null
   return subscription.status === 'GRACE' ? <GraceBanner subscription={subscription} /> : <RestrictedBanner subscription={subscription} />
 }

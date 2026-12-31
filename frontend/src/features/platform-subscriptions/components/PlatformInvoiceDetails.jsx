@@ -1,6 +1,6 @@
 import { AlertTriangle, FileSearch, FileText } from 'lucide-react'
 import { Modal, Tag } from '../../../components/ui'
-import { fmtPlanMoney, planByKey } from '../plans'
+import { findPlan, fmtPlanMoney } from '../plans'
 import { invoiceKind, paymentMethod } from '../billing'
 import { Field } from './ApplicationPrimitives'
 import InvoiceStateBadge from './InvoiceStateBadge'
@@ -13,8 +13,8 @@ const amount = (n) => (typeof n === 'number' && Number.isFinite(n) ? fmtPlanMone
  * the server's per-student price when it sends one), the total, and the payment's reference, dates and state.
  * The receipt is never shown here; it is only ever served through a protected, short-lived link.
  */
-export default function PlatformInvoiceDetails({ invoice, onClose, showOwner = false }) {
-  const plan = planByKey(invoice?.planKey)
+export default function PlatformInvoiceDetails({ invoice, onClose, showOwner = false, plans = [] }) {
+  const plan = findPlan(plans, invoice?.planKey)
   const kind = invoiceKind(invoice?.kind)
   const method = paymentMethod(invoice?.paymentMethod)
   const perStudent = invoice && typeof invoice.extraStudents === 'number' && typeof invoice.extraStudentPrice === 'number'

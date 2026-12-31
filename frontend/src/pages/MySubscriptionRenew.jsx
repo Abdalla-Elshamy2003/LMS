@@ -10,8 +10,7 @@ import RenewalRequest from '../features/platform-subscriptions/components/Renewa
 
 /**
  * «تجديد الاشتراك» (design 15), opened from «اشتراكي». Same audience and data as that page: a TEACHER or CENTER_ADMIN,
- * reading the shared subscription context, which stays unavailable until its endpoint exists. Submitting a renewal
- * payment is disabled for the same reason, so this page sends nothing.
+ * reading the shared subscription context. The renewal endpoints do not exist yet, so this page sends nothing.
  */
 export default function MySubscriptionRenew() {
   const { user } = useAuth()
@@ -32,11 +31,7 @@ export default function MySubscriptionRenew() {
   return (
     <div className="space-y-5">
       <PageHero title="تجديد الاشتراك" description="راجع فاتورة التجديد، حوّل عبر InstaPay، وارفع الإيصال لمراجعة فريق دروس." actions={back} />
-      {!subscription && (
-        <Notice tone="info">
-          <span className="font-normal">بيانات اشتراكك وفاتورة التجديد غير متاحة بعد، وإرسال الإيصال هيتفعّل بعد ربط الواجهة الخلفية.</span>
-        </Notice>
-      )}
+      <Notice tone="info"><span className="font-normal">فاتورة التجديد غير متاحة بعد، وإرسال الإيصال مقفول. ما تحوّلش أي مبلغ من هنا دلوقتي.</span></Notice>
       <RenewalRequest subscription={subscription} usage={usage} invoices={invoices} />
     </div>
   )

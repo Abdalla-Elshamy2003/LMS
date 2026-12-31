@@ -1,57 +1,34 @@
-import { Gift, Layers } from 'lucide-react'
-import { BONUS_RULE, planPriceLabel, storageShort, teachersLabel } from '../plans'
-import { SOURCE_LABEL, UNAVAILABLE, studentsFit, teachersFit } from '../applications'
-import { SectionCard, StatusChip, Unavailable } from './ApplicationPrimitives'
-
-const FIT = {
-  within: { label: 'داخل الحد', tone: 'emerald' },
-  over: { label: 'فوق الحد', tone: 'amber' },
-}
-
-function UsageTile({ label, value, limit, fit }) {
-  return (
-    <div className="rounded-xl bg-ink-50 p-4">
-      <p className="text-xs text-ink-500">{label}</p>
-      <p className="mt-1 font-display text-xl font-bold text-ink-900">{value ?? <Unavailable />}</p>
-      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-500">
-        {limit != null && <span>الحد في الخطة: {limit}</span>}
-        {fit && <StatusChip tone={FIT[fit].tone}>{FIT[fit].label}</StatusChip>}
-      </div>
-    </div>
-  )
-}
+import { Layers } from 'lucide-react'
+import { extraStudentLabel, planPriceLabel, storageShort, studentsLabel, teachersLabel, toPlan } from '../plans'
+import { Field, SectionCard, Unavailable } from './ApplicationPrimitives'
 
 /**
- * The requested plan against the applicant's own numbers. The plan is the catalogue entry named in the request
- * (price and limits come from plans.js, never from the message); the usage figures are the applicant's and are
- * labelled as such. An edited or missing summary shows unavailable values.
+ * The plan as it was sold: name and price come from the application's own snapshot, limits from the plan's terms.
+ * What the applicant expects is shown in their words and never judged against a limit, since it is free text.
  */
 export default function ApplicationPlanSummary({ application }) {
-  const { plan, expectedStudents, expectedTeachers } = application
-  const limits = plan && !plan.custom
+  const { plan: snapshot, planTerms, availability } = application
+  const incomplete = availability === 'LEGACY_INCOMPLETE' || !planTerms
+  const plan = toPlan({ ...snapshot, catalogue: { terms: planTerms } })
   return (
-    <SectionCard icon={Layers} title="الخطة والاستخدام المتوقع" aside={<span className="text-xs text-ink-500">{SOURCE_LABEL}</span>}>
+    <SectionCard icon={Layers} title="الخطة والاستخدام المتوقع" aside={<span className="text-xs text-ink-500">نسخة الخطة وقت التقديم</span>}>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl bg-brand-50 p-4">
           <p className="text-xs text-ink-500">الخطة المختارة</p>
-          {plan ? (
-            <>
-              <p className="mt-1 font-display text-xl font-bold text-brand-800"><span dir="ltr">{plan.name}</span></p>
-              <p className="text-sm font-bold text-ink-700">{planPriceLabel(plan)}</p>
-              {limits && <p className="mt-1 text-xs text-ink-500">{teachersLabel(plan.teacherLimit)} · {plan.studentLimit} طالب نشط · <span dir="ltr">{storageShort(plan)}</span></p>}
-              {plan.custom && <p className="mt-1 text-xs text-ink-500">الحدود والسعر بالاتفاق مع فريق دروس.</p>}
-            </>
-          ) : (
-            <p className="mt-1 text-sm font-bold text-ink-500">{UNAVAILABLE} — ملخص الخطة في الرسالة ناقص أو اتعدّل، فمش هنخمّنها.</p>
-          )}
+          <p className="mt-1 font-display text-xl font-bold text-brand-800"><bdi>{snapshot.name}</bdi></p>
+          <p className="text-sm font-bold text-ink-700">{planPriceLabel(plan)}</p>
         </div>
-        <UsageTile label="طلاب متوقعون" value={expectedStudents} limit={limits ? plan.studentLimit : null} fit={studentsFit(plan, expectedStudents)} />
-        <UsageTile label="مدرسون متوقعون" value={expectedTeachers} limit={limits ? plan.teacherLimit : null} fit={teachersFit(plan, expectedTeachers)} />
+        <div className="rounded-xl bg-ink-50 p-4"><Field label="طلاب متوقعون (كما كتبها المتقدم)" value={application.expectedStudents && <bdi>{application.expectedStudents}</bdi>} /></div>
+        <div className="rounded-xl bg-ink-50 p-4"><Field label="مدرسون متوقعون (كما كتبها المتقدم)" value={application.expectedTeachers && <bdi>{application.expectedTeachers}</bdi>} /></div>
       </div>
-      <p className="mt-3 flex items-start gap-2 text-xs text-ink-500">
-        <Gift size={14} className="mt-0.5 shrink-0 text-sun-700" aria-hidden="true" />
-        <span>{BONUS_RULE} — قاعدة الكتالوج، وبتتطبق بعد تأكيد الدفع فقط. نوع المؤسسة لا يحدّد الخطة.</span>
-      </p>
+      {incomplete ? <p className="mt-3 text-xs text-ink-600">شروط الخطة وحدودها <Unavailable />.</p> : (
+        <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <Field label="حد المدرسين" value={teachersLabel(plan.teacherLimit)} />
+          <Field label="حد الطلاب" value={studentsLabel(plan.studentLimit)} />
+          <Field label="التخزين" value={<bdi>{storageShort(plan)}</bdi>} />
+          <Field label="الطالب الإضافي" value={extraStudentLabel(plan)} />
+        </div>
+      )}
     </SectionCard>
   )
 }

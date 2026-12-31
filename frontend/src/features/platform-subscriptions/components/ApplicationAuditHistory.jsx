@@ -1,35 +1,43 @@
-import { CheckCircle2, Circle, History } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { CheckCircle2, History } from 'lucide-react'
+import { ErrorState, SkeletonList } from '../../../components/ui'
+import { PendingButton } from '../../_shared'
+import { useResource } from '../../../hooks/useResource'
 import { fmtDateTime } from '../../../lib/format'
-import { AUDIT_STEPS, BACKEND_PENDING_NOTE, UNAVAILABLE } from '../applications'
+import { EVENT_LABELS, adminReadError } from '../applications'
 
 /**
- * The review timeline. The only event with a real source is the submission (the lead's createdAt); every later
- * step reads "unavailable" until the backend audit endpoint exists. A step is never shown as pending or done
- * on the UI's own authority.
+ * The application's recorded events, oldest first, a page at a time (`nextCursor` is sent back as `afterId`). Only
+ * the event and its time: the server names no actor, and a step that has not happened is not drawn.
  */
-export default function ApplicationAuditHistory({ lead, events = null }) {
-  const byKey = Object.fromEntries((events || []).map((e) => [e.key, e]))
+export default function ApplicationAuditHistory({ applicationId }) {
+  const [afterId, setAfterId] = useState(null)
+  const [events, setEvents] = useState([])
+  const page = useResource(`/platform/admin/applications/${applicationId}/events`, { params: afterId ? { afterId } : undefined })
+  const { data } = page
+  useEffect(() => {
+    if (data) setEvents((seen) => [...seen, ...data.items.filter((e) => !seen.some((s) => s.id === e.id))])
+  }, [data])
   return (
     <section className="card p-5 sm:p-6">
-      <h3 className="section-title flex items-center gap-2"><History size={18} className="text-brand-600" aria-hidden="true" /> سجل التدقيق</h3>
+      <h3 className="section-title flex items-center gap-2"><History size={18} className="text-brand-600" aria-hidden="true" /> سجل الأحداث</h3>
       <ol className="mt-4 space-y-4">
-        {AUDIT_STEPS.map((step) => {
-          const event = step.key === 'received' ? { at: lead.createdAt, actor: 'من الموقع' } : byKey[step.key]
-          return (
-            <li key={step.key} className="flex items-start gap-3">
-              <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full ${event ? 'bg-emerald-50 text-emerald-700' : 'bg-ink-100 text-ink-400'}`}>
-                {event ? <CheckCircle2 size={16} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
-              </span>
-              <div>
-                <p className={`text-sm font-bold ${event ? 'text-ink-900' : 'text-ink-500'}`}>{step.label}</p>
-                <p className="text-xs text-ink-500" title={event ? undefined : BACKEND_PENDING_NOTE}>
-                  {event ? `${fmtDateTime(event.at)} · ${event.actor}` : UNAVAILABLE}
-                </p>
-              </div>
-            </li>
-          )
-        })}
+        {events.map((event) => (
+          <li key={event.id} className="flex items-start gap-3">
+            <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700"><CheckCircle2 size={16} aria-hidden="true" /></span>
+            <div>
+              <p className="text-sm font-bold text-ink-900">{EVENT_LABELS[event.eventType] || <bdi dir="ltr">{event.eventType}</bdi>}</p>
+              <p className="text-xs text-ink-500">{fmtDateTime(event.occurredAt)}</p>
+            </div>
+          </li>
+        ))}
       </ol>
+      {!data && page.loading && <SkeletonList rows={2} className="h-10" />}
+      {page.error && <ErrorState message={adminReadError(page.status)} onRetry={page.reload} />}
+      {data && !data.items.length && !events.length && <p className="text-sm text-ink-500">لا توجد أحداث مسجلة.</p>}
+      {data?.nextCursor && (
+        <PendingButton type="button" pending={page.loading} className="btn-soft btn-sm mt-4" onClick={() => setAfterId(data.nextCursor)}>أحداث أكتر</PendingButton>
+      )}
     </section>
   )
 }

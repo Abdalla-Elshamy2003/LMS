@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowUpCircle, Lock, MessageCircle, PauseCircle } from 'lucide-react'
 import { Modal } from '../../../components/ui'
-import { planByKey, teachersLabel } from '../plans'
+import { teachersLabel } from '../plans'
 import { SUBSCRIPTION_CAPABILITIES, teacherLimitState } from '../subscription'
 
 const LOOK = {
@@ -23,11 +23,10 @@ function headline(state) {
  * This never blocks adding a teacher: the server enforces the limit and its error is shown by the existing form.
  * The upgrade action stays disabled until plan changes are integrated.
  */
-export default function TeacherLimitNotice({ seats = null, planKey = null }) {
+export default function TeacherLimitNotice({ seats = null, plan = null }) {
   const [open, setOpen] = useState(false)
   const state = teacherLimitState(seats)
   if (!state || state.level === 'ok') return null
-  const plan = planByKey(planKey)
   const look = LOOK[state.level]
   const planText = plan ? <>خطة <span dir="ltr">{plan.name}</span></> : 'خطتك الحالية'
   return (

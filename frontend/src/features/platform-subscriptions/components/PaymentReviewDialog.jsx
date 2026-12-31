@@ -1,6 +1,6 @@
 import { CalendarCheck, CheckCircle2, FileSearch, Lock, Receipt, XCircle } from 'lucide-react'
 import { Modal } from '../../../components/ui'
-import { BONUS_RULE, planPriceLabel } from '../plans'
+import { BONUS_RULE } from '../plans'
 import { BACKEND_PENDING_NOTE, PAYMENT_REVIEW_CAPABILITIES, UNAVAILABLE } from '../applications'
 import { Field } from './ApplicationPrimitives'
 
@@ -31,9 +31,7 @@ function LockedInput({ id, label, type = 'text', ltr = false }) {
  * "confirm payment" / "reject receipt" stay off while PAYMENT_REVIEW_CAPABILITIES says so. No period dates are
  * computed, because there is no confirmed payment to start from.
  */
-export default function PaymentReviewDialog({ open, onClose, application, payment = null }) {
-  const plan = application.plan
-  const required = plan && !plan.custom ? planPriceLabel(plan) : null
+export default function PaymentReviewDialog({ open, onClose, reference, required = null, payment = null }) {
   const { canConfirm, canRejectReceipt, reason } = PAYMENT_REVIEW_CAPABILITIES
   const footer = (
     <>
@@ -51,12 +49,12 @@ export default function PaymentReviewDialog({ open, onClose, application, paymen
     </>
   )
   return (
-    <Modal open={open} onClose={onClose} size="lg" icon={Receipt} footer={footer} title={<>مراجعة الدفع — <span dir="ltr">{application.ref}</span></>}>
+    <Modal open={open} onClose={onClose} size="lg" icon={Receipt} footer={footer} title={<>مراجعة الدفع — <span dir="ltr">{reference}</span></>}>
       <div className="space-y-5">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <Field label={plan ? `المبلغ المطلوب (${plan.name})` : 'المبلغ المطلوب'} value={required} note={plan?.custom ? 'سعر مخصّص' : undefined} />
+              <Field label="المبلغ المطلوب (من الفاتورة)" value={required} />
               <Field label="المبلغ المعلن من العميل" value={payment?.claimedAmount} note={BACKEND_PENDING_NOTE} />
             </div>
             <LockedInput id="payment-received-amount" label="المبلغ المستلم فعلياً (ج.م)" type="number" ltr />

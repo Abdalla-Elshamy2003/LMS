@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Gift, ReceiptText, RefreshCw } from 'lucide-react'
 import { fmtDate } from '../../../lib/format'
-import { BONUS_DAYS, fmtPlanMoney, planByKey } from '../plans'
+import { BONUS_DAYS, fmtPlanMoney } from '../plans'
 import { nextInvoiceEstimate } from '../subscription'
 import { SectionCard, Unavailable } from './ApplicationPrimitives'
 import { RENEW_PATH } from './SubscriptionOverview'
@@ -25,7 +25,7 @@ function Line({ label, value, total = false }) {
  * and are labelled as the server's. The estimate helper itself is left unchanged.
  */
 export default function RenewalInfo({ subscription = null, usage = null, upcoming = null }) {
-  const plan = planByKey(subscription?.planKey)
+  const plan = subscription?.plan
   const estimate = nextInvoiceEstimate(plan, usage?.activeStudents?.used)
   const money = (n) => (n == null ? null : fmtPlanMoney(n))
   const base = upcoming ? upcoming.baseAmount : estimate?.base

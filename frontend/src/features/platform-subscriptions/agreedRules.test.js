@@ -4,15 +4,17 @@ import {
   COURSE_LOCK_NOTE, GRACE_PERIOD_DAYS, PLAN_CHANGE_STATES, RESTRICTED_STATUSES, STUDENT_COUNT_RULES, courseActionsLocked, graceState,
   lockCourseActions, pendingPlanChange, planChangeState, renewalDayNote, subscriptionStatus, upcomingInvoice,
 } from './subscription.js'
+import { PLANS } from './plans.fixtures.js'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse('2026-11-19T10:00:00Z')
 
-test('the approved grace period is seven days and only GRACE, EXPIRED and SUSPENDED lock course actions', () => {
+test('the approved grace period is seven days, and only an explicit server restriction locks course actions', () => {
   assert.equal(GRACE_PERIOD_DAYS, 7)
   assert.deepEqual(RESTRICTED_STATUSES, ['GRACE', 'EXPIRED', 'SUSPENDED'])
-  for (const status of RESTRICTED_STATUSES) assert.equal(courseActionsLocked({ status }), true, status)
-  for (const status of ['ACTIVE', 'EXPIRING_SOON', 'LEGACY', 'NONE', 'PENDING_ACTIVATION', undefined]) assert.equal(courseActionsLocked({ status }), false, String(status))
+  assert.equal(courseActionsLocked({ status: 'GRACE', courseManagementLocked: true }), true)
+  // A status on its own is not a restriction: the server decides what an owner may do after a period ends.
+  for (const status of [...RESTRICTED_STATUSES, 'ACTIVE', 'EXPIRING_SOON', 'LEGACY', 'NONE', 'PENDING_ACTIVATION', undefined]) assert.equal(courseActionsLocked({ status }), false, String(status))
   // No record and a failed load are never read as a restriction.
   assert.equal(courseActionsLocked(null), false)
   assert.equal(courseActionsLocked(undefined), false)
@@ -53,7 +55,7 @@ test('plan-change states and the pending change come from the server only', () =
   assert.equal(pendingPlanChange(null), null)
   assert.equal(pendingPlanChange({ planKey: 'starter' }), null)
   assert.equal(pendingPlanChange({ planKey: 'starter', pendingPlanChange: {} }), null)
-  const change = pendingPlanChange({ planKey: 'starter', pendingPlanChange: { targetPlanKey: 'growth', state: 'SCHEDULED', effectiveDate: '2026-12-01', amountDue: 999, paymentState: 'PENDING_REVIEW' } })
+  const change = pendingPlanChange({ planKey: 'starter', pendingPlanChange: { targetPlanKey: 'growth', state: 'SCHEDULED', effectiveDate: '2026-12-01', amountDue: 999, paymentState: 'PENDING_REVIEW' } }, PLANS)
   assert.equal(change.fromPlan.key, 'starter')
   assert.equal(change.toPlan.key, 'growth')
   assert.equal(change.state.label, 'مجدول')
@@ -75,7 +77,7 @@ test('the renewal-day note appears only for a server date on the 29th or later',
 test('the upcoming invoice is read as issued and never summed or defaulted to zero', () => {
   assert.equal(upcomingInvoice(null), null)
   assert.equal(upcomingInvoice({ planKey: 'growth' }), null)
-  const inv = upcomingInvoice({ upcomingInvoice: { planKey: 'growth', periodStart: '2026-12-01', periodEnd: '2026-12-31', baseAmount: 999, activeStudents: 146, studentLimit: 300, extraStudents: 0, extraStudentsCharge: 0, total: 999 } })
+  const inv = upcomingInvoice({ upcomingInvoice: { planKey: 'growth', periodStart: '2026-12-01', periodEnd: '2026-12-31', baseAmount: 999, activeStudents: 146, studentLimit: 300, extraStudents: 0, extraStudentsCharge: 0, total: 999 } }, PLANS)
   assert.equal(inv.plan.key, 'growth')
   assert.deepEqual([inv.baseAmount, inv.extraStudents, inv.extraStudentsCharge, inv.total], [999, 0, 0, 999])
   const partial = upcomingInvoice({ upcomingInvoice: { planKey: 'nope', baseAmount: '999', total: NaN } })

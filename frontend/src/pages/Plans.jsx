@@ -8,6 +8,8 @@ import MarketingPage from '../features/marketing/MarketingPage'
 import SectionHeading from '../features/marketing/SectionHeading'
 import { INK_ORDER, INK_SOFT, INK_TILE } from '../features/marketing/inks'
 import { BONUS_DAYS, REVENUE_SHARE } from '../features/platform-subscriptions/plans'
+import { usePlatformPlans } from '../features/platform-subscriptions/usePlatformPlans'
+import PlanCatalogue from '../features/platform-subscriptions/components/PlanCatalogue'
 import PlanGrid from '../features/platform-subscriptions/components/PlanGrid'
 import PlanComparisonTable from '../features/platform-subscriptions/components/PlanComparisonTable'
 import { PricingFootnote } from '../features/platform-subscriptions/components/PricingSection'
@@ -16,8 +18,8 @@ const SUBTITLE = `اختار الخطة المناسبة لحجمك — مدرس
 
 /** The manual subscription process, in the order the customer lives it. */
 const STEPS = [
-  { icon: Send, title: 'اختار خطتك', text: 'من هنا أو من صفحة التواصل، وابعتلنا طلبك.' },
-  { icon: Smartphone, title: 'ادفع بـ InstaPay', text: 'هنبعتلك تفاصيل التحويل، وتبعتلنا صورة الإيصال.' },
+  { icon: Send, title: 'اختار خطتك', text: 'وابعت طلبك، وهتاخد رقم طلب وفاتورة تتابعهم.' },
+  { icon: Smartphone, title: 'ادفع بـ InstaPay', text: 'لما تعليمات الدفع تظهر في صفحة متابعة طلبك.' },
   { icon: ShieldCheck, title: 'مراجعة الدفع', text: 'فريق دروس بيتأكد من وصول التحويل فعلياً.' },
   { icon: Rocket, title: 'تفعيل الحساب', text: `بعد الموافقة بس — وأول دفعة بشهر + ${BONUS_DAYS} يوم.` },
 ]
@@ -58,6 +60,7 @@ function RevenueShareNote() {
 
 /** Public plans page: the four plans, their comparison, how subscribing works and how sales revenue is shared. */
 export default function Plans() {
+  const catalogue = usePlatformPlans()
   usePageMeta({ title: 'خطط الاشتراك', description: SUBTITLE, path: '/plans' })
   return (
     <MarketingPage>
@@ -69,15 +72,17 @@ export default function Plans() {
             <span className="chip bg-brand-600 text-white">شهري</span>
             <span className="text-ink-600">الدفع الفعلي شهرياً عبر <span dir="ltr">InstaPay</span></span>
           </span>
-          <PlanGrid className="mt-8" />
+          <PlanCatalogue resource={catalogue} className="mt-8">{(plans) => <PlanGrid plans={plans} className="mt-8" />}</PlanCatalogue>
           <PricingFootnote className="mt-6" />
         </div>
 
-        <div>
-          <SectionHeading title="قارن الخطط" />
-          <PlanComparisonTable className="mt-8" />
-          <p className="mt-4 text-xs text-ink-500 md:hidden">كل التفاصيل موجودة في الكروت فوق.</p>
-        </div>
+        {catalogue.data?.length > 0 && (
+          <div>
+            <SectionHeading title="قارن الخطط" />
+            <PlanComparisonTable plans={catalogue.data} className="mt-8" />
+            <p className="mt-4 text-xs text-ink-500 md:hidden">كل التفاصيل موجودة في الكروت فوق.</p>
+          </div>
+        )}
 
         <div>
           <SectionHeading title="إزاي تبدأ؟" />

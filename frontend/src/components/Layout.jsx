@@ -16,6 +16,7 @@ import Tour from '../features/tour/Tour'
 import TourProgress from '../features/tour/TourProgress'
 import { useTour } from '../features/tour/useTour'
 import { artFor } from '../lib/illustrations'
+import { OwnerSubscriptionProvider } from '../features/platform-subscriptions/PlatformSubscriptionContext'
 
 const ACADEMY_KEY = 'manarah_academy'
 const RAIL = 'bg-ink-900'
@@ -120,6 +121,7 @@ export default function Layout() {
   }
 
   return (
+    <OwnerSubscriptionProvider role={user?.role}>
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white">
         تخطّي إلى المحتوى
@@ -181,5 +183,6 @@ export default function Layout() {
 
       <Tour tour={tour} art={artFor(layout, 'home')} onNeedSidebar={showSidebarForTour} />
     </div>
+    </OwnerSubscriptionProvider>
   )
 }
