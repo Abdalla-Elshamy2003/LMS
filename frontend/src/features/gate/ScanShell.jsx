@@ -1,7 +1,7 @@
 import { RotateCw } from 'lucide-react'
 import BrandLogo from '../../components/Brand'
 import Pinned from '../../components/board/Pinned'
-import { Spinner } from '../../components/ui'
+import { Spinner, Tag } from '../../components/ui'
 
 /**
  * The frame of every "a QR code was scanned" screen (attendance, gate, student card, certificate):
@@ -58,15 +58,16 @@ export function DetailList({ rows, className = '' }) {
 }
 
 /** The courses a scanned student is enrolled in. */
-export function EnrolledCourses({ courses }) {
+export function EnrolledCourses({ courses, title = 'الكورسات المسجَّل بها' }) {
   if (!courses?.length) return null
   return (
     <section className="mt-3 rounded-xl border border-ink-200 bg-ink-50 p-4 text-start">
-      <h2 className="font-sans text-xs font-bold text-ink-600">الكورسات المسجَّل بها</h2>
+      <h2 className="font-sans text-xs font-bold text-ink-600">{title}</h2>
       <ul className="mt-2 space-y-2">
         {courses.map((c, i) => (
           <li key={i} className="text-sm">
             <span className="font-semibold text-ink-900">{c.title}</span>
+            {c.unpaid && <Tag tone="warning" className="ms-2">لسه ما دفعش</Tag>}
             {c.year && <span className="block text-xs text-ink-600">{c.year}</span>}
             {c.schedule && <span className="block text-xs text-ink-600">المواعيد: {c.schedule}</span>}
           </li>

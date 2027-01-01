@@ -6,6 +6,8 @@ import { Resource, Section, SkeletonList, Spinner, Tag } from '../../components/
 import DataTable from '../_shared/DataTable'
 import { ActionNotice, Code, Figure, IconButton, Money, PaidToggle, Phone, TogglePill } from './centerUi'
 import { useDeskAction } from './useDeskAction'
+import { useConfirm } from '../_shared'
+import { cairoDate } from '../../lib/cairo'
 import { fmtClock, fmtDay, num, whatsappLink } from './centerUtils'
 
 const METHOD = { QR: 'QR', CODE: 'بالكود', MANUAL: 'يدوي' }
@@ -32,11 +34,14 @@ export default function AttendanceSheet({ groupId, date, centerName, onPickDate 
   const sheet = useResource('/center/attendance', { params: { groupId, date } })
   const desk = useDeskAction(sheet.reload)
   const { run, busyKey } = desk
+  const [confirm, dialog] = useConfirm()
 
   const markPresent = useCallback((s) => run({ key: `m${s.studentId}`, call: () => api.post('/center/attendance', { studentId: s.studentId, date }) }), [run, date])
   const togglePaid = useCallback((s) => run({ key: `p${s.attendanceId}`, call: () => api.put(`/center/attendance/${s.attendanceId}/paid`, { paid: !s.paid }) }), [run])
-  const unmark = useCallback((s) => window.confirm(`إلغاء حضور ${s.name}؟`)
-    && run({ key: `u${s.attendanceId}`, call: () => api.delete(`/center/attendance/${s.attendanceId}`) }), [run])
+  const unmark = useCallback((s) => confirm({
+    title: `تلغي حضور ${s.name}؟`, label: 'الغي الحضور',
+    onConfirm: () => run({ key: `u${s.attendanceId}`, call: () => api.delete(`/center/attendance/${s.attendanceId}`) }),
+  }), [run, confirm])
 
   return (
     <Resource resource={sheet} skeleton={<SkeletonList rows={4} className="h-24" />}>
@@ -60,7 +65,7 @@ export default function AttendanceSheet({ groupId, date, centerName, onPickDate 
             key: 'actions', header: <span className="sr-only">إجراءات</span>, align: 'end',
             cell: (s) => {
               const wa = whatsappLink(s.parentPhone || s.phone,
-                `السلام عليكم، ده ${centerName || 'السنتر'}. ${s.name} غاب النهارده (${fmtDay(data.date)}) حصة ${data.subject} مع ${data.teacherName}.`)
+                `السلام عليكم، ده ${centerName || 'السنتر'}. ${s.name} غاب ${data.date === cairoDate() ? 'النهارده' : 'يوم'} (${fmtDay(data.date)}) حصة ${data.subject} مع ${data.teacherName}.`)
               const marking = busyKey === `m${s.studentId}`
               return (
                 <div className="flex flex-wrap items-center justify-end gap-2">
@@ -77,6 +82,7 @@ export default function AttendanceSheet({ groupId, date, centerName, onPickDate 
         return (
           <div className="space-y-5">
             <ActionNotice notice={desk.notice} />
+            {dialog}
 
             <Section title={`${data.teacherName} · ${data.subject}`}
               description={<>{fmtDay(data.date)} · {data.groupName} · الحصة بـ <Money value={data.price} /></>}

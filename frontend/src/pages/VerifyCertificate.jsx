@@ -19,6 +19,7 @@ export default function VerifyCertificate() {
           <ScanOutcome icon={BadgeCheck} tone="success" title="شهادة موثّقة وصحيحة">
             <DetailList className="mt-6" rows={[
               ['اسم الطالب', result.studentName],
+              ['صادرة من', result.issuer],
               ['الكورس', result.courseTitle],
               ['التقدير', result.grade],
               ['تاريخ الإصدار', fmtDate(result.issuedAt)],

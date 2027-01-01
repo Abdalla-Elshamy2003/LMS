@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import api from '../lib/api'
-
+import { fmtNum } from '../lib/format'
+import { useReaderFocus } from '../hooks/useReaderFocus'
+import { useScanQueue } from '../hooks/useScanQueue'
 import { apiErrorMessage } from '../lib/apiError'
 import ScanHistory from '../features/cards/ScanHistory'
 import ScanResult from '../features/cards/ScanResult'
@@ -20,41 +22,18 @@ import PageHero from '../components/shell/PageHero'
  */
 export default function CardScanner() {
   const inputRef = useRef(null)
-  const [busy, setBusy] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [last, setLast] = useState(null)
   const [error, setError] = useState('')
   const [history, setHistory] = useState([])
 
-  // The station is meant to be left open all day, so focus is reclaimed whenever anything steals
-  // it — a stray click on the page, the window coming back to the front. Without this a scan
-  // silently goes nowhere and the operator sees no reason why.
-  useEffect(() => {
-    const focus = () => inputRef.current?.focus()
-    focus()
-    const timer = setInterval(focus, 1500)
-    window.addEventListener('focus', focus)
-    document.addEventListener('click', focus)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('focus', focus)
-      document.removeEventListener('click', focus)
-    }
-  }, [])
-
   const [pending, setPending] = useState(null)
-
-  const submit = async (e) => {
-    e.preventDefault()
-    const el = inputRef.current
-    const code = (el?.value || '').trim()
-    if (!code || busy) return
-    if (el) el.value = ''
-    send(code)
-  }
+  // The station is left open all day, so the reader's input takes the focus back whenever nothing else needs it.
+  useReaderFocus(inputRef)
 
   // academyId is only sent after the server asked which of the scanner's teachers to record the attendance with.
   const send = async (code, academyId) => {
-    setBusy(true); setError('')
+    setError('')
     try {
       const { data } = await api.post('/gate/scan', { code, academyId })
       if (data.choices?.length) { setPending({ code, result: data }); setLast(null); return }
@@ -65,10 +44,20 @@ export default function CardScanner() {
       setPending(null)
       setLast(null)
       setError(apiErrorMessage(err, 'تعذّر قراءة الكارت، جرّب مرة أخرى'))
-    } finally {
-      setBusy(false)
-      inputRef.current?.focus()
     }
+  }
+  const scans = useScanQueue(send)
+  const submit = (e) => {
+    e.preventDefault()
+    const el = inputRef.current
+    scans.push(el?.value)
+    if (el) el.value = ''
+  }
+  const pick = async (academyId) => {
+    setPicking(true)
+    await send(pending.code, academyId)
+    setPicking(false)
+    inputRef.current?.focus()
   }
 
   return (
@@ -89,14 +78,14 @@ export default function CardScanner() {
           placeholder="مرّر الكارت على القارئ…"
           aria-describedby="card-input-hint"
           className="input text-center text-lg tracking-widest"
-          disabled={busy}
         />
+        <p role="status" className="mt-2 text-center text-sm font-semibold text-brand-700">{scans.waiting > 1 ? `فيه ${fmtNum(scans.waiting)} كارتات في الدور` : scans.busy ? 'جارٍ التسجيل…' : ''}</p>
         <p id="card-input-hint" className="mt-3 text-center text-xs text-ink-600">
           القارئ بيكتب الكود ويضغط Enter لوحده. لو عايز تكتبه بإيدك، اكتبه واضغط Enter.
         </p>
       </form>
 
-      <ScanResult error={error} pending={pending} last={last} busy={busy} onPick={(academyId) => send(pending.code, academyId)} />
+      <ScanResult error={error} pending={pending} last={last} busy={picking} onPick={pick} />
 
       <ScanHistory history={history} />
     </div>

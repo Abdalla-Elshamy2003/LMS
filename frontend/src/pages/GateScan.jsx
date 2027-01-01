@@ -7,6 +7,7 @@ import { fmtDayTime } from '../lib/format'
 import { apiErrorMessage } from '../lib/apiError'
 import { usePageMeta } from '../lib/seo'
 import { TeacherBadge, TeacherChoices } from '../features/gate/ScanTeacher'
+import { Notice } from '../features/_shared'
 import ScanShell, { DetailList, EnrolledCourses, ScanOutcome, ScanPending } from '../features/gate/ScanShell'
 
 /**
@@ -53,6 +54,7 @@ export default function GateScan() {
         : choosing ? <TeacherChoices result={result} onPick={scan} busy={busy} />
         : result && (
           <ScanOutcome icon={entering ? LogIn : LogOut} tone={entering ? 'success' : 'warning'} title={result.message} message={fmtDayTime(result.at)}>
+            <Notice tone="warning" className="mt-5 text-start">{result.warning}</Notice>
             <TeacherBadge teacher={result.teacher} className="mt-5" />
             <DetailList className="mt-5" rows={[
               ['الطالب', result.fullName],
