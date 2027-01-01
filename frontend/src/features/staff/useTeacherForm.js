@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useAction } from '../../hooks/useResource'
+import { useFocusInvalid } from '../auth/authHooks'
 import { scheduleProblem } from '../../components/WeeklySchedulePicker'
 import { teacherProblems } from './teacherRules'
 
@@ -11,7 +12,7 @@ export function useTeacherForm({ initial, initialSchedule, needPassword = false,
   const [values, setValues] = useState(initial)
   const [when, setWhen] = useState(initialSchedule)
   const [problems, setProblems] = useState({})
-  const formRef = useRef(null)
+  const [formRef, focusInvalid] = useFocusInvalid()
   const save = useAction(send, { onSuccess: onSaved })
   const drop = (key) => setProblems(({ [key]: _, ...rest }) => rest)
 
@@ -21,8 +22,7 @@ export function useTeacherForm({ initial, initialSchedule, needPassword = false,
     const found = { ...teacherProblems(values, { needPassword, needEmail }), ...(schedule ? { schedule } : {}) }
     setProblems(found)
     if (Object.keys(found).length === 0) return save.run(values, when)
-    requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus())
-    return undefined
+    return focusInvalid()
   }
 
   // The one refusal that belongs to a field: an address somebody else already signs in with.
