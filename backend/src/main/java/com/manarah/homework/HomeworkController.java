@@ -37,8 +37,8 @@ public class HomeworkController {
 
     @GetMapping("/assignments")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER','TEACHER','ASSISTANT','CONTENT_MANAGER')")
-    public List<AssignmentView> all() {
-        return service.all().stream().filter(a -> courseAccess.visible(a.courseId())).toList();
+    public List<AssignmentView> all(@AuthenticationPrincipal UserPrincipal actor) {
+        return service.all(actor);
     }
 
     @GetMapping("/assignments/course/{courseId}")
