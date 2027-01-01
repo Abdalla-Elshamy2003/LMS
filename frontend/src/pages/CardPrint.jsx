@@ -73,14 +73,14 @@ export default function CardPrint() {
 
   const columns = [
     {
-      key: 'selected', header: 'اختيار', primary: true, headerClassName: 'w-16',
+      key: 'fullName', header: 'الطالب', primary: true,
       cell: (s) => (
-        <label className="grid h-11 w-11 cursor-pointer place-items-center">
-          <input type="checkbox" className="h-5 w-5 accent-brand-600" checked={selected.has(s.id)} onChange={(e) => change([s.id], e.target.checked)} aria-label={`اختيار ${s.fullName}`} />
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3">
+          <input type="checkbox" className="h-5 w-5 shrink-0 accent-brand-600" checked={selected.has(s.id)} onChange={(e) => change([s.id], e.target.checked)} />
+          <span className="font-semibold text-ink-900">{s.fullName}</span>
         </label>
       ),
     },
-    { key: 'fullName', header: 'الطالب', primary: true, cell: (s) => <span className="font-semibold text-ink-900">{s.fullName}</span> },
     { key: 'code', header: 'الكود', cell: (s) => <Ltr>{s.code}</Ltr> },
     { key: 'cardUid', header: 'كارت RFID', cell: (s) => (uids[s.id] ? <Ltr>{uids[s.id]}</Ltr> : '—') },
   ]

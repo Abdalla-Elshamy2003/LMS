@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { BookOpen, ClipboardList, FileQuestion, Paperclip, UserRound } from 'lucide-react'
 import { fileUrl } from '../../lib/api'
-import { fmtDate } from '../../lib/format'
+import { fmtDate, fmtRate, fmtScore } from '../../lib/format'
 import { ErrorState, Modal, Tag } from '../../components/ui'
 import DataTable from '../_shared/DataTable'
 import { ENROLLMENT_STATUS, HOMEWORK_STATUS } from './dashboard.config'
@@ -17,7 +17,7 @@ const EXAM_COLUMNS = [
   {
     key: 'percent', header: 'الدرجة',
     cell: (i) => (i.percent != null
-      ? <Tag tone={i.percent >= 50 ? 'success' : 'danger'} className="tabular">{i.score}/{i.maxScore} ({i.percent}٪)</Tag>
+      ? <Tag tone={i.percent >= 50 ? 'success' : 'danger'} className="tabular">{fmtScore(i.score)}/{fmtScore(i.maxScore)} ({fmtRate(i.percent)})</Tag>
       : <Tag>لم يُؤدَّ بعد</Tag>),
   },
 ]
@@ -32,7 +32,7 @@ const HOMEWORK_COLUMNS = [
       const status = HOMEWORK_STATUS[i.myStatus] || HOMEWORK_STATUS.PENDING
       return (
         <span className="flex items-center gap-2">
-          {i.myScore != null && <b className="tabular text-emerald-700">{i.myScore}/{i.maxScore}</b>}
+          {i.myScore != null && <b className="tabular text-emerald-700">{fmtScore(i.myScore)}/{fmtScore(i.maxScore)}</b>}
           <Tag tone={status.tone}>{status.label}</Tag>
         </span>
       )

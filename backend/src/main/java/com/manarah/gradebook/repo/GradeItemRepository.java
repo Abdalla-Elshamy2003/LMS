@@ -13,6 +13,9 @@ public interface GradeItemRepository extends JpaRepository<GradeItem, Long> {
 
     List<GradeItem> findByTenantIdAndStudentId(Long tenantId, Long studentId);
 
+    /** Newest first. */
+    List<GradeItem> findByTenantIdAndStudentIdOrderByIdDesc(Long tenantId, Long studentId);
+
     List<GradeItem> findByTenantIdAndStudentIdAndCourseId(Long tenantId, Long studentId, Long courseId);
 
     Optional<GradeItem> findByTenantIdAndId(Long tenantId, Long id);

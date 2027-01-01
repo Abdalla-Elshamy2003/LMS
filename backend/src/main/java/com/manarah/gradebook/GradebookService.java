@@ -168,6 +168,6 @@ public class GradebookService {
     public Gradebook forStudent(Long studentId) {
         Long tenantId = TenantContext.require();
         Double overall = grades.averages(tenantId, List.of(studentId)).stream().findFirst().map(a -> a.getAverage()).orElse(null);
-        return new Gradebook(grades.findByTenantIdAndStudentId(tenantId, studentId), overall == null ? null : Math.round(overall * 10) / 10.0);
+        return new Gradebook(grades.findByTenantIdAndStudentIdOrderByIdDesc(tenantId, studentId), overall == null ? null : Math.round(overall * 10) / 10.0);
     }
 }

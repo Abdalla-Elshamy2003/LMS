@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import api from '../../lib/api'
-import { fmtRate } from '../../lib/format'
+import { fmtRate, fmtScore } from '../../lib/format'
 import { useAction } from '../../hooks/useResource'
 import { Tag } from '../../components/ui'
 import { ConfirmDialog, DataTable, Notice } from '../_shared'
@@ -13,7 +13,7 @@ const percentOf = (g) => (g.maxScore > 0 ? Math.round((g.score / g.maxScore) * 1
 const COLUMNS = [
   { key: 'title', header: 'البند', primary: true, cell: (g) => <span className="font-semibold text-ink-800">{g.title}</span> },
   { key: 'category', header: 'النوع', cell: (g) => <Tag>{catLabel(g.category)}</Tag> },
-  { key: 'score', header: 'الدرجة', cell: (g) => <b className="text-ink-900"><bdi dir="ltr">{g.score} / {g.maxScore}</bdi></b> },
+  { key: 'score', header: 'الدرجة', cell: (g) => <b className="text-ink-900"><bdi dir="ltr">{fmtScore(g.score)} / {fmtScore(g.maxScore)}</bdi></b> },
   {
     key: 'percent', header: 'النسبة', sortable: true, sortValue: percentOf,
     cell: (g) => <span className={`font-bold ${percentOf(g) >= 60 ? 'text-emerald-700' : 'text-rose-700'}`}>{percentOf(g).toLocaleString('ar-EG')}٪</span>,

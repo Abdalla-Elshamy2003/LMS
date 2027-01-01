@@ -24,7 +24,7 @@ export async function exportElementToPdf(target, filename = 'report.pdf', onPage
   let pages = 0
   for (const [i, element] of elements.entries()) {
     onPage?.(i + 1, elements.length)
-    const canvas = await capture(element, 2)
+    const canvas = await capture(element, elements.length > 5 ? 1.5 : 2) // a long report stays light enough to send
     // Cut the picture into one slice per page and store each slice as a JPEG: the whole PNG on every page made a
     // one-page report ~18 MB, far too big to send to a parent.
     const slicePx = Math.floor((pageHeight * canvas.width) / pageWidth)

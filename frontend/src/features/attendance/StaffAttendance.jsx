@@ -3,9 +3,10 @@ import { CalendarCheck, Lock, LockOpen, Pencil, Plus, QrCode, Trash2 } from 'luc
 import api from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { fmtDateTime, fmtNum } from '../../lib/format'
+import { addDays, cairoDate } from '../../lib/cairo'
 import { useAction, useResource } from '../../hooks/useResource'
 import { Field, Section, Tag } from '../../components/ui'
-import { ConfirmDialog, CourseSelect, DataTable, FilterBar, Notice, Pagination, useDebounced } from '../_shared'
+import { ConfirmDialog, CourseSelect, DataTable, FilterBar, FilterChips, Notice, Pagination, useDebounced } from '../_shared'
 import RosterModal from './RosterModal'
 import QrModal from './QrModal'
 import SessionFormModal from './SessionFormModal'
@@ -14,11 +15,20 @@ import { SESSION_STATE } from './attendance.config'
 
 const PAGE_SIZE = 20
 const NO_FILTERS = { q: '', courseId: '', from: '', to: '' }
-const COUNT_TONES = { present: 'text-emerald-800', late: 'text-amber-800', absent: 'text-rose-800' }
+// Past sessions newest first, coming ones soonest first: either way the list opens on what is nearest to today.
+const WHEN = [{ value: 'past', label: 'لحد النهارده' }, { value: 'next', label: 'الجاية' }]
+const period = (when, { from, to }) => {
+  const today = cairoDate(), tomorrow = addDays(today, 1)
+  return when === 'next'
+    ? { from: from > tomorrow ? from : tomorrow, to: to || undefined, ascending: true }
+    : { from: from || undefined, to: to && to < today ? to : today }
+}
 
-const countColumn = (key, header) => ({
-  key, header, align: 'center', cell: (s) => <span className={`tabular font-semibold ${COUNT_TONES[key]}`}>{fmtNum(s[key])}</span>,
-})
+/** "٣٠ حضروا · ٢ متأخرين · ٥ غابوا", or a dash before anything is recorded. */
+const countsOf = (s) => (s.total
+  ? [[s.present, 'حضروا', 'text-emerald-800'], [s.late, 'متأخرين', 'text-amber-800'], [s.absent, 'غابوا', 'text-rose-800'], [s.excused, 'بعذر', 'text-brand-800']]
+    .filter(([n]) => n > 0).map(([n, label, tone], i) => <span key={label} className={`whitespace-nowrap font-semibold ${tone}`}>{i > 0 && <span className="text-ink-400"> · </span>}{fmtNum(n)} {label}</span>)
+  : '—')
 
 const sessionColumns = (showTeacher) => [
   {
@@ -32,7 +42,7 @@ const sessionColumns = (showTeacher) => [
   ...(showTeacher ? [{ key: 'teacherName', header: 'المدرس' }] : []),
   { key: 'scheduledStart', header: 'الموعد', className: 'whitespace-nowrap', cell: (s) => fmtDateTime(s.scheduledStart) },
   { key: 'status', header: 'الحالة', cell: (s) => { const t = SESSION_STATE[s.status] || SESSION_STATE.SCHEDULED; return <Tag tone={t.tone}>{t.label}</Tag> } },
-  countColumn('present', 'حاضر'), countColumn('late', 'متأخر'), countColumn('absent', 'غائب'),
+  { key: 'counts', header: 'الحضور', cell: countsOf },
 ]
 
 /** Staff workspace: start today's classes, take attendance by hand or by QR, and manage every session. */
@@ -40,6 +50,7 @@ export default function StaffAttendance() {
   const { user } = useAuth()
   const showTeacher = user.role !== 'TEACHER'
   const [filters, setFilters] = useState(NO_FILTERS)
+  const [when, setWhen] = useState('past')
   const [page, setPage] = useState(0)
   const [dialog, setDialog] = useState(null) // { kind: 'form' | 'roster' | 'qr' | 'delete', session }
   const [message, setMessage] = useState('')
@@ -47,7 +58,7 @@ export default function StaffAttendance() {
   const courses = useResource('/attendance/courses', { initial: [] })
   const today = useResource('/attendance/today')
   const sessions = useResource('/attendance/sessions', {
-    params: { q: q || undefined, courseId: filters.courseId || undefined, from: filters.from || undefined, to: filters.to || undefined, page, size: PAGE_SIZE },
+    params: { q: q || undefined, courseId: filters.courseId || undefined, ...period(when, filters), page, size: PAGE_SIZE },
   })
   const data = sessions.data
   const filtered = Object.values(filters).some(Boolean)
@@ -75,6 +86,7 @@ export default function StaffAttendance() {
         <div className="space-y-4">
           <FilterBar search={{ value: filters.q, onChange: set('q'), label: 'ابحث بعنوان الحصة', placeholder: 'ابحث بعنوان الحصة' }}
             count={data ? `${fmtNum(data.totalElements)} حصة` : null} active={filtered} onClear={() => { setFilters(NO_FILTERS); setPage(0) }}>
+            <FilterChips label="الفترة" value={when} onChange={(value) => { setWhen(value); setPage(0) }} options={WHEN} />
             <CourseSelect courses={courses.data} value={filters.courseId} onChange={set('courseId')} allLabel="كل الكورسات" className="w-full sm:w-64" />
             <Field label="من يوم">{(p) => <input {...p} type="date" className="input" value={filters.from} max={filters.to || undefined} onChange={(e) => set('from')(e.target.value)} />}</Field>
             <Field label="لحد يوم">{(p) => <input {...p} type="date" className="input" value={filters.to} min={filters.from || undefined} onChange={(e) => set('to')(e.target.value)} />}</Field>
@@ -97,7 +109,7 @@ export default function StaffAttendance() {
 
       {dialog?.kind === 'form' && (
         <SessionFormModal session={target} courses={courses.data} onClose={() => setDialog(null)}
-          onSaved={() => done(target ? 'التعديل اتحفظ' : 'الحصة اتضافت')} />
+          onSaved={(saved) => { setWhen(cairoDate(saved.scheduledStart) > cairoDate() ? 'next' : 'past'); setPage(0); done(target ? 'التعديل اتحفظ' : 'الحصة اتضافت') }} />
       )}
       {dialog?.kind === 'roster' && <RosterModal session={target} onClose={() => setDialog(null)} onSaved={() => done('الحضور اتحفظ')} />}
       {dialog?.kind === 'qr' && <QrModal session={target} onClose={() => { setDialog(null); reload() }} />}

@@ -16,14 +16,14 @@ const SAVE_FAILED = 'تعذّر تنفيذ العملية. حاول مرة أخ�
  * Pass `url = null` to skip loading (for example, until an id is known).
  */
 export function useResource(url, { params, initial = null, select, client = api, deps = [] } = {}) {
-  const [state, setState] = useState({ data: initial, loading: Boolean(url), error: null, status: null })
+  const [state, setState] = useState({ data: initial, loading: Boolean(url), error: null, status: null, idle: !url })
   const ticket = useRef(0)
   const paramsKey = JSON.stringify(params ?? null)
 
   const load = useCallback(() => {
-    if (!url) { setState({ data: initial, loading: false, error: null, status: null }); return Promise.resolve(initial) }
+    if (!url) { setState({ data: initial, loading: false, error: null, status: null, idle: true }); return Promise.resolve(initial) }
     const mine = ++ticket.current
-    setState((s) => ({ ...s, loading: true, error: null, status: null }))
+    setState((s) => ({ ...s, loading: true, error: null, status: null, idle: false }))
     return client.get(url, { params })
       .then((res) => {
         const data = select ? select(res.data) : res.data
@@ -39,7 +39,9 @@ export function useResource(url, { params, initial = null, select, client = api,
   useEffect(() => { load(); return () => { ticket.current++ } }, [load])
 
   const setData = useCallback((next) => setState((s) => ({ ...s, data: typeof next === 'function' ? next(s.data) : next })), [])
-  return { ...state, reload: load, setData }
+  // The render in which a url first appears comes before its request starts, and must not look like an empty answer.
+  const { idle, ...shown } = state
+  return { ...shown, loading: state.loading || Boolean(url && idle), reload: load, setData }
 }
 
 /**

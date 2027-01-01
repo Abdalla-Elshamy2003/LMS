@@ -8,6 +8,9 @@ export const fmtPct = (n) => `${(Math.round((n ?? 0) * 10) / 10).toLocaleString(
 /** A rate the server may not have yet: nothing recorded reads as a dash, never as 0٪. */
 export const fmtRate = (n) => (n == null ? '—' : `${Math.round(n).toLocaleString('ar-EG')}٪`)
 
+/** A mark as people write it: at most two decimals, whatever the stored number carries. */
+export const fmtScore = (n) => (n == null ? '—' : String(Math.round(n * 100) / 100))
+
 export function fmtDate(iso) {
   if (!iso) return '—'
   try {

@@ -46,18 +46,25 @@ export default function GroupsModal({ courses, onClose }) {
   const [form, setForm] = useState(null) // {} adds, a group edits
   const [removing, setRemoving] = useState(null)
   const [message, setMessage] = useState('')
+  const [problem, setProblem] = useState('')
   const rooms = useResource('/org/rooms', { initial: [] })
   const groups = useResource(courseId ? `/enrollments/course/${courseId}/groups` : null)
   const done = (text) => { setForm(null); setRemoving(null); setMessage(text); groups.reload() }
   const remove = useAction((g) => api.delete(`/enrollments/groups/${g.id}`), { onSuccess: () => done('المجموعة اتمسحت') })
-  const open = (g) => { setMessage(''); setForm(g) }
+  const open = (g) => { setMessage(''); setProblem(''); setForm(g) }
+  const askRemove = (g) => {
+    setMessage(''); remove.clearError()
+    setProblem(g.students ? `مجموعة «${g.name}» فيها ${fmtNum(g.students)} طالب. انقلهم لمجموعة تانية الأول، وبعدين امسحها.` : '')
+    if (!g.students) setRemoving(g)
+  }
 
   return (
     <Modal open onClose={onClose} title="مجموعات الكورس" icon={Users} tone="brand" size="lg"
       footer={<button type="button" onClick={onClose} className="btn-ghost">قفل</button>}>
       <div className="space-y-5">
-        <CourseSelect courses={courses} value={courseId} allLabel="اختار الكورس" onChange={(id) => { setCourseId(id); setForm(null); setMessage('') }} />
+        <CourseSelect courses={courses} value={courseId} allLabel="اختار الكورس" onChange={(id) => { setCourseId(id); setForm(null); setMessage(''); setProblem('') }} />
         <Notice tone="success">{message}</Notice>
+        <Notice tone="danger">{problem}</Notice>
         {!courseId && <EmptyState compact topic="courses" title="اختار كورس عشان تشوف مجموعاته" />}
         {courseId && (
           <Resource resource={groups} skeleton={<SkeletonList rows={2} className="h-14" />}>
@@ -75,7 +82,7 @@ export default function GroupsModal({ courses, onClose }) {
                         <Tag tone={g.capacity && g.students >= g.capacity ? 'warning' : 'neutral'}>{fmtNum(g.students)}{g.capacity ? ` من ${fmtNum(g.capacity)}` : ''} طالب</Tag>
                         <ActionMenu label={`خيارات ${g.name}`} items={[
                           { label: 'تعديل', icon: Pencil, onClick: () => open(g) },
-                          { label: 'مسح', icon: Trash2, danger: true, onClick: () => { setMessage(''); remove.clearError(); setRemoving(g) } },
+                          { label: 'مسح', icon: Trash2, danger: true, onClick: () => askRemove(g) },
                         ]} />
                       </li>
                     ))}
@@ -94,7 +101,7 @@ export default function GroupsModal({ courses, onClose }) {
       {removing && (
         <ConfirmDialog title={`تمسح مجموعة «${removing.name}»؟`} confirmLabel="امسح المجموعة" pending={remove.pending} error={remove.error}
           onConfirm={() => remove.run(removing)} onClose={() => setRemoving(null)}>
-          <p>{removing.students ? `${fmtNum(removing.students)} طالب هيفضلوا في الكورس من غير مجموعة.` : 'المجموعة فاضية، ومفيش طلاب هيتأثروا.'}</p>
+          <p>المجموعة فاضية، ومفيش طلاب هيتأثروا.</p>
         </ConfirmDialog>
       )}
     </Modal>

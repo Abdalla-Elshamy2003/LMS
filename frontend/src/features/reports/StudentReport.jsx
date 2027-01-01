@@ -1,4 +1,4 @@
-import { fmtNum, fmtRate } from '../../lib/format'
+import { fmtNum, fmtRate, fmtScore } from '../../lib/format'
 import { catLabel } from '../profile/studentProfile.config'
 import { ReportHeader, ReportSignature, Stat } from './ReportParts'
 import { fmtReportDate, fmtReportTime } from './reports.config'
@@ -50,7 +50,7 @@ export function StudentSheet({ data }) {
                 <tr key={r.id} className="border-b border-ink-50">
                   <td className="py-2 pe-3 font-bold">{r.title}</td>
                   <td className="pe-3 text-xs text-ink-600">{catLabel(r.category)}</td>
-                  <td className="whitespace-nowrap pe-3"><bdi dir="ltr">{r.score} / {r.maxScore}</bdi></td>
+                  <td className="whitespace-nowrap pe-3"><bdi dir="ltr">{fmtScore(r.score)} / {fmtScore(r.maxScore)}</bdi></td>
                   <td className="pe-3 font-bold">{fmtRate(r.percent)}</td>
                   <td className="whitespace-nowrap text-xs text-ink-600">{fmtReportDate(r.recordedAt)}</td>
                 </tr>
