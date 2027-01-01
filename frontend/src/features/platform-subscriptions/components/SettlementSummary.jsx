@@ -34,7 +34,7 @@ export default function SettlementSummary({ summary = null, check = null, reques
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {tiles.map((t) => (
           <StatTile key={t.label} label={t.label} icon={t.icon} tone={t.tone} hint={t.hint}
-            value={t.value ? <span dir="ltr">{t.value}</span> : <span className="text-ink-500">{notTrusted}</span>} />
+            value={t.value ? <bdi>{t.value}</bdi> : <span className="text-ink-500">{notTrusted}</span>} />
         ))}
       </div>
 
