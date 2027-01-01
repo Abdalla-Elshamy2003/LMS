@@ -9,6 +9,7 @@ import { ActionNotice } from './centerUi'
 import GroupModal from './GroupModal'
 import TeacherCard from './TeacherCard'
 import TeacherModal from './TeacherModal'
+import { useConfirm } from '../_shared/useConfirm'
 import { useDeskAction } from './useDeskAction'
 import TeacherLimitNotice from '../platform-subscriptions/components/TeacherLimitNotice'
 
@@ -26,14 +27,16 @@ export default function CenterTeachers() {
     call: () => api.put(`/center/teachers/${t.id}`, { ...t, active: !t.active }),
     ok: t.active ? `اتوقف ${t.name}` : `اتفعّل ${t.name}`, fail: 'تعذّر الحفظ',
   })
-  const remove = (t) => window.confirm(`مسح ${t.name}؟`)
-    && desk.run({ call: () => api.delete(`/center/teachers/${t.id}`), ok: `اتمسح ${t.name}`, fail: 'تعذّر المسح' })
-  const removeGroup = (g) => window.confirm(`مسح مجموعة «${g.name}»؟`)
-    && desk.run({ call: () => api.delete(`/center/groups/${g.id}`), ok: 'اتمسحت المجموعة', fail: 'تعذّر المسح' })
+  const [ask, dialog] = useConfirm()
+  const remove = (t) => ask({ title: `تمسح ${t.name}؟`, label: 'امسح المدرس',
+    onConfirm: () => desk.run({ call: () => api.delete(`/center/teachers/${t.id}`), ok: `اتمسح ${t.name}`, fail: 'تعذّر المسح' }) })
+  const removeGroup = (g) => ask({ title: `تمسح مجموعة «${g.name}»؟`, label: 'امسح المجموعة',
+    onConfirm: () => desk.run({ call: () => api.delete(`/center/groups/${g.id}`), ok: 'اتمسحت المجموعة', fail: 'تعذّر المسح' }) })
   const saved = async (close, message) => { close(null); await reload(); desk.say(message) }
 
   return (
     <div className="space-y-5">
+      {dialog}
       <PageHero description="كل مدرس ليه مجموعاته. المجموعة هي الحصة: الأيام والساعة وسعر الحصة — وده اللي بيتطبع على كارت كل طالب فيها."
         actions={<button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} aria-hidden="true" /> مدرس جديد</button>} />
       {/* Design 14, teacher-seat warning: renders nothing until the server's limits (GET /api/center/me/limits) are integrated. */}

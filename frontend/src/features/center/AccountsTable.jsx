@@ -1,6 +1,6 @@
 import DataTable from '../_shared/DataTable'
 import { Money } from './centerUi'
-import { num } from './centerUtils'
+import { num, percentsText } from './centerUtils'
 
 const TOTAL = 'total'
 const GENERAL = 'general'
@@ -21,7 +21,7 @@ const COLUMNS = [
   { ...money('due', bold), header: 'المستحق' },
   { ...money('collected', (l) => `text-emerald-800 ${l.kind === TOTAL ? 'font-bold' : 'font-semibold'}`), header: 'المحصّل' },
   { ...money('outstanding', (l) => (l.kind === TOTAL ? 'font-bold text-amber-800' : Number(l.outstanding) > 0 ? 'font-semibold text-amber-800' : 'text-ink-600')), header: 'الباقي' },
-  { key: 'centerPercent', header: 'نسبة السنتر', hideOnMobile: true, cell: (l) => (l.kind ? '—' : `${num(l.centerPercent)}٪`) },
+  { key: 'centerPercent', header: 'نسبة السنتر', hideOnMobile: true, cell: (l) => (l.kind ? '—' : percentsText(l)) },
   { ...money('centerShare', (l) => `text-brand-800 ${l.kind === TOTAL ? 'font-bold' : 'font-semibold'}`), header: 'نصيب السنتر' },
   { ...money('teacherShare', (l) => `text-ink-900 ${l.kind === TOTAL ? 'font-bold' : 'font-semibold'}`), header: 'نصيب المدرس' },
   { key: 'books', header: 'الكتب', cell: (l) => <span className={`text-xs ${bold(l)}`}>{num(l.booksDelivered)} · <Money value={l.booksIncome} /></span> },

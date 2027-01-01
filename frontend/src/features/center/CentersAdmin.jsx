@@ -7,6 +7,7 @@ import { Tag } from '../../components/ui'
 import DataTable from '../_shared/DataTable'
 import { CredentialsModal, IssuedCredentials, NewCenterModal } from './CenterAccessModals'
 import { ActionNotice, Code, Phone } from './centerUi'
+import { useConfirm } from '../_shared/useConfirm'
 import { useDeskAction } from './useDeskAction'
 import { num } from './centerUtils'
 import PageHero from '../../components/shell/PageHero'
@@ -39,9 +40,11 @@ export default function CentersAdmin({ embedded = false }) {
   const [issued, setIssued] = useState(null)
   const desk = useDeskAction(centers.reload)
 
+  const [ask, dialog] = useConfirm()
   const toggle = (c) => {
-    if (c.active && !window.confirm(`قفل ${c.name}؟ هيخرج من حسابه فوراً لحد ما تفتحه تاني.`)) return
-    desk.run({ key: c.id, call: () => api.put(`/admin/centers/${c.id}/active`, { active: !c.active }), ok: c.active ? `اتقفل ${c.name}` : `اتفتح ${c.name}`, fail: 'تعذّر الحفظ' })
+    const save = () => desk.run({ key: c.id, call: () => api.put(`/admin/centers/${c.id}/active`, { active: !c.active }), ok: c.active ? `اتقفل ${c.name}` : `اتفتح ${c.name}`, fail: 'تعذّر الحفظ' })
+    if (c.active) ask({ title: `تقفل ${c.name}؟`, text: 'هيخرج من حسابه فوراً لحد ما تفتحه تاني.', label: 'اقفل السنتر', onConfirm: save })
+    else save()
   }
   const opened = async (row, password) => { setAdding(false); await centers.reload(); setIssued({ name: row.name, username: row.username, password }) }
   const credentialsSaved = async (row, password) => {
@@ -58,6 +61,7 @@ export default function CentersAdmin({ embedded = false }) {
 
   return (
     <div className="space-y-5">
+      {dialog}
       {embedded ? <div className="flex justify-end">{addButton}</div> : (
         <PageHero title="لوحة لكل سنتر" actions={addButton}
           description="افتح حساب لسنتر، وهو يضيف مدرسينه ومجموعاتهم وطلابهم، ويطبع كارتات QR، ويسجل الحضور والفلوس، وينزّل الكتب للحجز." />

@@ -5,6 +5,7 @@ import { TogglePill } from './centerUi'
 import QrCamera from './QrCamera'
 import ScanLog from './ScanLog'
 import ScanResult from './ScanResult'
+import { useConfirm } from '../_shared/useConfirm'
 import { useDeskScan } from './useDeskScan'
 
 /**
@@ -15,9 +16,12 @@ import { useDeskScan } from './useDeskScan'
 export default function CenterScan() {
   const desk = useDeskScan()
   const { camera, busy } = desk
+  const [ask, dialog] = useConfirm()
+  const undo = () => ask({ title: `تلغي حضور ${desk.result.student.name}؟`, label: 'الغي الحضور', onConfirm: desk.undo })
 
   return (
     <div>
+      {dialog}
       <PageHero />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <Section title="امسح الكارت">
@@ -41,7 +45,7 @@ export default function CenterScan() {
 
         <div className="space-y-5" aria-busy={busy}>
           <h2 className="sr-only">نتيجة آخر مسح</h2>
-          <ScanResult result={desk.result} error={desk.error} onPaid={desk.setPaid} onUndo={desk.undo} />
+          <ScanResult result={desk.result} error={desk.error} onPaid={desk.setPaid} onUndo={undo} />
           <ScanLog log={desk.log} />
         </div>
       </div>

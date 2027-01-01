@@ -5,6 +5,7 @@ import { useResource } from '../../hooks/useResource'
 import { Resource, Section, SkeletonList, Spinner, Tag } from '../../components/ui'
 import DataTable from '../_shared/DataTable'
 import { ActionNotice, Code, Figure, IconButton, Money, PaidToggle, Phone, TogglePill } from './centerUi'
+import { useConfirm } from '../_shared/useConfirm'
 import { useDeskAction } from './useDeskAction'
 import { fmtClock, fmtDay, num, whatsappLink } from './centerUtils'
 
@@ -35,8 +36,9 @@ export default function AttendanceSheet({ groupId, date, centerName, onPickDate 
 
   const markPresent = useCallback((s) => run({ key: `m${s.studentId}`, call: () => api.post('/center/attendance', { studentId: s.studentId, date }) }), [run, date])
   const togglePaid = useCallback((s) => run({ key: `p${s.attendanceId}`, call: () => api.put(`/center/attendance/${s.attendanceId}/paid`, { paid: !s.paid }) }), [run])
-  const unmark = useCallback((s) => window.confirm(`إلغاء حضور ${s.name}؟`)
-    && run({ key: `u${s.attendanceId}`, call: () => api.delete(`/center/attendance/${s.attendanceId}`) }), [run])
+  const [ask, dialog] = useConfirm()
+  const unmark = useCallback((s) => ask({ title: `تلغي حضور ${s.name}؟`, label: 'الغي الحضور',
+    onConfirm: () => run({ key: `u${s.attendanceId}`, call: () => api.delete(`/center/attendance/${s.attendanceId}`) }) }), [run, ask])
 
   return (
     <Resource resource={sheet} skeleton={<SkeletonList rows={4} className="h-24" />}>
@@ -76,6 +78,7 @@ export default function AttendanceSheet({ groupId, date, centerName, onPickDate 
 
         return (
           <div className="space-y-5">
+            {dialog}
             <ActionNotice notice={desk.notice} />
 
             <Section title={`${data.teacherName} · ${data.subject}`}

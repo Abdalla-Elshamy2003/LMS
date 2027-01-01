@@ -66,7 +66,6 @@ export function useDeskScan() {
   }
 
   const undo = async () => {
-    if (!window.confirm(`إلغاء حضور ${result.student.name}؟`)) return
     try {
       await api.delete(`/center/attendance/${result.attendanceId}`)
       setLog((l) => l.filter((x) => x.attendanceId !== result.attendanceId))
