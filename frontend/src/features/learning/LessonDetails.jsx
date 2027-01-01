@@ -18,7 +18,7 @@ function LessonAction({ student, staff, saved, saving, onMarkDone, onAddMaterial
 }
 
 /** Everything under the player: the lesson's title and main action, then its text, files and (for staff) learners. */
-export default function LessonDetails({ lesson, course, materials, learners, watchLog, lessonCount, nextLesson, student, staff, saved, saving,
+export default function LessonDetails({ lesson, course, materials, learners, lessonCount, nextLesson, student, staff, saved, saving,
   onMarkDone, onAddMaterial, onOpenLesson, onReload, onNotice }) {
   const [tab, setTab] = useState('about')
   const baseId = useId()
@@ -61,7 +61,7 @@ export default function LessonDetails({ lesson, course, materials, learners, wat
         {tab === 'about' && <LessonAbout lesson={lesson} course={course} staff={staff} nextLesson={student ? nextLesson : null}
           onOpenLesson={onOpenLesson} onReload={onReload} onNotice={onNotice} />}
         {tab === 'files' && <LessonFiles materials={materials} staff={staff} />}
-        {tab === 'learners' && <LessonLearners learners={learners} lessonCount={lessonCount} watchLog={watchLog} />}
+        {tab === 'learners' && <LessonLearners courseId={course.id} learners={learners} lessonCount={lessonCount} />}
       </div>
     </section>
   )

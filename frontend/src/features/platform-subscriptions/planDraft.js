@@ -68,7 +68,7 @@ export function planRequest(form) {
 }
 
 const REFUSALS = {
-  INVALID_PLAN_TERMS: 'الخادم رفض شروط الخطة. راجع السعر والحدود.',
+  INVALID_PLAN_TERMS: 'شروط الخطة اترفضت. راجع السعر والحدود.',
   'Platform plan code already exists': 'الكود أو مفتاح الرابط مستخدم في خطة تانية.',
   'Platform plan is already published': 'الخطة دي منشورة بالفعل.',
   'Platform plan is invalid for publication': 'الخطة ناقصها شروط لازمة للنشر، ومينفعش تتنشر كده. أنشئ خطة جديدة بالشروط كاملة.',

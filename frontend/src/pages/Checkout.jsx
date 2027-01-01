@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams, Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
 import api from '../lib/api'
@@ -15,7 +15,7 @@ import CheckoutShell, { FormSheet } from '../features/checkout/CheckoutShell'
 import CourseSummary from '../features/checkout/CourseSummary'
 import TransferNumbers, { hasTransferNumbers } from '../features/checkout/TransferNumbers'
 import { AccountFields, CodeField, FormError, SubmitButton } from '../features/checkout/FormParts'
-import { EMPTY_ACCOUNT, accountProblem, useEmailCodeMode } from '../features/checkout/checkoutHooks'
+import { EMPTY_ACCOUNT, SIGN_IN_FAILED, accountProblem, useEmailCodeMode } from '../features/checkout/checkoutHooks'
 
 const NO_CODE = 'اكتب كود الاشتراك اللي استلمته من المستر بعد التحويل'
 
@@ -37,6 +37,7 @@ export default function Checkout() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(null)
+  const created = useRef(null)
   const [verifyingEmail, setVerifyingEmail] = useState(false)
   usePageMeta({ title: course ? `الاشتراك في ${course.title}` : 'الاشتراك في كورس', path: `/checkout/${courseId}`, noindex: true })
 
@@ -56,19 +57,22 @@ export default function Checkout() {
     e?.preventDefault()
     const problem = accountProblem(form, emailMode) || (!form.code.trim() && NO_CODE)
     if (problem) return setError(problem)
-    if (emailMode && !emailVerificationToken) { setError(''); setVerifyingEmail(true); return }
+    if (emailMode && !emailVerificationToken && !created.current) { setError(''); setVerifyingEmail(true); return }
     setSaving(true); setError('')
     try {
-      const { data } = await api.post('/public/redeem-code', {
+      // The code is used up by the first success: a failed sign-in after it retries the sign-in alone.
+      if (!created.current) created.current = (await api.post('/public/redeem-code', {
         code: form.code.trim(), fullName: form.fullName.trim(), email: form.email.trim(), password: emailMode ? null : form.password,
         emailVerificationToken,
         phone: form.phone.trim(), grade: form.grade || null,
-      })
-      setDone(data)
-      await loginWithToken(data.accessToken)
+      })).data
+      // Marked done before the session exists, so the page shows the result and not the signed-in form.
+      setDone(created.current)
+      await loginWithToken(created.current.accessToken)
     } catch (err) {
+      setDone(null)
       setVerifyingEmail(false)
-      setError(apiErrorMessage(err, 'تعذّر إتمام العملية، حاول مرة أخرى'))
+      setError(created.current ? SIGN_IN_FAILED : apiErrorMessage(err, 'تعذّر إتمام العملية، حاول مرة أخرى'))
     } finally {
       setSaving(false)
     }

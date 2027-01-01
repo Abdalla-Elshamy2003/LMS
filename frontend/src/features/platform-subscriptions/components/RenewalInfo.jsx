@@ -36,7 +36,7 @@ export default function RenewalInfo({ subscription = null, usage = null, upcomin
   const planName = upcoming?.plan?.name || plan?.name
   return (
     <SectionCard icon={ReceiptText} title={<>فاتورة الدورة القادمة{upcoming?.plan && <> (<span dir="ltr">{upcoming.plan.name}</span>)</>}</>}
-      aside={<span className="text-xs text-ink-500">{upcoming ? 'المبالغ كما حسبها الخادم' : 'تقدير من خطتك واستخدامك'}</span>}>
+      aside={<span className="text-xs text-ink-500">{upcoming ? 'مبالغ فاتورتك الجاية' : 'تقدير من خطتك واستخدامك'}</span>}>
       <div>
         <Line label={planName ? <>اشتراك <span dir="ltr">{planName}</span></> : 'رسوم الخطة'} value={money(base)} />
         <Line label={extra != null && unit != null ? `${extra} طلاب إضافيين × ${unit} ج.م` : 'طلاب إضافيون'} value={money(charge)} />

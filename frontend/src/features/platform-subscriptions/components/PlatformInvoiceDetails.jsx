@@ -41,7 +41,7 @@ export default function PlatformInvoiceDetails({ invoice, onClose, showOwner = f
             </div>
             <div className="flex items-center justify-between gap-3 bg-ink-50 p-3"><dt className="font-bold text-ink-900">الإجمالي</dt><dd className="font-display text-base font-bold text-ink-900"><Money value={invoice.total} /></dd></div>
           </dl>
-          <p className="text-xs text-ink-500">المبالغ كما أصدرها الخادم في الفاتورة؛ إيجار المنصة فقط، ولا تشمل حصة المبيعات أو التسويات.</p>
+          <p className="text-xs text-ink-500">إيجار المنصة فقط، ولا تشمل حصة المبيعات أو التسويات.</p>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
             <Field label="طريقة الدفع" value={method?.label} />
@@ -56,7 +56,7 @@ export default function PlatformInvoiceDetails({ invoice, onClose, showOwner = f
             </p>
           )}
           <p className="flex items-center gap-2 rounded-xl border border-dashed border-ink-300 bg-white px-3 py-2 text-xs text-ink-600">
-            <FileSearch size={14} aria-hidden="true" /> الإيصال لا يُعرض هنا؛ يظهر فقط عبر رابط محمي من الخادم للمصرّح لهم.
+            <FileSearch size={14} aria-hidden="true" /> الإيصال بيظهر للمصرّح لهم بس.
           </p>
         </div>
       )}

@@ -10,7 +10,7 @@ export default function AiBand() {
       <div className="mx-auto grid max-w-[82rem] gap-x-16 gap-y-12 px-5 py-20 sm:px-8 sm:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:px-10">
         <div>
           <SectionHead tone="ink" title="الذكاء الاصطناعي بيشتغل مع المستر.. مش بداله">
-            كل حاجة بيولّدها النظام بتتراجع من المستر قبل ما تظهر للطالب. الهدف توفير ساعات التحضير، مش استبدال الشرح.
+            المستر هو اللي بيطلب الملخص، وبيراجع الأسئلة قبل ما تتحفظ في البنك. الهدف توفير ساعات التحضير، مش استبدال الشرح.
           </SectionHead>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
             <Link to="/features" className="btn btn-lg bg-white text-brand-800 hover:bg-brand-50">شوف كل المميزات <ArrowLeft size={18} aria-hidden="true" /></Link>

@@ -2,6 +2,8 @@
 // set from SENTRY_FRONTEND_DSN on the backend), and the SDK itself is only downloaded then — so it costs nothing
 // while switched off. Personal data is never attached.
 
+import { redactEvent } from './redact'
+
 let sentry = null
 
 // Noise from the student's own network, browser or extensions, not from the app.
@@ -27,7 +29,7 @@ export async function startMonitoring() {
       beforeSend(event, hint) {
         // A failed API call is either expected (a 4xx the screen already explains) or reported by the server itself.
         if (hint?.originalException?.isAxiosError) return null
-        return event
+        return redactEvent(event)
       },
     })
     sentry = Sentry

@@ -31,13 +31,13 @@ export default function CourseSlide({ course: c, index, plans, subject, login, e
   const real = !sample && !c.isVideo
   const plan = real && paid ? plans.find((pl) => sameYear(pl.year, c.year)) : null
   // Tapping the artwork does what the card's button does: preview a video, or take the course.
-  const coverClick = c.isVideo ? (e) => { e.preventDefault(); onPreview(c, index) }
+  const coverClick = c.isVideo || sample ? (e) => { e.preventDefault(); onPreview(c, index) }
     : real && onPick ? (e) => { e.preventDefault(); onPick(c) } : undefined
   const year = c.year || c.grade
 
   return (
     <article data-slide className="card flex shrink-0 basis-[82%] snap-start flex-col overflow-hidden sm:basis-[19.5rem]">
-      <Link to={real ? enroll(c) : login} onClick={coverClick} aria-label={c.isVideo ? `معاينة ${c.title}` : `اشترك في ${c.title}`}
+      <Link to={real ? enroll(c) : login} onClick={coverClick} aria-label={c.isVideo || sample ? `معاينة ${c.title}` : `اشترك في ${c.title}`}
         className={`group relative block overflow-hidden bg-ink-900 ${art ? 'aspect-[1122/1402]' : 'aspect-[4/3]'}`}>
         <img src={cover} alt="" loading="lazy" decoding="async" className={`h-full w-full transition duration-500 ease-out group-hover:scale-[1.03] ${art ? 'object-contain' : 'object-cover'}`} />
         <span className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">

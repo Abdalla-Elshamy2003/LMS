@@ -59,7 +59,7 @@ export default function OverviewTab() {
           <div className="space-y-6">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               {tiles(data.kpis).map(({ tab, value, ...tile }) => (
-                <StatTile key={tab} {...tile} value={Number(value || 0)} format={fmtNum} to={`?tab=${tab}`} />
+                <StatTile key={tab} {...tile} value={value} format={fmtNum} to={`?tab=${tab}`} />
               ))}
             </div>
             <div className="grid items-start gap-6 lg:grid-cols-2">

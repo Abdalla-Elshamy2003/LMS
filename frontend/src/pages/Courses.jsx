@@ -21,6 +21,7 @@ import NewCourseModal from '../features/learning/courses/NewCourseModal'
 import { usePlatformSubscription } from '../features/platform-subscriptions/PlatformSubscriptionContext'
 import { COURSE_LOCK_NOTE, courseActionsLocked, lockCourseActions } from '../features/platform-subscriptions/subscription'
 import SubscriptionAccessBanner from '../features/platform-subscriptions/components/SubscriptionAccessBanner'
+import { COURSE_CLOSURE_CAPABILITIES } from '../features/platform-subscriptions/courseClosure'
 import CloseCourseModal from '../features/platform-subscriptions/components/CloseCourseModal'
 
 const CAN_MANAGE = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'ASSISTANT', 'CONTENT_MANAGER']
@@ -104,8 +105,8 @@ function CourseList({ user }) {
       ? { label: 'إخفاء من الموقع', icon: EyeOff, onClick: () => setVisible(c, false) }
       : { label: 'إظهار في الموقع', icon: Eye, onClick: () => setVisible(c, true) },
     { label: 'حذف', icon: Trash2, danger: true, onClick: () => setRemoving(c) },
-    // «إغلاق الكورس» (design 20): a teacher's own course only. The dialog explains the refund rule and sends nothing.
-    { label: 'إغلاق الكورس', icon: XOctagon, danger: true, hidden: user.role !== 'TEACHER', onClick: () => setClosing(c) },
+    // «إغلاق الكورس» (design 20): a teacher's own course only, and only once the server can close one.
+    { label: 'إغلاق الكورس', icon: XOctagon, danger: true, hidden: !COURSE_CLOSURE_CAPABILITIES.canClose || user.role !== 'TEACHER', onClick: () => setClosing(c) },
   ], locked)
 
   const scoped = isParent ? courses.filter((c) => childrenCourseIds.has(c.id)) : user.role === 'TEACHER' ? courses.filter(c => c.teacherId === user.id) : courses

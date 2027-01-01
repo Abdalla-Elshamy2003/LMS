@@ -23,6 +23,7 @@ export default function MyPayments() {
   const [subs, setSubs] = useState([])
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
+  const [subsFailed, setSubsFailed] = useState(false)
   const [busy, setBusy] = useState(null)
   const [showNew, setShowNew] = useState(Boolean(planParam) || params.get('new') === '1')
 
@@ -34,9 +35,10 @@ export default function MyPayments() {
       if (r.data.length === 0) setShowNew(true)
     }).catch((e) => setLoadError(apiErrorMessage(e, 'تعذّر تحميل مدفوعاتك')))
   }
+  const loadSubs = () => api.get('/me/subscriptions').then((r) => { setSubs(r.data); setSubsFailed(false) }).catch(() => setSubsFailed(true))
   useEffect(() => {
     loadInvoices()
-    api.get('/me/subscriptions').then((r) => setSubs(r.data)).catch(() => setSubs([]))
+    loadSubs()
   }, [])
   useEffect(() => { if (planParam) setShowNew(true) }, [planParam])
 
@@ -78,6 +80,7 @@ export default function MyPayments() {
 
       {showNew && <NewPayment planId={planParam} onCancel={invoices.length ? () => { setShowNew(false); if (planParam) setParams({}) } : null} />}
 
+      {subsFailed && <div className="card"><ErrorState message="اشتراكاتك الشغّالة ماحمّلتش." onRetry={loadSubs} /></div>}
       <RunningSubscriptions subs={running} busyPlanId={busy} onRenew={renew} />
 
       {open.length > 0 && (

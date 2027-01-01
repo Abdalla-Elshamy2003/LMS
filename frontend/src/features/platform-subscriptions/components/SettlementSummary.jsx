@@ -59,7 +59,7 @@ export default function SettlementSummary({ summary = null, check = null, childr
         ) : (
           <p className="flex items-start gap-2 rounded-xl bg-ink-50 p-4 text-sm text-ink-600">
             {check && <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />}
-            {check ? 'أرقام الرصيد غير متسقة، فلا تُعرض كأرقام نهائية. راجع فريق دروس.' : `رصيد التسويات ${UNAVAILABLE} حالياً، ويظهر بعد ربط الواجهة الخلفية.`}
+            {check ? 'أرقام الرصيد غير متسقة، فلا تُعرض كأرقام نهائية. راجع فريق دروس.' : `رصيد التسويات ${UNAVAILABLE} حالياً.`}
           </p>
         )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink-200 pt-4">

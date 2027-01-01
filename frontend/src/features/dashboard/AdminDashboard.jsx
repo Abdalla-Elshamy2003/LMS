@@ -21,9 +21,6 @@ const LEGEND = [
   { label: 'بحاجة لمتابعة', color: emphasis.attention },
 ]
 
-// A real 0 is shown as 0; a figure the server did not send is a dash, not a made-up zero.
-const money = (value) => (value == null ? '—' : fmtMoney(value))
-
 export default function AdminDashboard({ user, data }) {
   const accountant = user.role === 'ACCOUNTANT'
   const today = useToday(!accountant)
@@ -60,12 +57,13 @@ export default function AdminDashboard({ user, data }) {
       {insideTeacherSpace && !accountant && <PendingRequests />}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <StatTile icon={Users} tone="brand" label="إجمالي الطلاب" value={k.students} />
-        <StatTile icon={GraduationCap} tone="grape" label="المدرسون" value={k.teachers} />
-        <StatTile icon={BookOpen} tone="mint" label="الكورسات" value={k.courses} />
+        <StatTile icon={Users} tone="brand" label="إجمالي الطلاب" value={k.students} format={fmtNum}
+          hint={k.managedTeacherPages > 0 ? 'من غير طلاب صفحات المدرسين، دول في «لوحة التحكم»' : undefined} />
+        <StatTile icon={GraduationCap} tone="grape" label="المدرسون" value={k.teachers} format={fmtNum} />
+        <StatTile icon={BookOpen} tone="mint" label="الكورسات" value={k.courses} format={fmtNum} />
         <StatTile icon={TrendingUp} tone="success" label="متوسط الأداء" value={k.avgOverall} format={fmtRate} hint={k.avgOverall == null ? 'لسه مفيش بيانات' : undefined} />
-        <StatTile icon={Wallet} tone="sun" label="المحصّل" value={k.collected} format={money} />
-        <StatTile icon={AlertTriangle} tone="danger" label="المتأخرات" value={k.outstanding} format={money} />
+        <StatTile icon={Wallet} tone="sun" label="محصّل الفواتير" value={k.collected} format={fmtMoney} hint="الاشتراكات والدفع أونلاين في صفحة «المدفوعات»" />
+        <StatTile icon={AlertTriangle} tone="danger" label="متأخرات الفواتير" value={k.outstanding} format={fmtMoney} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -90,7 +88,9 @@ export default function AdminDashboard({ user, data }) {
 
         <div>
           <h2 className="section-title mb-3">طلاب بحاجة لمتابعة</h2>
-          <FollowUpStudents students={followUp.slice(0, 6)} empty={{ title: 'لا يوجد طلاب متعثرون', hint: 'جميع الطلاب في مستوى جيد' }} />
+          <FollowUpStudents students={followUp.slice(0, 6)} empty={k.avgOverall == null
+            ? { title: 'لسه مفيش نتايج', hint: 'اللي محتاج متابعة بيظهر هنا بعد ما تتسجل درجات.' }
+            : { title: 'لا يوجد طلاب متعثرون' }} />
         </div>
       </div>
 

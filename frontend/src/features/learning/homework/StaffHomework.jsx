@@ -13,9 +13,11 @@ import AssignmentForm from './AssignmentForm'
 
 export default function StaffHomework({ isStaff }) {
   const [items, setItems] = useState(null), [courses, setCourses] = useState([]), [editable, setEditable] = useState([]), [query, setQuery] = useState(''), [error, setError] = useState(''), [courseFilter, setCourseFilter] = useState(''), [status, setStatus] = useState('')
-  const [active, setActive] = useState(null), [editor, setEditor] = useState(null), [confirm, setConfirm] = useState(null), [notice, setNotice] = useState(''), [failed, setFailed] = useState('')
+  const [active, setActive] = useState(null), [editor, setEditor] = useState(null), [confirm, setConfirm] = useState(null), [notice, setNotice] = useState(''), [failed, setFailed] = useState(''), [coursesFailed, setCoursesFailed] = useState(false)
   const load = () => api.get('/homework/assignments').then((r) => { setItems(r.data); setError('') }).catch(() => setError('تعذّر تحميل الواجبات'))
-  useEffect(() => { load(); api.get('/courses').then((r) => setCourses(r.data)).catch(() => {}); if (isStaff) api.get('/courses?editable=true').then((r) => setEditable(r.data)).catch(() => {}) }, [isStaff])
+  const loadCourses = () => Promise.all([api.get('/courses'), isStaff ? api.get('/courses?editable=true') : { data: [] }])
+    .then(([all, mine]) => { setCourses(all.data); setEditable(mine.data); setCoursesFailed(false) }).catch(() => setCoursesFailed(true))
+  useEffect(() => { load(); loadCourses() }, [isStaff])
   const newAssignment = isStaff && <button onClick={() => setEditor({})} className="btn-primary"><Plus size={16} /> واجب جديد</button>
   if (!items) return <div className="space-y-5"><AssessmentHeader title="الواجبات والتصحيح" description="انشر المطلوب مع معايير واضحة وسياسة تأخير، ثم صحّح من استوديو واحد: معاينة التسليم، معايير بنقرة، وبنك ملاحظاتك." actions={newAssignment} />{error ? <div className="card"><ErrorState message={error} onRetry={load} /></div> : <SkeletonList rows={3} className="h-40" />}</div>
   const now = Date.now()
@@ -31,6 +33,7 @@ export default function StaffHomework({ isStaff }) {
         <p className="text-sm text-ink-500">{fmtNum(filtered.length)} واجب</p>
       </div>
       <Notice tone="success">{notice}</Notice><Notice tone="danger">{failed}</Notice>
+      {coursesFailed && <Notice tone="danger">قايمة الكورسات ماحمّلتش، فمش هتقدر تختار كورس لواجب جديد. <button type="button" className="btn-ghost btn-sm" onClick={loadCourses}>جرّب تاني</button></Notice>}
       {filtered.length === 0 ? <div className="card"><EmptyState topic={items.length === 0 ? 'exams' : 'search'} title={items.length ? 'مفيش واجبات بالتصفية دي' : 'لا توجد واجبات'} action={items.length ? <button type="button" className="btn-soft" onClick={() => { setQuery(''); setCourseFilter(''); setStatus('') }}>إلغاء التصفية</button> : undefined} hint={isStaff && !items.length ? 'أنشئ واجباً بملف أو تعليمات، وحدّد معايير التصحيح ليعرف الطالب المطلوب بالضبط.' : undefined} /></div> : (
         <Paged items={filtered} noun="واجب" resetKey={`${query}|${courseFilter}|${status}`}>{(rows) => <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {rows.map((a) => { const s = stateOf(a); const pending = a.submitted - a.graded; return (

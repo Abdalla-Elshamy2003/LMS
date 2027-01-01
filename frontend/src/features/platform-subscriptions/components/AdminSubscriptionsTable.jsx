@@ -59,7 +59,7 @@ export default function AdminSubscriptionsTable({ allRows, rows, filters, onFilt
 
       <div className="card overflow-hidden">
         {unavailable ? (
-          <EmptyState icon={ServerOff} title={`قائمة الاشتراكات ${UNAVAILABLE}`} hint="ستظهر اشتراكات المدرسين والسناتر هنا بعد ربط الواجهة الخلفية." />
+          <EmptyState icon={ServerOff} title={`قائمة الاشتراكات ${UNAVAILABLE}`} hint="اشتراكات المدرسين والسناتر هتظهر هنا أول ما تتفعّل." />
         ) : allRows.length === 0 ? (
           <EmptyState icon={SearchX} title="لا توجد اشتراكات بعد" />
         ) : rows.length === 0 ? (

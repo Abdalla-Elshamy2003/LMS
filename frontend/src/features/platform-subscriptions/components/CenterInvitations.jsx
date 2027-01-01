@@ -23,7 +23,7 @@ export default function CenterInvitations({ invitations = null, memberships = nu
       <p className="mt-1 text-xs text-ink-500">تقدر تدرّس في أكتر من سنتر. كل سنتر بيشوف مجموعاته وطلابه بس.</p>
       <div className="mt-4">
         {pending == null ? (
-          <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">طلبات الانضمام غير متاحة حالياً، وتظهر هنا بعد ربط الواجهة الخلفية.</p>
+          <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">طلبات الانضمام لسه مش متاحة على المنصة.</p>
         ) : pending.length === 0 ? (
           <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">مفيش طلبات انضمام دلوقتي.</p>
         ) : (

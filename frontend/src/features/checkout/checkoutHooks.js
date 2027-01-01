@@ -25,6 +25,9 @@ export function useCopy(ms = 1500) {
   return { copied, copy }
 }
 
+/** The account exists and the code is used: only the sign-in is left to repeat. */
+export const SIGN_IN_FAILED = 'حسابك اتعمل والكود اتفعّل، بس ماقدرناش ندخّلك دلوقتي. دوس تاني وهندخّلك على طول.'
+
 export const EMPTY_ACCOUNT = { fullName: '', email: '', password: '', confirmPassword: '', phone: '', grade: '', code: '' }
 
 /** The first problem with the new-account fields, or '' when they are fine. Passwords are skipped in email-code mode. */

@@ -20,10 +20,10 @@ export default function SubmitHomeworkModal({ assignment, onClose }) {
   const left = assignment.deadline ? timeLeft(assignment.deadline) : null
   const submit = async () => {
     if (saving) return
-    if (!text.trim() && !files.length && !kept.length && !uploaded.length) { setErr('أضف إجابتك أو ملفاً قبل التسليم'); return }
+    if (!text.trim() && !files.length && !kept.length) { setErr('أضف إجابتك أو ملفاً قبل التسليم'); return }
     setSaving(true); setErr('')
     try {
-      const done = [...uploaded]
+      const done = uploaded.filter(u => files.includes(u.local)) // a file removed after a failed try stays out
       for (let i = 0; i < files.length; i++) {
         const f = files[i]; if (done.some(u => u.local === f)) continue
         const fd = new FormData(); fd.append('file', f); fd.append('folder', 'submissions')

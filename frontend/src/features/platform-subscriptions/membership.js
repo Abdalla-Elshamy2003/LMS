@@ -11,7 +11,7 @@ export const CENTER_MEMBERSHIP_CAPABILITIES = {
   canSearchTeachers: false,
   canRequestMembership: false,
   canRespond: false,
-  reason: 'بانتظار ربط الواجهة الخلفية',
+  reason: 'لسه مش متاح على المنصة',
 }
 
 /** A membership request's state as the server will send it (proposed enum, see AGREED_RULES_REQUIREMENTS.md). */

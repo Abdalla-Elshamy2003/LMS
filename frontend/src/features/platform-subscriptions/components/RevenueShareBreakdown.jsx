@@ -46,7 +46,7 @@ export default function RevenueShareBreakdown({ summary = null, check = null, li
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-ink-500">النسب {REVENUE_SHARE.ownerPercent}/{REVENUE_SHARE.platformPercent} للتوضيح فقط؛ المبالغ يحسبها الخادم من الصافي المؤهل بعد رسوم الدفع والضرائب.</p>
+      <p className="mt-2 text-xs text-ink-500">النسب {REVENUE_SHARE.ownerPercent}/{REVENUE_SHARE.platformPercent} للتوضيح فقط؛ المبالغ بتتحسب من الصافي المؤهل بعد رسوم الدفع والضرائب.</p>
 
       <div className="mt-5 border-t border-ink-200 pt-4">
         <h4 className="flex items-center gap-2 font-display text-sm font-bold text-ink-900"><Receipt size={16} className="text-brand-700" aria-hidden="true" /> الاستردادات والتسويات</h4>

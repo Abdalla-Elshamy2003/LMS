@@ -41,8 +41,8 @@ export default function StudentDashboard({ user, data }) {
           </Link>
         )}>
         {d.rank != null && <HeroFact icon={Trophy} label="ترتيبك" value={`${fmtCount(d.rank)} من ${fmtCount(d.totalStudents)}`} />}
-        <HeroFact icon={Sparkles} label="نقاطك" value={`${fmtCount(g.points || 0)} نقطة`} />
-        <HeroFact icon={Medal} label="مستواك" value={LEVEL_LABEL[g.level] || LEVEL_LABEL.BRONZE} />
+        {g.points != null && <HeroFact icon={Sparkles} label="نقاطك" value={`${fmtCount(g.points)} نقطة`} />}
+        {LEVEL_LABEL[g.level] && <HeroFact icon={Medal} label="مستواك" value={LEVEL_LABEL[g.level]} />}
       </DashboardBanner>
       <TodayBoard today={today}>
         <NextLessonRow learning={learning} />

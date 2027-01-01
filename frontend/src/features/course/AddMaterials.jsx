@@ -32,7 +32,7 @@ function MaterialRow({ row, index, removable, disabled, onChange, onRemove }) {
       </div>
       <Field label="الوصف" className="mt-3">{(p) => <input {...p} className="input" value={row.description} onChange={(e) => onChange({ description: e.target.value })} placeholder="وصف يظهر للطالب" />}</Field>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <Field label="رفع ملف">{(p) => <input {...p} type="file" className="input" onChange={(e) => onChange({ file: e.target.files[0] })} />}</Field>
+        <Field label="رفع ملف">{(p) => <input {...p} type="file" className="input" onChange={(e) => onChange({ file: e.target.files[0] || null, fileKey: null })} />}</Field>
         <Field label="أو رابط خارجي / فيديو مشفر"
           hint={row.type === 'VIDEO' ? 'الفيديو اللي بترفعه هنا بيترفع على أجزاء (ينفع لحد 4 جيجا) وما بيتشافش غير من المشغّل المحمي للطالب المشترك، وبعد المعالجة بيتشغّل بث مشفّر بجودة على قد نت الطالب. أو حط رابط VdoCipher (https://player.vdocipher.com/v2/?video=…) لو المزود متفعّل من الإدارة.' : undefined}>
           {(p) => <input {...p} dir="ltr" className="input" value={row.url} onChange={(e) => onChange({ url: e.target.value })} placeholder="https://..." />}

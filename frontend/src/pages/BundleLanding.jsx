@@ -6,6 +6,7 @@ import { useResource } from '../hooks/useResource'
 import { usePageMeta } from '../lib/seo'
 import { EmptyState, PageLoader } from '../components/ui'
 import MarketingPage from '../features/marketing/MarketingPage'
+import LoadProblem from '../features/marketing/LoadProblem'
 import VideoDialog from '../features/marketing/VideoDialog'
 import BundleHero from '../features/marketing/bundle/BundleHero'
 import BundleRail from '../features/marketing/bundle/BundleRail'
@@ -36,7 +37,7 @@ function useActiveSection(sections, ready) {
  */
 export default function BundleLanding() {
   const { slug } = useParams()
-  const { data, error } = useResource(`/public/bundles/${slug}`)
+  const { data, error, status, reload } = useResource(`/public/bundles/${slug}`)
   const [player, setPlayer] = useState(null)
   const sections = useRef([])
   const reduced = useReducedMotion()
@@ -49,6 +50,7 @@ export default function BundleLanding() {
     jsonLd: data ? bundleJsonLd(data) : undefined,
   })
 
+  if (error && !data && status !== 404) return <LoadProblem onRetry={reload} />
   if (!data) {
     return (
       <MarketingPage>

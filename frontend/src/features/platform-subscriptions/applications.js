@@ -5,7 +5,7 @@
  */
 
 export const UNAVAILABLE = 'غير متاح'
-export const BACKEND_PENDING_NOTE = 'بانتظار ربط الواجهة الخلفية'
+export const BACKEND_PENDING_NOTE = 'لسه مش متاح على المنصة'
 
 const known = (map) => (code) => map[code] || { label: code || UNAVAILABLE, tone: 'neutral' }
 
@@ -39,7 +39,7 @@ export const PROVISIONING_STEPS = [
 export const REVIEW_CAPABILITIES = {
   canApprove: false,
   canReject: false,
-  reason: `الاعتماد والرفض ${BACKEND_PENDING_NOTE}، وسيقتصران على مدير المنصة من جهة الخادم.`,
+  reason: `الاعتماد والرفض ${BACKEND_PENDING_NOTE}، وهيكون لمدير المنصة بس.`,
 }
 
 /**
@@ -49,7 +49,7 @@ export const REVIEW_CAPABILITIES = {
 export const PAYMENT_REVIEW_CAPABILITIES = {
   canConfirm: false,
   canRejectReceipt: false,
-  reason: `تأكيد الدفع ورفض الإيصال ${BACKEND_PENDING_NOTE}، وسيقتصران على مدير المنصة من جهة الخادم.`,
+  reason: `تأكيد الدفع ورفض الإيصال ${BACKEND_PENDING_NOTE}، وهيكون لمدير المنصة بس.`,
 }
 
 /** Rejection reasons, keyed by the backend reason codes in BACKEND_REQUIREMENTS.md. OTHER needs a customer message. */
@@ -94,7 +94,7 @@ export function listParams({ q, accountType, cursors }) {
 
 /** Wording for a failed admin read. A refusal is about who may see applications, not about the application. */
 export function adminReadError(status) {
-  if (status === 403) return 'حسابك أو إعداد الخادم مش مسموح له بطلبات المنصة. الدخول لمدير المنصة المخوّل بس.'
+  if (status === 403) return 'حسابك مش مسموح له بطلبات المنصة. الدخول لمدير المنصة المخوّل بس.'
   if (status === 404) return 'الطلب غير موجود.'
   if (status === 503) return 'بيانات الطلب غير متاحة حالياً. حاول مرة أخرى.'
   return 'تعذّر تحميل البيانات. حاول مرة أخرى.'

@@ -59,7 +59,7 @@ export default function PlanChangeRequestModal({ open, onClose, currentPlan = nu
     <Modal open={open} onClose={onClose} wide icon={ArrowUpDown} footer={footer} title={<>تغيير الخطة إلى <span dir="ltr">{targetPlan?.name}</span></>}>
       <div className="space-y-4 text-sm leading-7 text-ink-600">
         <p>
-          ادفع دلوقتي، والخطة الجديدة <b className="text-ink-900">تتفعل لوحدها في تاريخ السريان</b> اللي بيحدده الخادم.
+          ادفع دلوقتي، والخطة الجديدة <b className="text-ink-900">تتفعل لوحدها في تاريخ السريان</b>.
           الشهر الحالي بيكمل على خطتك الحالية من غير أي فرق في السعر.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -71,7 +71,7 @@ export default function PlanChangeRequestModal({ open, onClose, currentPlan = nu
           <Row label={extraLabel} value={money(quote?.extraStudentsCharge)} />
           <Row label="المطلوب دفعه دلوقتي" value={money(quote?.amountDue)} total />
         </div>
-        <p className="text-xs text-ink-500">المبلغ وتاريخ السريان بيحسبهم الخادم؛ مفيش أي حساب للفرق أو التناسب هنا.</p>
+        <p className="text-xs text-ink-500">المبلغ النهائي وتاريخ السريان هيظهروا في الفاتورة.</p>
 
         <div className="rounded-xl border border-grape-200 bg-grape-50 p-4">
           <h4 className="flex items-center gap-2 font-display font-bold text-ink-900"><Smartphone size={18} className="text-grape-600" aria-hidden="true" /> الدفع عبر <span dir="ltr">InstaPay</span></h4>

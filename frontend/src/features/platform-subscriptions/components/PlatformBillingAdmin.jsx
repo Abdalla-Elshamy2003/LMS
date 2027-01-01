@@ -82,7 +82,7 @@ export default function PlatformBillingAdmin({ summary = null, invoices = null, 
 
       <div className="card overflow-hidden">
         {unavailable ? (
-          <EmptyState icon={ServerOff} title={`فواتير الاشتراكات ${UNAVAILABLE}`} hint="ستظهر فواتير المدرسين والسناتر هنا بعد ربط الواجهة الخلفية. لا تُعرض أي أرقام تقديرية." />
+          <EmptyState icon={ServerOff} title={`فواتير الاشتراكات ${UNAVAILABLE}`} hint="فواتير المدرسين والسناتر هتظهر هنا أول ما تتفعّل." />
         ) : invoices.length === 0 ? (
           <EmptyState icon={SearchX} title="لا توجد فواتير بعد" />
         ) : rows.length === 0 ? (

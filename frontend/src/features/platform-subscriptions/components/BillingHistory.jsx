@@ -17,7 +17,7 @@ export default function BillingHistory({ role, invoices = null }) {
   return (
     <SectionCard icon={FileText} title="الفواتير وسجل الدفع">
       {invoices == null ? (
-        <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">سجل الفواتير {UNAVAILABLE} حالياً، ويظهر بعد ربط الواجهة الخلفية.</p>
+        <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">سجل الفواتير {UNAVAILABLE} حالياً.</p>
       ) : invoices.length === 0 ? (
         <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">لا توجد فواتير بعد.</p>
       ) : (

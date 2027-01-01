@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { CheckCircle2, Clock3, MessageSquareText, Plus, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, Clock3, MessageSquareText, Plus } from 'lucide-react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { fmtNum } from '../lib/format'
@@ -16,7 +16,6 @@ import PageHero from '../components/shell/PageHero'
 const EMPTY_CONTEXT = { students: [], courses: [] }
 const PAGE_SIZE = 20
 const ALL = 'ALL'
-const always = (value) => () => value
 
 function SupportSkeleton() {
   return (
@@ -80,11 +79,10 @@ export default function SupportCenter() {
           const openId = selectedId ?? data.content[0]?.id
           return (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <StatTile icon={MessageSquareText} tone="brand" label="كل الطلبات" value={totals.all} />
                 <StatTile icon={Clock3} tone="sun" label="تحتاج متابعة" value={totals.open} />
                 <StatTile icon={CheckCircle2} tone="success" label="تم حلها" value={totals.done} />
-                <StatTile icon={ShieldCheck} tone="grape" label="قناة موثّقة" format={always(<bdi dir="ltr">24/7</bdi>)} hint="كل رد محفوظ ومؤرشف" />
               </div>
 
               <FilterChips label="تصفية الطلبات" options={CASE_FILTERS} value={filter} onChange={(value) => show(value, 0)} />

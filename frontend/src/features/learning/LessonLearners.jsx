@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
+import { useResource } from '../../hooks/useResource'
 import { ProgressBar, Tag } from '../../components/ui'
 import DataTable from '../_shared/DataTable'
 
@@ -36,7 +37,8 @@ function learnerColumns(lessonCount) {
   ]
 }
 
-export default function LessonLearners({ learners, lessonCount, watchLog }) {
+export default function LessonLearners({ courseId, learners, lessonCount }) {
+  const watchLog = useResource(`/learning/courses/${courseId}/watch-log`, { initial: [] })
   return (
     <div className="space-y-5">
       <p className="text-sm text-ink-500">التقدّم في الكورس بالكامل. الإكمال يشمل ما يحدده الطالب يدوياً وما يُحفظ عند انتهاء فيديو الدرس.</p>
@@ -49,7 +51,8 @@ export default function LessonLearners({ learners, lessonCount, watchLog }) {
           <h3 className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900"><ShieldCheck size={16} className="text-brand-600" aria-hidden="true" /> سجل مشاهدة الفيديوهات المحمية</h3>
           <span className="text-xs text-ink-500">جهاز واحد لكل حساب في نفس الوقت · يُرصد الحساب المشترك</span>
         </div>
-        <DataTable caption="سجل مشاهدة الفيديوهات المحمية" columns={WATCH_COLUMNS} rows={watchLog} rowKey={(w) => w.userId}
+        <DataTable caption="سجل مشاهدة الفيديوهات المحمية" columns={WATCH_COLUMNS} rows={watchLog.data}
+          loading={watchLog.loading} error={watchLog.error} onRetry={watchLog.reload} rowKey={(w) => w.userId}
           topic="courses" empty={{ title: 'لم يشاهد أحد فيديوهات هذا الكورس بعد.' }} dense maxHeight={null} />
       </section>
     </div>

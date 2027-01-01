@@ -19,7 +19,7 @@ export const ADMIN_SUBSCRIPTION_CAPABILITIES = {
   canRecordRenewal: false,
   canChangePlan: false,
   canPause: false,
-  reason: 'إدارة الاشتراكات بانتظار ربط الواجهة الخلفية، وستقتصر على مدير المنصة من جهة الخادم.',
+  reason: 'إدارة الاشتراكات لسه مش متاحة على المنصة، وهتكون لمدير المنصة بس.',
 }
 
 /** Statuses and payment states that put a subscription on the "needs attention" list. */

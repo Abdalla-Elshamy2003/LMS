@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Layers } from 'lucide-react'
 import api from '../lib/api'
@@ -9,12 +9,13 @@ import { loginPath } from '../lib/returnTo'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, Skeleton } from '../components/ui'
 import EmailCodeEntry from '../components/EmailCodeEntry'
+import LoadProblem from '../features/marketing/LoadProblem'
 import MarketingPage from '../features/marketing/MarketingPage'
 import CheckoutShell, { FormSheet } from '../features/checkout/CheckoutShell'
 import PackageSummary from '../features/checkout/PackageSummary'
 import TransferNumbers, { hasTransferNumbers } from '../features/checkout/TransferNumbers'
 import { AccountFields, CodeField, FormError, SubmitButton } from '../features/checkout/FormParts'
-import { EMPTY_ACCOUNT, accountProblem, useEmailCodeMode } from '../features/checkout/checkoutHooks'
+import { EMPTY_ACCOUNT, SIGN_IN_FAILED, accountProblem, useEmailCodeMode } from '../features/checkout/checkoutHooks'
 
 const TITLE = 'اشتراك في باقة'
 
@@ -27,11 +28,12 @@ export default function PackageCheckout() {
   const { slug } = useParams()
   const location = useLocation()
   const { user, loginWithToken } = useAuth()
-  const { data: pkg, error: missing } = useResource(`/public/bundles/${slug}`)
+  const { data: pkg, error: loadError, status, reload } = useResource(`/public/bundles/${slug}`)
   const emailMode = useEmailCodeMode()
   const [form, setForm] = useState(EMPTY_ACCOUNT)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const created = useRef(null)
   const [verifyingEmail, setVerifyingEmail] = useState(false)
   usePageMeta({ title: pkg ? `الاشتراك في ${pkg.name}` : TITLE, path: `/packages/${slug}/checkout`, noindex: true })
 
@@ -45,26 +47,28 @@ export default function PackageCheckout() {
     if (!asStudent) {
       const problem = accountProblem(form, emailMode)
       if (problem) return setError(problem)
-      if (emailMode && !emailVerificationToken) { setError(''); setVerifyingEmail(true); return }
+      if (emailMode && !emailVerificationToken && !created.current) { setError(''); setVerifyingEmail(true); return }
     }
     setSaving(true); setError('')
     try {
       if (asStudent) {
         await api.post('/courses/redeem-code', { code })
       } else {
-        const { data } = await api.post('/public/redeem-code', { code, fullName: form.fullName.trim(), email: form.email.trim(),
-          password: emailMode ? null : form.password, emailVerificationToken, phone: form.phone.trim(), grade: form.grade || null })
-        await loginWithToken(data.accessToken)
+        // The code is used up by the first success: a failed sign-in after it retries the sign-in alone.
+        if (!created.current) created.current = (await api.post('/public/redeem-code', { code, fullName: form.fullName.trim(), email: form.email.trim(),
+          password: emailMode ? null : form.password, emailVerificationToken, phone: form.phone.trim(), grade: form.grade || null })).data.accessToken
+        await loginWithToken(created.current)
       }
       window.location.href = '/app/my-package'
     } catch (err) {
       setVerifyingEmail(false)
-      setError(apiErrorMessage(err, 'تعذّر تفعيل الباقة، راجع الكود وجرّب تاني'))
+      setError(created.current ? SIGN_IN_FAILED : apiErrorMessage(err, 'تعذّر تفعيل الباقة، راجع الكود وجرّب تاني'))
       setSaving(false)
     }
   }
 
-  if (missing && !pkg) {
+  if (loadError && !pkg && status !== 404) return <LoadProblem onRetry={reload} />
+  if (loadError && !pkg) {
     return (
       <MarketingPage>
         <div className="grid min-h-[70vh] place-items-center px-5 pt-24">

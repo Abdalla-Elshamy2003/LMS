@@ -26,7 +26,7 @@ export default function PayoutHistory({ payouts = null }) {
         </div>
       )}>
       {rows == null ? (
-        <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">سجل التسويات {UNAVAILABLE} حالياً، ويظهر بعد ربط الواجهة الخلفية.</p>
+        <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">سجل التسويات {UNAVAILABLE} حالياً.</p>
       ) : rows.length === 0 ? (
         <p className="rounded-xl bg-ink-50 p-4 text-center text-sm text-ink-600">{payouts.length === 0 ? 'لا توجد تسويات بعد.' : 'لا توجد تسويات في هذا التصنيف.'}</p>
       ) : (

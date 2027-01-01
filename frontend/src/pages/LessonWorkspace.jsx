@@ -38,7 +38,6 @@ export default function LessonWorkspace() {
   const [course, setCourse] = useState(null)
   const [progress, setProgress] = useState([])
   const [learners, setLearners] = useState([])
-  const [watchLog, setWatchLog] = useState([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [modal, setModal] = useState(null)
@@ -75,7 +74,6 @@ export default function LessonWorkspace() {
       ])
       setCourse(c.data)
       student ? setProgress(p.data) : setLearners(p.data)
-      if (staff) api.get(`/learning/courses/${id}/watch-log`).then((r) => setWatchLog(r.data)).catch(() => setWatchLog([]))
     } catch (e) {
       setError(apiErrorMessage(e, 'تعذّر تحميل الدروس. حاول مرة أخرى.'))
     }
@@ -211,7 +209,7 @@ export default function LessonWorkspace() {
                   {student && <button type="button" className="btn-soft" onClick={() => save(video.current?.currentTime ?? saved?.lastPosition ?? 0)}>حفظ التقدّم</button>}
                 </div>
               )}
-              <LessonDetails key={active.id} lesson={active} course={course} materials={materials} learners={learners} watchLog={watchLog}
+              <LessonDetails key={active.id} lesson={active} course={course} materials={materials} learners={learners}
                 lessonCount={lessons.length} nextLesson={lessons[activeIndex + 1]} student={student} staff={staff} saved={saved} saving={saving}
                 onMarkDone={markDone} onAddMaterial={addMaterial} onOpenLesson={choose} onReload={load} onNotice={setNotice} />
             </div>

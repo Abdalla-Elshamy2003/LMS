@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import api from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { isOpen } from '../../payments/invoices'
@@ -8,6 +9,7 @@ import { isOpen } from '../../payments/invoices'
  * visible), and `now` ticks every 30s so the "time left" on a Fawry code stays current.
  */
 export function useInvoice(id) {
+  const navigate = useNavigate()
   const [inv, setInv] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
@@ -39,7 +41,12 @@ export function useInvoice(id) {
   }
   const check = () => act('check', () => api.post(`/me/invoices/${id}/check`),
     (d) => (d.status === 'PAID' ? '' : 'لسه الدفع ما وصلناش من فوري. لو دفعت من شوية استنى — ساعات بياخد من نص ساعة لساعة.'))
-  const renew = () => act('renew', () => api.post(`/me/invoices/${id}/renew`), () => 'طلعنالك كود جديد.')
+  const renew = () => act('renew', () => api.post(`/me/invoices/${id}/renew`), (d) => {
+    if (String(d.id) === String(id)) return 'طلعنالك كود جديد.'
+    // The price changed since: the server closed this invoice and opened another.
+    navigate(`/app/my-payments/${d.id}`, { replace: true })
+    return 'السعر اتغيّر، فعملنالك فاتورة جديدة بالسعر الحالي. راجع المبلغ قبل ما تدفع.'
+  })
   const cancel = () => act('cancel', () => api.post(`/me/invoices/${id}/cancel`))
 
   return { inv, setInv, error, busy, flash, setFlash, now, open, reload, check, renew, cancel }

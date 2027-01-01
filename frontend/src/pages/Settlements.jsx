@@ -45,7 +45,7 @@ export default function Settlements() {
           <span className="font-normal leading-7">
             <b>حصة المبيعات منفصلة عن اشتراك المنصة.</b> الأرقام هنا من تحصيلات طلابك فقط: من الصافي المؤهل بعد رسوم الدفع والضرائب،
             {' '}<b>{REVENUE_SHARE.ownerPercent}% ليك و{REVENUE_SHARE.platformPercent}% لدروس</b>. إيجارك الشهري له فواتير مستقلة في «اشتراكي».
-            {' '}بيانات التسويات غير متاحة بعد، وستظهر هنا بعد ربط الواجهة الخلفية.
+            {' '}بيانات التسويات لسه مش متاحة على المنصة.
           </span>
         </Notice>
         <label className="min-w-[180px]">

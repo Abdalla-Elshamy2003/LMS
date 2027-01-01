@@ -67,7 +67,8 @@ const ITEMS = {
   logout: { group: 'comms', description: '', action: 'logout', label: 'تسجيل الخروج', icon: LogOut, roles: ALL },
 }
 
-const ACCOUNT = { id: 'account', title: 'الحساب', items: ['mySubscription', 'settlements', 'profile', 'logout'] }
+// «التسويات والأرباح» stays off the menu until the server has settlements to show (the page itself is ready).
+const ACCOUNT = { id: 'account', title: 'الحساب', items: ['mySubscription', 'profile', 'logout'] }
 
 /** What each kind of user sees, grouped by task. Only items the role may see are rendered; empty sections vanish. */
 const LAYOUTS = {

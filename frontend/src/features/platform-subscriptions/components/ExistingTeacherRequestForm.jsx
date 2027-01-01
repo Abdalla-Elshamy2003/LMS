@@ -59,7 +59,7 @@ export default function ExistingTeacherRequestForm({ lookup = null, seats = null
 
       {found?.found && <TeacherCard teacher={found.teacher} />}
       {found && !found.found && <p role="status" className="rounded-xl bg-ink-50 p-3 text-sm text-ink-700">مفيش حساب مدرس على دروس بالرقم ده.</p>}
-      {!found && <p role="status" className="rounded-xl bg-ink-50 p-3 text-xs text-ink-600">نتيجة البحث بتيجي من الخادم بعد ربط الواجهة الخلفية، وبتعرض بيانات المدرس العامة بس.</p>}
+      {!found && <p role="status" className="rounded-xl bg-ink-50 p-3 text-xs text-ink-600">البحث عن مدرس لسه مش متاح على المنصة.</p>}
 
       <div className="grid grid-cols-2 gap-3">
         <div><label className="label" htmlFor="t-existing-subject">المادة في سنترك</label><input id="t-existing-subject" className="input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="الفيزياء" /></div>

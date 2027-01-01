@@ -10,7 +10,7 @@ export function ReceiptPreviewPlaceholder() {
     <div className="flex min-h-[150px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-ink-300 bg-white p-4 text-center" aria-label="معاينة الإيصال">
       <FileSearch size={24} className="text-ink-400" aria-hidden="true" />
       <p className="mt-2 text-sm font-bold text-ink-600">لا توجد معاينة إيصال</p>
-      <p className="mt-1 text-xs text-ink-500">الإيصال هيظهر هنا عبر رابط محمي من الخادم؛ لا تُعرض أي بيانات خاصة هنا.</p>
+      <p className="mt-1 text-xs text-ink-500">الإيصال هيظهر هنا لمدير المنصة بس.</p>
     </div>
   )
 }

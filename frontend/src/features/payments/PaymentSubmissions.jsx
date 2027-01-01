@@ -71,6 +71,7 @@ const BASE_COLUMNS = [
     cell: (r) => (
       <div className="space-y-0.5 text-xs text-ink-600">
         {r.reference && <p>رقم العملية: <Ltr className="font-semibold text-ink-800">{r.reference}</Ltr></p>}
+        {r.referenceUsedOn && <p className="font-semibold text-rose-700">نفس رقم العملية مبعوت لفاتورة <Ltr>{r.referenceUsedOn}</Ltr></p>}
         {r.sender && <p>من: <Ltr className="font-semibold text-ink-800">{r.sender}</Ltr></p>}
         <p>{timeAgo(r.createdAt)}</p>
       </div>
@@ -146,6 +147,7 @@ export default function PaymentSubmissions({ refresh, onChanged }) {
         <ConfirmDialog title={`تأكيد دفع ${approving.studentName}؟`} confirmLabel="أكّد الدفع" tone="brand" pending={approve.pending} error={approve.error}
           onConfirm={() => approve.run(approving)} onClose={() => setApproving(null)}>
           <p>المبلغ <Ltr className="font-bold">{money(approving.amount)}</Ltr>، واشتراك {approving.plan} هيبدأ على طول.</p>
+          {approving.referenceUsedOn && <p className="mt-2 font-semibold text-rose-700">رقم العملية ده مبعوت قبل كده لفاتورة <Ltr>{approving.referenceUsedOn}</Ltr>. اتأكد إنه تحويل تاني.</p>}
         </ConfirmDialog>
       )}
       {rejecting && (

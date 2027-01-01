@@ -9,7 +9,7 @@ const COLUMNS = [
     { to: '/#teachers', label: 'المدرسين' },
     { to: '/#packages', label: 'باقات المدرسين' },
     { to: '/plans', label: 'الأسعار' },
-    { to: '/success-stories', label: 'قصص نجاح' },
+    { to: '/success-stories', label: 'لمين دروس؟' },
   ] },
   { title: 'دروس', links: [
     { to: '/about', label: 'من نحن' },

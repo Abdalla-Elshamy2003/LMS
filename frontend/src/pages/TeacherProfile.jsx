@@ -87,7 +87,7 @@ export default function TeacherProfile() {
             </div>
           )}
           <p className="mt-10 flex items-center justify-center gap-2 text-center text-sm text-ink-600">
-            <CheckCircle2 size={16} className="shrink-0 text-emerald-600" aria-hidden="true" /> الدفع آمن، وسيتواصل معك فريقنا لإتمام التسجيل
+            <CheckCircle2 size={16} className="shrink-0 text-emerald-600" aria-hidden="true" /> حوّل المبلغ للمستر، وخد منه كود الاشتراك، والكورس يتفتح على طول
           </p>
         </div>
       </section>

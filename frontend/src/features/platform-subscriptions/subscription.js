@@ -48,7 +48,7 @@ export function ownsSubscription(user, academy) {
 export const SUBSCRIPTION_CAPABILITIES = {
   canRenew: false,
   canRequestPlanChange: false,
-  reason: 'بانتظار ربط الواجهة الخلفية',
+  reason: 'لسه مش متاح على المنصة',
 }
 
 /** Usage at or above this share of a limit is flagged, as in the approved references. */
@@ -200,7 +200,7 @@ export const RESTRICTED_STATUSES = ['GRACE', 'EXPIRED', 'SUSPENDED']
 /** The agreed definition behind the active-student meter and the extra-student charge (approved). */
 export const STUDENT_COUNT_RULES = {
   active: 'الطالب النشط = أي طالب مشترك في كورس واحد على الأقل، وبيتحسب مرة واحدة حتى لو في أكتر من كورس عندك.',
-  extra: 'الطالب الإضافي = النشط اللي فوق حد خطتك، وبيتحسب بسعر الطالب الإضافي في الفاتورة اللي بيحسبها الخادم.',
+  extra: 'الطالب الإضافي = النشط اللي فوق حد خطتك، وبيتحسب بسعر الطالب الإضافي في الفاتورة.',
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000

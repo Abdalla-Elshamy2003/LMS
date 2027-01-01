@@ -37,7 +37,7 @@ export default function PlatformSubscriptionsAdmin({ summary = null, subscriptio
     <div className="space-y-5">
       {!summary && !subscriptions && (
         <Notice tone="info">
-          بيانات اشتراكات المدرسين والسناتر غير متاحة بعد، وستظهر هنا بعد ربط الواجهة الخلفية. لا تُعرض أي أرقام تقديرية.
+          بيانات اشتراكات المدرسين والسناتر لسه مش متاحة على المنصة، وهتظهر هنا أول ما تتفعّل.
         </Notice>
       )}
 

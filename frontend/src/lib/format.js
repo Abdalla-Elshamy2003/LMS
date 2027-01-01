@@ -1,7 +1,8 @@
-export const fmtNum = (n) => new Intl.NumberFormat('ar-EG').format(n ?? 0)
+/** A figure the server did not send reads as a dash; only a real 0 reads as zero. */
+export const fmtNum = (n) => (n == null ? '—' : new Intl.NumberFormat('ar-EG').format(n))
 
 export const fmtMoney = (n) =>
-  new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 0 }).format(Number(n ?? 0)) + ' ج.م'
+  (n == null ? '—' : new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 0 }).format(Number(n)) + ' ج.م')
 
 /** A rate the server may not have yet: nothing recorded reads as a dash, never as 0٪. */
 export const fmtRate = (n) => (n == null ? '—' : `${Math.round(n).toLocaleString('ar-EG')}٪`)

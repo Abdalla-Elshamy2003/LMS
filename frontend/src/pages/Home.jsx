@@ -42,7 +42,7 @@ export default function Home() {
         <Hero stats={data?.stats} />
         <CapabilityStrip />
         <TeachersSection teachers={data?.teachers || NO_TEACHERS} loading={loading} error={error} onRetry={reload} />
-        <PackagesSection bundles={data?.bundles || NO_BUNDLES} loading={loading} />
+        <PackagesSection bundles={data?.bundles || NO_BUNDLES} loading={loading} error={error} onRetry={reload} />
         {/* Platform plans: what a teacher or center pays Droos, distinct from the teacher packages above. */}
         <PricingSection />
         <FeaturesSection />

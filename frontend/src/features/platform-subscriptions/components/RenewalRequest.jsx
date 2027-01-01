@@ -139,7 +139,7 @@ export default function RenewalRequest({ subscription = null, usage = null, invo
               <Row label={estimate ? `${estimate.extra} طلاب إضافيين × ${plan.extraStudentPrice}` : 'طلاب إضافيون'} value={money(estimate?.charge) && <span dir="ltr">{money(estimate.charge)}</span>} />
               <Row label="المطلوب" value={money(estimate?.total) && <span dir="ltr">{money(estimate.total)}</span>} strong />
             </div>
-            <p className="mt-2 text-xs text-ink-500">المبلغ النهائي بيحدده الخادم في فاتورة التجديد؛ ده تقدير من خطتك واستخدامك فقط.</p>
+            <p className="mt-2 text-xs text-ink-500">ده تقدير من خطتك واستخدامك، والمبلغ النهائي هيظهر في فاتورة التجديد.</p>
           </section>
 
           <section className="card p-5 sm:p-6">

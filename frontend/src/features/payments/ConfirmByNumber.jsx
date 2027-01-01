@@ -34,7 +34,9 @@ export default function ConfirmByNumber({ onChanged, refresh = 0 }) {
   shown.current = invoice?.number
   useEffect(() => {
     if (!refresh || !shown.current) return
-    api.get('/admin/invoices/lookup', { params: { number: shown.current } }).then((r) => setInvoice(r.data)).catch(() => {})
+    api.get('/admin/invoices/lookup', { params: { number: shown.current } }).then((r) => setInvoice(r.data))
+      // Without a fresh answer the card could offer to confirm a settled invoice: clear it, and it can be looked up again.
+      .catch(() => setInvoice(null))
   }, [refresh])
 
   const submitFind = (e) => {

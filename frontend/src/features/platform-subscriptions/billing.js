@@ -17,7 +17,7 @@ export const canViewSettlements = (role) => SETTLEMENT_ROLES.includes(role)
 export const BILLING_CAPABILITIES = {
   canExportInvoices: false,
   canRequestSettlement: false,
-  reason: 'بانتظار ربط الواجهة الخلفية',
+  reason: 'لسه مش متاح على المنصة',
 }
 
 /** What an invoice is for. The rental and the first-payment bonus are told apart; sales never appear here. */

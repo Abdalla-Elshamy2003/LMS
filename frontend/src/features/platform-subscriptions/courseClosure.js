@@ -8,7 +8,7 @@
 export const COURSE_CLOSURE_CAPABILITIES = {
   canPreview: false,
   canClose: false,
-  reason: 'إغلاق الكورس ورد الفلوس محتاج دعم الخادم أولاً — بانتظار ربط الواجهة الخلفية',
+  reason: 'إغلاق الكورس ورد الفلوس لسه مش متاح على المنصة',
 }
 
 /** The agreed rule in one line: refunds go to students who subscribed within the last month before closure. */

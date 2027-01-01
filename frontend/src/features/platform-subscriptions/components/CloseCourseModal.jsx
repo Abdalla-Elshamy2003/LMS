@@ -74,9 +74,9 @@ export default function CloseCourseModal({ course, onClose, onHideInstead, previ
         </div>
         {p?.students
           ? <StudentsTable students={p.students} />
-          : <p className="rounded-xl bg-ink-50 p-4 text-center text-ink-600">قائمة الطلاب والمبالغ بيحسبها الخادم وقت الإغلاق، ومش متاحة حالياً.</p>}
+          : <p className="rounded-xl bg-ink-50 p-4 text-center text-ink-600">قائمة الطلاب والمبالغ مش متاحة حالياً.</p>}
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
-          <p className="font-bold">قواعد لسه بتتحسم مع فريق الباك قبل تفعيل الإغلاق:</p>
+          <p className="font-bold">قواعد لسه بتتحسم قبل تفعيل الإغلاق:</p>
           <ul className="mt-1 list-inside list-disc text-xs leading-6">
             {CLOSURE_OPEN_QUESTIONS.map((q) => <li key={q}>{q}</li>)}
           </ul>
