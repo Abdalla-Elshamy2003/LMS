@@ -3,6 +3,7 @@ export const SUBSCRIPTION_STATUS = {
   ACTIVE: { label: 'شغال', tone: 'success' },
   PENDING: { label: 'مستني الدفع', tone: 'warning' },
   ENDED: { label: 'خلص', tone: 'neutral' },
+  REJECTED: { label: 'اترفض', tone: 'danger' },
   CANCELLED: { label: 'متوقف', tone: 'danger' },
 }
 

@@ -85,6 +85,8 @@ function SubscriptionCard({ subscription: s, busy, onPay, onOpenCourses }) {
       {s.status === 'PENDING' && <p className="mt-3 text-xs leading-relaxed text-amber-800">مستني الدفع ({price}). ادفعه من «مدفوعاتي».</p>}
       {s.renewalPending && <p className="mt-3 text-xs leading-relaxed text-amber-800">التجديد مستني الدفع ({price}). ادفعه من «مدفوعاتي».</p>}
 
+      {s.rejection && <p className="mt-3 text-xs leading-relaxed text-rose-700">طلبك الأخير اترفض: {s.rejection}</p>}
+
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-ink-600">
           {s.price != null && <><Ltr>{fmtMoney(s.price)}</Ltr>{' '}</>}لمدة {monthsLabel(s.months)}

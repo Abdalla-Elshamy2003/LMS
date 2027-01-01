@@ -4,8 +4,9 @@ import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
 import { Modal, Tag } from '../../components/ui'
-import { fmtDay, monthsLabel, planLabel } from '../../lib/subscriptions'
-import { DataTable, Ltr, Notice, PendingButton } from '../_shared'
+import { fmtDay, planLabel } from '../../lib/subscriptions'
+import { ConfirmDialog, DataTable, Ltr } from '../_shared'
+import LengthSelect from './LengthSelect'
 import { subscriptionStatus } from './status'
 
 const EMPTY = { title: 'لسه مفيش مشتركين', hint: 'فعّل الطلبات من «طلبات الاشتراك» أو ادّي الطالب كود.' }
@@ -35,30 +36,21 @@ const COLUMNS = [
 /** Who is subscribed to a plan: renew a student by hand, or stop a running subscription. */
 export default function SubscribersModal({ plan, onClose }) {
   const subscribers = useResource(`/plans/${plan.id}/subscribers`)
-  const [busyId, setBusyId] = useState(null)
-  const act = useAction(async (row, request) => {
-    setBusyId(row.studentId)
-    try { return await request() } finally { setBusyId(null) }
-  }, { onSuccess: subscribers.reload })
-
-  const renew = (r) => {
-    const starts = r.status === 'ACTIVE' ? `هيبدأ من ${fmtDay(r.endsAt)}.` : 'هيبدأ من النهارده.'
-    if (!window.confirm(`تجديد ${r.studentName} ${monthsLabel(plan.months)}؟ ${starts}`)) return
-    act.run(r, () => api.post(`/plans/${plan.id}/students/${r.studentId}/renew`))
-  }
-  const cancel = (r) => {
-    if (!window.confirm(`إيقاف اشتراك ${r.studentName}؟ الكورسات هتتقفل عنده دلوقتي.`)) return
-    act.run(r, () => api.post(`/plan-subscriptions/${r.subscriptionId}/cancel`))
-  }
+  const [renewing, setRenewing] = useState(null)
+  const [stopping, setStopping] = useState(null)
+  const [months, setMonths] = useState(plan.months)
+  const close = () => { setRenewing(null); setStopping(null) }
+  const act = useAction((request) => request(), { onSuccess: () => { close(); subscribers.reload() } })
+  const renew = (r) => { act.clearError(); setMonths(plan.months); setRenewing(r) }
+  const cancel = (r) => { act.clearError(); setStopping(r) }
 
   const columns = [...COLUMNS, {
     key: 'actions', header: 'إجراءات', align: 'end',
     cell: (r) => (
       <div className="flex justify-end gap-2">
-        <PendingButton type="button" pending={busyId === r.studentId} disabled={act.pending} icon={RefreshCw}
-          onClick={() => renew(r)} className="btn-soft btn-sm" aria-label={`جدّد اشتراك ${r.studentName}`}>جدّد</PendingButton>
+        <button type="button" onClick={() => renew(r)} className="btn-soft btn-sm" aria-label={`جدّد اشتراك ${r.studentName}`}><RefreshCw size={14} aria-hidden="true" />جدّد</button>
         {r.status === 'ACTIVE' && (
-          <button type="button" disabled={act.pending} onClick={() => cancel(r)} className="btn-ghost btn-sm text-rose-700"
+          <button type="button" onClick={() => cancel(r)} className="btn-ghost btn-sm text-rose-700"
             aria-label={`إيقاف اشتراك ${r.studentName}`}><XCircle size={14} aria-hidden="true" />إيقاف</button>
         )}
       </div>
@@ -67,9 +59,21 @@ export default function SubscribersModal({ plan, onClose }) {
 
   return (
     <Modal open onClose={onClose} title={`المشتركين — ${planLabel(plan)}`} size="lg" icon={Users}>
-      <Notice tone="danger" className="mb-3">{act.error}</Notice>
       <DataTable caption={`مشتركين ${planLabel(plan)}`} columns={columns} rows={subscribers.data} rowKey={(r) => r.studentId}
         loading={subscribers.loading} error={subscribers.error} onRetry={subscribers.reload} empty={EMPTY} topic="students" maxHeight={null} dense />
+      {renewing && (
+        <ConfirmDialog title={`تجديد ${renewing.studentName}`} confirmLabel="جدّد الاشتراك" tone="brand" pending={act.pending} error={act.error}
+          onConfirm={() => act.run(() => api.post(`/plans/${plan.id}/students/${renewing.studentId}/renew`, { months }))} onClose={close}>
+          <LengthSelect plan={plan} value={months} onChange={setMonths} />
+          <p>{renewing.status === 'ACTIVE' ? `المدة الجديدة هتبدأ من ${fmtDay(renewing.endsAt)}.` : 'هيبدأ من النهارده.'}</p>
+        </ConfirmDialog>
+      )}
+      {stopping && (
+        <ConfirmDialog title={`توقف اشتراك ${stopping.studentName}؟`} confirmLabel="أوقف الاشتراك" pending={act.pending} error={act.error}
+          onConfirm={() => act.run(() => api.post(`/plan-subscriptions/${stopping.subscriptionId}/cancel`))} onClose={close}>
+          <p>كورسات الاشتراك هتتقفل عنده دلوقتي، إلا اللي مفتوحة له بباقة أو كود منفصل.</p>
+        </ConfirmDialog>
+      )}
     </Modal>
   )
 }
