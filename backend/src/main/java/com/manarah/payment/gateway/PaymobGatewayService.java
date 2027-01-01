@@ -61,7 +61,7 @@ public class PaymobGatewayService {
     private final String apiBaseUrl;
     private final String checkoutBaseUrl;
     private final String publicAppUrl;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient;
     private final ObjectMapper mapper = new ObjectMapper();
 
     public PaymobGatewayService(
@@ -82,6 +82,11 @@ public class PaymobGatewayService {
         this.apiBaseUrl = apiBaseUrl;
         this.checkoutBaseUrl = checkoutBaseUrl;
         this.publicAppUrl = publicAppUrl;
+        // A gateway that hangs must not hold the student's request (and its database connection) forever.
+        var http = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        http.setConnectTimeout(java.time.Duration.ofSeconds(10));
+        http.setReadTimeout(java.time.Duration.ofSeconds(25));
+        this.restClient = RestClient.builder().requestFactory(http).build();
     }
 
     /** False whenever any required credential is missing — callers must fall back to the
@@ -93,11 +98,13 @@ public class PaymobGatewayService {
 
     public record BillingData(String fullName, String email, String phone) {}
 
-    public record CheckoutSession(String checkoutUrl, Long paymobOrderId) {}
+    public record CheckoutSession(String checkoutUrl, String gatewayOrderId, java.time.Instant expiresAt) {}
+
+    private static final int CHECKOUT_SECONDS = 3600;
 
     /** Creates a Paymob payment intention for one course purchase and returns the hosted
      *  checkout URL to redirect the customer to. Empty when the gateway isn't configured, or on
-     *  any error talking to Paymob (logged, never thrown — checkout falls back to demo mode). */
+     *  any error talking to Paymob (logged; the caller tells the student to try again). */
     public Optional<CheckoutSession> createCheckout(String merchantOrderReference, BigDecimal amountEgp,
                                                      String courseTitle, BillingData billing) {
         if (!isEnabled()) return Optional.empty();
@@ -121,7 +128,7 @@ public class PaymobGatewayService {
                     "description", courseTitle, "quantity", 1)));
             body.put("billing_data", billingData);
             body.put("special_reference", merchantOrderReference);
-            body.put("expiration", 3600);
+            body.put("expiration", CHECKOUT_SECONDS);
             if (publicAppUrl != null && !publicAppUrl.isBlank()) {
                 body.put("notification_url", publicAppUrl + "/api/payments/paymob/webhook");
                 body.put("redirection_url", publicAppUrl + "/app/payment/return?ref=" + merchantOrderReference);
@@ -143,9 +150,13 @@ public class PaymobGatewayService {
                 log.warn("[PAYMOB] intention response is missing client_secret");
                 return Optional.empty();
             }
-            long orderId = node.path("intention_order_id").asLong(0);
+            String orderId = node.path("intention_order_id").asText("");
+            if (orderId.isBlank()) {
+                log.warn("[PAYMOB] intention response is missing intention_order_id: its payment could not be matched");
+                return Optional.empty();
+            }
             String url = checkoutBaseUrl + "?publicKey=" + publicKey + "&clientSecret=" + clientSecret;
-            return Optional.of(new CheckoutSession(url, orderId));
+            return Optional.of(new CheckoutSession(url, orderId, java.time.Instant.now().plusSeconds(CHECKOUT_SECONDS)));
         } catch (Exception e) {
             log.error("[PAYMOB] failed to create checkout for order '{}': {}", merchantOrderReference, e.getMessage());
             return Optional.empty();
@@ -160,7 +171,8 @@ public class PaymobGatewayService {
         if (!isEnabled() || receivedHmac == null || receivedHmac.isBlank()) return false;
         String concatenated = HMAC_FIELDS.stream().map(path -> valueAt(obj, path)).reduce("", String::concat);
         String computed = hmacSha512Hex(hmacSecret, concatenated);
-        return computed.equalsIgnoreCase(receivedHmac);
+        return java.security.MessageDigest.isEqual(computed.getBytes(StandardCharsets.US_ASCII),
+                receivedHmac.trim().toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
     }
 
     private static String valueAt(JsonNode root, String dottedPath) {

@@ -27,13 +27,16 @@ public class CourseCheckoutService {
     private final StudentRepository students;
     private final EnrollmentRepository enrollments;
     private final PaymobGatewayService gateway;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CourseCheckoutService.class);
     private final com.manarah.academy.AcademyAccess academyAccess;
+    private final jakarta.persistence.EntityManager em;
     @org.springframework.beans.factory.annotation.Value("${manarah.payment.sandbox-enabled:false}")
     private boolean sandboxEnabled;
 
     public CourseCheckoutService(CoursePurchaseOrderRepository orders, CourseRepository courses,
                                  StudentRepository students, EnrollmentRepository enrollments,
-                                 PaymobGatewayService gateway, com.manarah.academy.AcademyAccess academyAccess) {
+                                 PaymobGatewayService gateway, com.manarah.academy.AcademyAccess academyAccess, jakarta.persistence.EntityManager em) {
+        this.em = em;
         this.academyAccess = academyAccess;
         this.orders = orders; this.courses = courses; this.students = students; this.enrollments = enrollments;
         this.gateway = gateway;
@@ -50,8 +53,11 @@ public class CourseCheckoutService {
         if (actor.getRole() != Role.STUDENT) throw new ForbiddenException("شراء الكورسات متاح لحساب الطالب");
         var student = students.findByTenantIdAndUserId(actor.getTenantId(), actor.getId())
                 .orElseThrow(() -> new NotFoundException("لا يوجد ملف طالب مرتبط بالحساب"));
-        if (enrollments.existsByTenantIdAndStudentIdAndCourseId(actor.getTenantId(), student.getId(), req.courseId()))
-            throw new ConflictException("أنت ملتحق بهذا الكورس بالفعل");
+        // A course that ran out or is waiting for payment is exactly what is being paid for here.
+        String enrolled = enrollments.findByTenantIdAndStudentIdAndCourseId(actor.getTenantId(), student.getId(), req.courseId())
+                .map(Enrollment::getStatus).orElse("");
+        if (Set.of("ACTIVE", "COMPLETED").contains(enrolled)) throw new ConflictException("أنت ملتحق بهذا الكورس بالفعل");
+        if ("INACTIVE".equals(enrolled)) throw new ForbiddenException("المدرس قافل الكورس ده على حسابك. كلّمه الأول قبل ما تدفع.");
         return openOrder(actor.getTenantId(), actor.getId(), student.getId(),
                 student.getFullName(), actor.getUsername(), student.getPhone(), req.courseId());
     }
@@ -73,7 +79,13 @@ public class CourseCheckoutService {
         if (course.getFinalPrice() != null && course.getFinalPrice().signum() > 0 && !gateway.isEnabled() && !sandboxEnabled)
             throw new BadRequestException("الدفع الإلكتروني غير متاح حالياً. تواصل مع إدارة الأكاديمية للاشتراك.");
         var existing = orders.findFirstByTenantIdAndUserIdAndCourseIdAndStatusOrderByCreatedAtDesc(tenantId, userId, course.getId(), "PENDING");
-        if (existing.isPresent()) return view(existing.get());
+        BigDecimal amount = course.getFinalPrice() == null ? BigDecimal.ZERO : course.getFinalPrice();
+        if (existing.isPresent()) {
+            if (stillPayable(existing.get(), amount)) return view(existing.get());
+            // Its price or its payment page is out of date. Money that still arrives for it settles it all the same.
+            existing.get().setStatus("EXPIRED");
+            orders.save(existing.get());
+        }
 
         CoursePurchaseOrder order = new CoursePurchaseOrder();
         order.setTenantId(tenantId);
@@ -81,7 +93,7 @@ public class CourseCheckoutService {
         order.setStudentId(studentId);
         order.setCourseId(course.getId());
         order.setReference("MNR-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT));
-        order.setAmount(course.getFinalPrice() == null ? BigDecimal.ZERO : course.getFinalPrice());
+        order.setAmount(amount);
         orders.save(order);
 
         if (order.getAmount().compareTo(BigDecimal.ZERO) == 0) {
@@ -90,10 +102,20 @@ public class CourseCheckoutService {
         }
         if (gateway.isEnabled()) {
             var billing = new PaymobGatewayService.BillingData(buyerName, buyerEmail, buyerPhone);
-            gateway.createCheckout(order.getReference(), order.getAmount(), course.getTitle(), billing)
-                    .ifPresent(session -> { order.setCheckoutUrl(session.checkoutUrl()); orders.save(order); });
+            var session = gateway.createCheckout(order.getReference(), order.getAmount(), course.getTitle(), billing)
+                    .orElseThrow(() -> new BadRequestException("بوابة الدفع مش بترد دلوقتي. جرّب كمان شوية."));
+            order.setCheckoutUrl(session.checkoutUrl());
+            order.setCheckoutExpiresAt(session.expiresAt());
+            order.setGatewayOrderId(session.gatewayOrderId());
+            orders.save(order);
         }
         return view(order);
+    }
+
+    private boolean stillPayable(CoursePurchaseOrder order, BigDecimal amount) {
+        if (order.getAmount().compareTo(amount) != 0) return false;
+        return !gateway.isEnabled() || (order.getCheckoutUrl() != null && order.getCheckoutExpiresAt() != null
+                && order.getCheckoutExpiresAt().isAfter(Instant.now().plusSeconds(300)));
     }
 
     public OrderView get(UserPrincipal actor, String reference) { return view(access(actor, reference)); }
@@ -114,14 +136,26 @@ public class CourseCheckoutService {
         return view(order);
     }
 
-    /** Called only by {@code PaymobWebhookController} after HMAC verification — the sole path
-     *  that can mark a real-gateway order paid. Idempotent: a retried webhook for an
-     *  already-paid order is a silent no-op, and an unknown reference is ignored rather than
-     *  thrown, since Paymob will still expect a 200 either way. */
+    /**
+     * Called only by {@code PaymobWebhookController} after HMAC verification — the sole path that can mark a real-gateway
+     * order paid, and only for the order's exact amount. Idempotent: the order is locked, and a repeated callback for a
+     * paid one changes nothing. A callback that matches no order is logged for someone to look into, never applied.
+     */
     @Transactional
-    public void confirmPaid(String reference, String providerTransactionId) {
-        CoursePurchaseOrder order = orders.findByReference(reference).orElse(null);
-        if (order == null || "PAID".equals(order.getStatus())) return;
+    public void confirmPaid(String gatewayOrderId, String providerTransactionId, long amountCents, String currency) {
+        CoursePurchaseOrder order = gatewayOrderId.isBlank() ? null : orders.findByGatewayOrderId(gatewayOrderId)
+                .flatMap(o -> orders.lockById(o.getId())).orElse(null);
+        if (order == null) {
+            log.error("[PAYMOB] payment {} names gateway order {}, which is not ours", providerTransactionId, gatewayOrderId);
+            return;
+        }
+        em.refresh(order);
+        if ("PAID".equals(order.getStatus())) return;
+        if (order.getAmount().movePointRight(2).compareTo(BigDecimal.valueOf(amountCents)) != 0 || !order.getCurrency().equalsIgnoreCase(currency)) {
+            log.error("[PAYMOB] payment {} is {} {} but order {} is {} {}: not applied", providerTransactionId, amountCents, currency,
+                    order.getReference(), order.getAmount(), order.getCurrency());
+            return;
+        }
         TenantContext.set(order.getTenantId());
         try {
             complete(order, "GATEWAY", providerTransactionId);

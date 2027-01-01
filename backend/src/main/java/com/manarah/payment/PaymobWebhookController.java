@@ -34,21 +34,24 @@ public class PaymobWebhookController {
 
     @PostMapping("/webhook")
     public ResponseEntity<Void> webhook(@RequestParam(required = false) String hmac, @RequestBody JsonNode payload) {
-        try {
-            JsonNode obj = payload.path("obj");
-            String receivedHmac = (hmac != null && !hmac.isBlank()) ? hmac : payload.path("hmac").asText(null);
-            if (!gateway.verifyWebhookHmac(obj, receivedHmac)) {
-                log.warn("[PAYMOB WEBHOOK] HMAC verification failed or gateway not enabled — ignoring callback");
-                return ResponseEntity.ok().build();
+        JsonNode obj = payload.path("obj");
+        String receivedHmac = (hmac != null && !hmac.isBlank()) ? hmac : payload.path("hmac").asText(null);
+        if (!gateway.verifyWebhookHmac(obj, receivedHmac)) {
+            log.warn("[PAYMOB WEBHOOK] HMAC verification failed or gateway not enabled — ignoring callback");
+            return ResponseEntity.ok().build();
+        }
+        // Only fields the signature covers are used: merchant_order_id isn't one of them, order.id is.
+        boolean settled = obj.path("success").asBoolean(false) && !obj.path("pending").asBoolean(false)
+                && !obj.path("is_refunded").asBoolean(false) && !obj.path("is_voided").asBoolean(false);
+        if (settled) {
+            try {
+                checkout.confirmPaid(obj.path("order").path("id").asText(""), obj.path("id").asText(""),
+                        obj.path("amount_cents").asLong(-1), obj.path("currency").asText(""));
+            } catch (RuntimeException e) {
+                // Not recorded: answer with an error so the gateway sends it again, instead of losing a real payment.
+                log.error("[PAYMOB WEBHOOK] failed to record payment for gateway order {}", obj.path("order").path("id").asText(""), e);
+                return ResponseEntity.internalServerError().build();
             }
-            boolean success = obj.path("success").asBoolean(false);
-            String merchantOrderId = obj.path("order").path("merchant_order_id").asText(null);
-            String transactionId = obj.path("id").asText(null);
-            if (success && merchantOrderId != null && !merchantOrderId.isBlank()) {
-                checkout.confirmPaid(merchantOrderId, transactionId);
-            }
-        } catch (Exception e) {
-            log.error("[PAYMOB WEBHOOK] failed to process callback: {}", e.getMessage());
         }
         return ResponseEntity.ok().build();
     }
