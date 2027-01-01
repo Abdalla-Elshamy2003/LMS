@@ -59,6 +59,7 @@ const PaymentReturn = lazy(() => import('./pages/PaymentReturn'))
 const GateLog = lazy(() => import('./pages/GateLog'))
 const CardScanner = lazy(() => import('./pages/CardScanner'))
 const CardPrint = lazy(() => import('./pages/CardPrint'))
+const Places = lazy(() => import('./pages/Places'))
 const Reports = lazy(() => import('./pages/Reports'))
 const SubscriptionPlansPage = lazy(() => import('./pages/SubscriptionPlansPage'))
 const AssistantDesk = lazy(() => import('./pages/AssistantDesk'))
@@ -153,6 +154,7 @@ export default function App() {
         <Route path="gate-log" element={<GateLog />} />
         <Route path="card-scanner" element={<CardScanner />} />
         <Route path="cards" element={<CardPrint />} />
+        <Route path="places" element={<Places />} />
         <Route path="reports" element={<Reports />} />
         <Route path="subscriptions" element={<SubscriptionPlansPage />} />
         <Route path="exams" element={<Exams />} />

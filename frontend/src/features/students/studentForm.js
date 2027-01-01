@@ -1,14 +1,9 @@
-const DIGITS = { '٠': 0, '١': 1, '٢': 2, '٣': 3, '٤': 4, '٥': 5, '٦': 6, '٧': 7, '٨': 8, '٩': 9 }
-const latin = (text) => text.trim().replace(/[٠-٩]/g, (d) => DIGITS[d])
+import { EMAIL_RE, phoneProblem } from '../auth/rules.js'
 
-/** Why a phone would be refused, or undefined. Mirrors the server: 7 to 15 digits, with spaces, dashes, brackets and a +. */
-export function phoneError(raw) {
-  const phone = latin(raw || '')
-  if (!phone) return undefined
-  if (!/^\+?[0-9 ()-]+$/.test(phone)) return 'رقم التليفون لازم يكون أرقام بس'
-  const digits = phone.replace(/\D/g, '').length
-  return digits < 7 || digits > 15 ? 'رقم التليفون من ٧ لحد ١٥ رقم' : undefined
-}
+const latin = (text) => text.trim().replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660)
+
+/** Why an optional phone would be refused, or undefined. */
+export const phoneError = (raw) => (raw?.trim() && phoneProblem(raw)) || undefined
 
 const clean = (errors) => Object.fromEntries(Object.entries(errors).filter(([, message]) => message))
 
@@ -46,7 +41,7 @@ export function guardianErrors(form) {
   return clean({
     fullName: form.fullName.trim() ? '' : 'اكتب اسم ولي الأمر',
     phone: phoneError(form.phone) || (!form.phone.trim() && !form.email.trim() ? 'اكتب التليفون أو الإيميل عشان نقدر نوصله' : ''),
-    email: form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? 'الإيميل مش مكتوب صح' : '',
+    email: form.email.trim() && !EMAIL_RE.test(form.email.trim()) ? 'الإيميل مش مكتوب صح' : '',
   })
 }
 

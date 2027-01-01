@@ -1,6 +1,6 @@
 import {
   Award, BarChart3, Bell, BookMarked, BookOpen, Building2, CalendarCheck, CalendarDays, ClipboardCheck, ClipboardList, CreditCard, DoorOpen,
-  FileQuestion, GraduationCap, HeartHandshake, Inbox, Layers, LayoutDashboard, LogOut, Megaphone, MessagesSquare,
+  FileQuestion, GraduationCap, HeartHandshake, Inbox, Layers, LayoutDashboard, LogOut, MapPin, Megaphone, MessagesSquare,
   Banknote, Receipt, ScanLine, ShieldCheck, SlidersHorizontal, Trophy, UserCog, UserRound, UserX, Users, Wallet,
 } from 'lucide-react'
 import { ADMIN_ROLES } from '../../lib/roles'
@@ -46,6 +46,7 @@ const ITEMS = {
   gateLog: { group: 'people', description: 'سجل دخول وخروج الطلاب بالكارت.', to: '/app/gate-log', label: 'الدخول والخروج', icon: DoorOpen, roles: [...ADMIN_ROLES, 'TEACHER', 'ASSISTANT'] },
   cardScanner: { group: 'people', description: 'اقرأ كارت الطالب بالكاميرا.', to: '/app/card-scanner', label: 'قارئ الكارتات', icon: ScanLine, roles: [...ADMIN_ROLES, 'TEACHER', 'ASSISTANT'] },
   cards: { group: 'people', description: 'إصدار كارتات الطلاب وربطها.', to: '/app/cards', label: 'إصدار الكارتات', icon: CreditCard, roles: ADMIN_ROLES },
+  places: { group: 'people', description: 'فروع الأكاديمية وقاعات كل فرع وسعتها.', to: '/app/places', label: 'الفروع والقاعات', icon: MapPin, roles: ADMIN_ROLES },
   reports: { group: 'assessment', description: 'تقارير الأداء جاهزة للطباعة.', to: '/app/reports', label: 'التقارير الدورية', icon: BarChart3, roles: [...ADMIN_ROLES, 'TEACHER', 'ASSISTANT', 'STUDENT', 'PARENT'] },
   subscriptions: { group: 'money', description: 'أسعار الاشتراك وأكواد الدفع.', to: '/app/subscriptions', label: 'أسعار الاشتراك', icon: Wallet, roles: [...ADMIN_ROLES, 'TEACHER', 'ASSISTANT'] },
   attendance: { group: 'people', description: 'سجل الحضور والغياب في كل حصة.', to: '/app/attendance', label: 'الحضور', icon: CalendarCheck, roles: [...ADMIN_ROLES, 'TEACHER', 'ASSISTANT', 'STUDENT'] },
@@ -74,7 +75,7 @@ const LAYOUTS = {
     { id: 'platform', title: 'السناتر والأدمنز', items: ['centers', 'admins'] },
     { id: 'academic', title: 'الإدارة الأكاديمية', items: ['academy', 'subscriptions', 'bundles', 'students', 'staff', 'courses', 'learning', 'schedule'] },
     { id: 'assessment', title: 'المحتوى والتقييم', items: ['exams', 'homework', 'certificates', 'leaderboard'] },
-    { id: 'operations', title: 'العمليات', items: ['attendance', 'gateLog', 'cardScanner', 'cards'] },
+    { id: 'operations', title: 'العمليات', items: ['attendance', 'gateLog', 'cardScanner', 'cards', 'places'] },
     { id: 'communication', title: 'التواصل والتسويق', items: ['notifications', 'support', 'community', 'campaigns', 'leads'] },
     { id: 'finance', title: 'المالية', items: ['payments'] },
     { id: 'system', title: 'النظام', items: ['rules', 'audit'] },
