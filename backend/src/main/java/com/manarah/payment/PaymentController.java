@@ -48,7 +48,7 @@ public class PaymentController {
     }
 
     @PostMapping("/run-reminders")
-    public int runReminders() {
+    public ReminderRun runReminders() {
         return service.runReminders();
     }
 }

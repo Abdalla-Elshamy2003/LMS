@@ -22,6 +22,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.Map;
 
 @Service
 public class PaymentService {
@@ -31,9 +33,14 @@ public class PaymentService {
     private final PaymentRepository payments;
     private final StudentRepository students;
     private final ApplicationEventPublisher events;
+    private final com.manarah.course.repo.CourseRepository courses;
+    private final com.manarah.notification.repo.NotificationRuleRepository rules;
 
     public PaymentService(InvoiceRepository invoices, InstallmentRepository installments, PaymentRepository payments,
-                          StudentRepository students, ApplicationEventPublisher events) {
+                          StudentRepository students, ApplicationEventPublisher events, com.manarah.course.repo.CourseRepository courses,
+                          com.manarah.notification.repo.NotificationRuleRepository rules) {
+        this.courses = courses;
+        this.rules = rules;
         this.invoices = invoices;
         this.installments = installments;
         this.payments = payments;
@@ -43,7 +50,7 @@ public class PaymentService {
 
     public List<InvoiceView> list() {
         Long tenantId = TenantContext.require();
-        return invoices.findByTenantId(tenantId).stream().map(this::toInvoiceView).toList();
+        return invoices.views(tenantId);
     }
 
     public List<InvoiceView> byStudent(Long studentId) {
@@ -76,13 +83,17 @@ public class PaymentService {
     public InvoiceDetail createInvoice(CreateInvoiceRequest req) {
         Long tenantId = TenantContext.require();
         students.findByTenantIdAndId(tenantId, req.studentId()).orElseThrow(() -> NotFoundException.of("الطالب", req.studentId()));
+        if (req.courseId() != null) courses.findByTenantIdAndId(tenantId, req.courseId()).orElseThrow(() -> NotFoundException.of("الكورس", req.courseId()));
         BigDecimal total = positive(req.totalAmount(), "إجمالي الفاتورة");
         BigDecimal discount = req.discount() != null ? req.discount() : BigDecimal.ZERO;
-        if (discount.signum() < 0 || discount.compareTo(total) > 0) throw new BadRequestException("الخصم من صفر لحد إجمالي الفاتورة");
+        if (discount.signum() < 0 || discount.compareTo(total) >= 0) throw new BadRequestException("الخصم لازم يكون أقل من إجمالي الفاتورة");
         BigDecimal net = total.subtract(discount);
         if (req.installments() != null && !req.installments().isEmpty()) {
             BigDecimal sum = BigDecimal.ZERO;
-            for (InstallmentInput in : req.installments()) sum = sum.add(positive(in.amount(), "قيمة القسط"));
+            for (InstallmentInput in : req.installments()) {
+                sum = sum.add(positive(in.amount(), "قيمة القسط"));
+                if (in.dueDate() == null) throw new BadRequestException("اختار ميعاد كل قسط");
+            }
             if (sum.compareTo(net) != 0) throw new BadRequestException("مجموع الأقساط (" + sum.toPlainString() + ") لازم يساوي المطلوب بعد الخصم (" + net.toPlainString() + ")");
         }
         Invoice inv = new Invoice();
@@ -126,7 +137,7 @@ public class PaymentService {
     @Transactional
     public InvoiceDetail recordPayment(UserPrincipal actor, RecordPaymentRequest req) {
         Long tenantId = TenantContext.require();
-        Invoice inv = invoices.findByTenantIdAndId(tenantId, req.invoiceId())
+        Invoice inv = invoices.lock(tenantId, req.invoiceId())
                 .orElseThrow(() -> NotFoundException.of("الفاتورة", req.invoiceId()));
         BigDecimal amount = positive(req.amount(), "المبلغ");
         BigDecimal remaining = inv.remaining();
@@ -140,6 +151,8 @@ public class PaymentService {
                     .filter(i -> i.getInvoiceId().equals(inv.getId()))
                     .orElseThrow(() -> new BadRequestException("القسط ده مش تبع الفاتورة دي"));
             if ("PAID".equals(settled.getStatus())) throw new ConflictException("القسط ده متدفع قبل كده");
+            if (amount.compareTo(settled.getAmount().min(remaining)) < 0)
+                throw new BadRequestException("المبلغ أقل من قيمة القسط (" + settled.getAmount().toPlainString() + "). سجّله من غير ما تختار قسط.");
         }
         Payment p = new Payment();
         p.setTenantId(tenantId);
@@ -159,31 +172,56 @@ public class PaymentService {
         inv.setPaidAmount(inv.getPaidAmount().add(amount));
         inv.setStatus(resolveStatus(inv));
         invoices.save(inv);
+        settleInstallments(inv);
 
         events.publishEvent(new DomainEvents.PaymentRecorded(tenantId, inv.getStudentId(), inv.getId(), amount));
         return detail(inv.getId());
     }
 
-    /** Scans the tenant's pending installments; marks overdue and raises due reminders (§27). */
-    @Transactional
-    public int runReminders() {
-        Long tenantId = TenantContext.require();
-        LocalDate horizon = LocalDate.now().plusDays(7);
-        int count = 0;
-        for (Installment inst : installments.findByTenantIdAndStatus(tenantId, "PENDING")) {
-            if (inst.getDueDate() == null) continue;
-            if (inst.getDueDate().isBefore(LocalDate.now())) {
-                inst.setStatus("OVERDUE");
-                installments.save(inst);
-            }
-            if (!inst.getDueDate().isAfter(horizon)) {
-                invoices.findByTenantIdAndId(tenantId, inst.getInvoiceId()).ifPresent(inv ->
-                        events.publishEvent(new DomainEvents.InstallmentDue(tenantId, inv.getStudentId(),
-                                inst.getId(), inst.getAmount(), inst.getDueDate().toString())));
-                count++;
-            }
+    /** Money not tied to an installment covers them in order: each one is paid once the payments reach it. */
+    private void settleInstallments(Invoice inv) {
+        List<Installment> all = installments.findByTenantIdAndInvoiceIdOrderBySeq(inv.getTenantId(), inv.getId());
+        boolean settledInFull = "PAID".equals(inv.getStatus());
+        BigDecimal spare = all.stream().filter(i -> "PAID".equals(i.getStatus())).map(Installment::getAmount)
+                .reduce(inv.getPaidAmount(), BigDecimal::subtract);
+        for (Installment i : all) {
+            if ("PAID".equals(i.getStatus())) continue;
+            if (!settledInFull && spare.compareTo(i.getAmount()) < 0) return;
+            spare = spare.subtract(i.getAmount());
+            i.setStatus("PAID");
+            i.setPaidAt(Instant.now());
+            installments.save(i);
         }
-        return count;
+    }
+
+    private static final java.time.Duration REMIND_AGAIN_AFTER = java.time.Duration.ofDays(3);
+
+    /**
+     * Reminds families of unpaid installments that are late or due within a week (§27), each at most once every few days
+     * however often this is pressed. Late ones keep being reminded until they are paid.
+     */
+    @Transactional
+    public ReminderRun runReminders() {
+        Long tenantId = TenantContext.require();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Africa/Cairo"));
+        Instant now = Instant.now();
+        boolean ruleActive = !rules.findByTenantIdAndTriggerTypeAndActiveTrue(tenantId, "INSTALLMENT_DUE").isEmpty();
+        List<Installment> due = installments.findByTenantIdAndStatusInAndDueDateLessThanEqual(tenantId, List.of("PENDING", "OVERDUE"), today.plusDays(7));
+        Map<Long, Invoice> invoiceOf = invoices.findAllById(due.stream().map(Installment::getInvoiceId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Invoice::getId, i -> i));
+        int sent = 0, skipped = 0;
+        for (Installment inst : due) {
+            Invoice inv = invoiceOf.get(inst.getInvoiceId());
+            if (inv == null || "PAID".equals(inv.getStatus()) || "REFUNDED".equals(inv.getStatus())) continue;
+            if (inst.getDueDate().isBefore(today)) inst.setStatus("OVERDUE");
+            if (!ruleActive) continue;
+            if (inst.getLastRemindedAt() != null && inst.getLastRemindedAt().plus(REMIND_AGAIN_AFTER).isAfter(now)) { skipped++; continue; }
+            inst.setLastRemindedAt(now);
+            events.publishEvent(new DomainEvents.InstallmentDue(tenantId, inv.getStudentId(), inst.getId(), inst.getAmount(), inst.getDueDate().toString()));
+            sent++;
+        }
+        installments.saveAll(due);
+        return new ReminderRun(sent, skipped, ruleActive);
     }
 
     private String resolveStatus(Invoice inv) {
