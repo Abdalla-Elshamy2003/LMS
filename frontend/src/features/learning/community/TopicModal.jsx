@@ -4,6 +4,7 @@ import api from '../../../lib/api'
 import { useAction, useResource } from '../../../hooks/useResource'
 import { EmptyState, ErrorState, Modal, SkeletonList } from '../../../components/ui'
 import { timeAgo } from '../../../lib/format'
+import { ConfirmDelete } from '../../course/CourseModals'
 import { FormError, MessageBubble, ReplyBox } from '../thread/Thread'
 import LikeButton from './LikeButton'
 
@@ -22,10 +23,13 @@ export default function TopicModal({ id, userId, role, onClose, onChanged, onDel
   const like = useAction(() => api.post(`/forum/topics/${id}/like`), {
     onSuccess: (topic) => { detail.setData((d) => ({ ...d, topic })); onChanged() },
   })
-  const removeTopic = useAction(() => api.delete(`/forum/topics/${id}`), { onSuccess: () => onDeleted?.() })
-  const removeReply = useAction((replyId) => api.delete(`/forum/topics/${id}/replies/${replyId}`), {
-    onSuccess: async () => { await detail.reload(); onChanged() },
-  })
+  // `{ replyId }` for a reply, `{}` for the whole topic.
+  const [removing, setRemoving] = useState(null)
+  const remove = async () => {
+    await api.delete(removing.replyId ? `/forum/topics/${id}/replies/${removing.replyId}` : `/forum/topics/${id}`)
+    if (!removing.replyId) return onDeleted?.()
+    setRemoving(null); await detail.reload(); onChanged()
+  }
   const data = detail.data
 
   return (
@@ -45,8 +49,8 @@ export default function TopicModal({ id, userId, role, onClose, onChanged, onDel
             <div className="mt-3 flex items-center justify-between gap-3">
               <LikeButton liked={data.topic.likedByMe} count={data.topic.likeCount} onToggle={like.run} suffix=" إعجاب" />
               {canDelete(data.topic.authorUserId) && (
-                <button type="button" disabled={removeTopic.pending} className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-700"
-                  onClick={() => { if (window.confirm('تمسح الموضوع ده بكل الردود اللي عليه؟')) removeTopic.run() }}>
+                <button type="button" className="inline-flex min-h-[44px] items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-700"
+                  onClick={() => setRemoving({})}>
                   <Trash2 size={14} /> مسح الموضوع
                 </button>
               )}
@@ -62,9 +66,9 @@ export default function TopicModal({ id, userId, role, onClose, onChanged, onDel
                     <MessageBubble mine={r.authorUserId === userId} author={r.authorName} at={r.createdAt}>{r.body}</MessageBubble>
                     {canDelete(r.authorUserId) && (
                       <li className={`-mt-2 flex ${r.authorUserId === userId ? 'justify-start' : 'justify-end'}`}>
-                        <button type="button" aria-label={`مسح رد ${r.authorName}`} disabled={removeReply.pending}
-                          className="flex items-center gap-1 text-[11px] font-bold text-ink-400 hover:text-rose-600"
-                          onClick={() => { if (window.confirm('تمسح الرد ده؟')) removeReply.run(r.id) }}>
+                        <button type="button" aria-label={`مسح رد ${r.authorName}`}
+                          className="flex min-h-[44px] items-center gap-1 text-[11px] font-bold text-ink-400 hover:text-rose-600"
+                          onClick={() => setRemoving({ replyId: r.id })}>
                           <Trash2 size={12} /> مسح
                         </button>
                       </li>
@@ -74,7 +78,9 @@ export default function TopicModal({ id, userId, role, onClose, onChanged, onDel
               </ul>
             )}
 
-          <FormError>{send.error || like.error || removeTopic.error || removeReply.error}</FormError>
+          <FormError>{send.error || like.error}</FormError>
+          {removing && <ConfirmDelete title={removing.replyId ? 'مسح الرد' : 'مسح الموضوع'} onClose={() => setRemoving(null)} onConfirm={remove}
+            warning={removing.replyId ? 'الرد هيتمسح من الموضوع. مش هينفع ترجّعه.' : 'الموضوع هيتمسح بكل الردود اللي عليه. مش هينفع ترجّعه.'} />}
         </div>
       )}
     </Modal>
