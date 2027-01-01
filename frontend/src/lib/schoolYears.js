@@ -54,6 +54,12 @@ export const sameYear = (a, b) => { const k = yearKey(a); return !!k && k === ye
 /** "للصف الثاني الثانوي" / "لـتانية ثانوي": "for <year>" the way it's written in Arabic. */
 export const forYear = (y) => (y.startsWith('ال') ? `لل${y.slice(2)}` : `لـ${y}`)
 
+/** The school year a date falls in, «٢٠٢٦ / ٢٠٢٧». A new one is announced from August. */
+export function academicYear(date = new Date()) {
+  const start = date.getMonth() >= 7 ? date.getFullYear() : date.getFullYear() - 1
+  return [start, start + 1].map((y) => y.toLocaleString('ar-EG', { useGrouping: false })).join(' / ')
+}
+
 /** One entry per distinct year, keeping the first spelling seen. */
 export function distinctYears(list) {
   const seen = new Map()

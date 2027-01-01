@@ -1,7 +1,7 @@
 import { SITE } from '../../../lib/seo'
 
-/** Example cards shown only when the teacher switched on demo content; marked «نموذج تجريبي» with illustrative prices. */
-export const SAMPLE_COURSES = [
+/** Maths example cards, shown only when a maths teacher switched on demo content; marked «نموذج تجريبي» with illustrative prices. */
+const SAMPLE_COURSES = [
   { id: 'demo-1', title: 'أسّس صح.. وانطلق بثقة', grade: 'الصف الأول الثانوي', description: 'الجبر وحساب المثلثات، من المفهوم الأول لحد حل المسألة بنفسك.', price: 300, discountPercent: 30, finalPrice: 210 },
   { id: 'demo-2', title: 'فكّ شفرة الرياضيات', grade: 'الصف الثاني الثانوي', description: 'نفهم العلاقات والدوال ونربط الأفكار بتدريبات متدرجة.', price: 350, discountPercent: 0, finalPrice: 350 },
   { id: 'demo-3', title: 'كل مسألة ليها مفتاح', grade: 'الصف الثالث الثانوي', description: 'التفاضل والتكامل بشكل منظّم، مع مراجعة على أهم الأفكار.', price: 400, discountPercent: 0, finalPrice: 400 },
@@ -10,11 +10,26 @@ export const SAMPLE_COURSES = [
   { id: 'demo-6', title: 'أدواتك في الجبر والهندسة', grade: 'الصف الثالث الإعدادي', description: 'مراجعة شاملة تجمع كل أدوات السنة في مكان واحد.', price: 290, discountPercent: 15, finalPrice: 247 },
 ]
 
+/** The same for any other subject: nothing in them belongs to one. */
+const GENERAL_COURSES = [
+  { id: 'demo-1', title: 'أسّس صح.. وانطلق بثقة', grade: 'الصف الأول الثانوي', description: 'المنهج من المفهوم الأول، لحد ما تجاوب بنفسك.', price: 300, discountPercent: 30, finalPrice: 210 },
+  { id: 'demo-2', title: 'المنهج خطوة بخطوة', grade: 'الصف الثاني الثانوي', description: 'نفهم الدروس ونربطها ببعض بتدريبات متدرجة.', price: 350, discountPercent: 0, finalPrice: 350 },
+  { id: 'demo-3', title: 'مراجعة ليلة الامتحان', grade: 'الصف الثالث الثانوي', description: 'أهم الأفكار والأسئلة في مراجعة واحدة منظّمة.', price: 400, discountPercent: 0, finalPrice: 400 },
+]
+export const sampleCourses = (theme) => (theme === 'math' ? SAMPLE_COURSES : GENERAL_COURSES)
+
 export const DEMO_LESSONS = [
   { title: 'الدالة مش مجرد قانون', tag: 'جبر', formula: 'ƒ(𝑥) = 2𝑥 + 3', text: 'الدالة زي ماكينة: بتدخل لها قيمة، فتطلع لك قيمة جديدة حسب قاعدة ثابتة. لو س = ٢، يبقى د(٢) = ٢ × ٢ + ٣ = ٧. جرّب بنفسك لما س = ٥!', answer: 'الإجابة: د(٥) = ١٣' },
   { title: 'المثلث بيحكيلك إيه؟', tag: 'هندسة', formula: 'a² + b² = c²', text: 'في المثلث القائم: مربع الوتر يساوي مجموع مربعي الضلعين الآخرين. لو الضلعان ٣ و٤، مربع الوتر = ٩ + ١٦ = ٢٥، يعني الوتر = ٥.', answer: 'جرّب: لو الضلعان ٦ و٨، الوتر = ١٠' },
   { title: 'أول خطوة في التفاضل', tag: 'تفاضل', formula: 'd/d𝑥 (𝑥²) = 2𝑥', text: 'المشتقة بتوصف معدل تغيّر الدالة. في د(س) = س²، المشتقة = ٢س. عند س = ٣، ميل المماس يساوي ٦.', answer: 'فكرة الدرس: المشتقة تربط الدالة بمعدل تغيّرها.' },
 ]
+
+const GENERAL_LESSON = {
+  title: 'معاينة درس', tag: 'نموذج', formula: 'افهم ← جرّب ← راجع',
+  text: 'هنا بتشوف فكرة قصيرة من شرح المستر قبل ما تشترك. الدروس والفيديوهات الفعلية بتظهر في الكورس نفسه.',
+}
+/** What opens from a sample card's preview. */
+export const sampleLesson = (theme, index) => (theme === 'math' ? DEMO_LESSONS[index % DEMO_LESSONS.length] : GENERAL_LESSON)
 
 /** Default cover art, cycled by position for anything published without its own image. */
 export const DEFAULT_COVERS = ['/images/course-1.jpg', '/images/course-2.jpg', '/images/course-3.jpg', '/images/course-4.jpg', '/images/course-5.jpg', '/images/course-6.jpg']
@@ -36,7 +51,7 @@ export const faqFor = (name) => [
 ]
 
 export const aboutPoints = (subjectTheme) => [
-  subjectTheme === 'history' ? 'نفهم الحدث والخريطة قبل ما نحفظ المعلومة' : 'نبسّط الفكرة قبل ما نحفظ القانون',
+  subjectTheme === 'history' ? 'نفهم الحدث والخريطة قبل ما نحفظ المعلومة' : subjectTheme === 'math' || subjectTheme === 'physics' ? 'نبسّط الفكرة قبل ما نحفظ القانون' : 'نبسّط الفكرة قبل ما نحفظها',
   'نحل مع بعض، وبعدها تجرّب بنفسك',
   'نربط الدروس ببعض في كل مراجعة',
 ]
