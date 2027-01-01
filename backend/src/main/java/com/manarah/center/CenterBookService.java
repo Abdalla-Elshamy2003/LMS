@@ -30,6 +30,7 @@ public class CenterBookService {
     private final CenterCodes codes;
     private final com.manarah.audit.AuditService audit;
     private final CenterQueries queries;
+    @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
 
     public CenterBookService(CenterScope scope, CenterService center, CenterBookRepository books, CenterBookReservationRepository reservations,
                              CenterStudentRepository students, CenterGroupRepository groups, CenterCodes codes,
@@ -139,7 +140,11 @@ public class CenterBookService {
         return deliver(actor, reservations.findByTenantIdAndId(tenantId, id).orElseThrow(() -> NotFoundException.of("الحجز", id)));
     }
 
+    /** Holds the reservation and re-reads it: the desk handing a book over and the student cancelling can meet here. */
+    private void hold(CenterBookReservation r) { em.refresh(r, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE); }
+
     private ReservationView deliver(UserPrincipal actor, CenterBookReservation r) {
+        hold(r);
         if (DELIVERED.equals(r.getStatus())) throw new ConflictException("الحجز ده اتسلم قبل كده");
         if (CANCELLED.equals(r.getStatus())) throw new ConflictException("الحجز ده اتلغى");
         r.setStatus(DELIVERED);
@@ -153,12 +158,18 @@ public class CenterBookService {
     public ReservationView cancel(UserPrincipal actor, Long id) {
         Long tenantId = scope.require(actor).getTenantId();
         CenterBookReservation r = reservations.findByTenantIdAndId(tenantId, id).orElseThrow(() -> NotFoundException.of("الحجز", id));
+        release(r);
+        audit.record(actor, "CENTER_BOOK_RESERVATION_CANCELLED", "CenterBookReservation", r.getId(), RESERVED, CANCELLED);
+        return lookup(tenantId).view(r);
+    }
+
+    /** Cancels a reservation that is still open; the copy goes back to the stock. */
+    void release(CenterBookReservation r) {
+        hold(r);
         if (!RESERVED.equals(r.getStatus())) throw new ConflictException("الحجز ده مش مفتوح");
         r.setStatus(CANCELLED);
         r.setCancelledAt(Instant.now());
         reservations.save(r);
-        audit.record(actor, "CENTER_BOOK_RESERVATION_CANCELLED", "CenterBookReservation", r.getId(), RESERVED, CANCELLED);
-        return lookup(tenantId).view(r);
     }
 
     // ---- Shared with the student's card page ----------------------------------------------------------------------

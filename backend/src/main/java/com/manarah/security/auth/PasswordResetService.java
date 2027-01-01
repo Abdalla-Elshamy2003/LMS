@@ -58,11 +58,14 @@ public class PasswordResetService {
     private final Map<String, ExternalMessageSender> senders;
     private final com.manarah.audit.AuditService audit;
     private final String appUrl;
+    private final org.springframework.core.task.TaskExecutor background;
 
     public PasswordResetService(UserRepository users, PasswordResetTokenRepository tokens,
                                 PasswordEncoder passwords, List<ExternalMessageSender> senderList,
                                 com.manarah.audit.AuditService audit,
-                                @Value("${manarah.public-app-url:}") String appUrl) {
+                                @Value("${manarah.public-app-url:}") String appUrl,
+                                @org.springframework.beans.factory.annotation.Qualifier("applicationTaskExecutor") org.springframework.core.task.TaskExecutor background) {
+        this.background = background;
         this.audit = audit;
         this.users = users;
         this.tokens = tokens;
@@ -80,6 +83,9 @@ public class PasswordResetService {
     /**
      * Always succeeds from the caller's point of view — see {@link #GENERIC}.
      *
+     * <p>Making the link and sending it happen after the answer, so how long the answer takes does not tell a stranger
+     * whether the account exists either.
+     *
      * <p>Deliberately not {@code @Transactional}: sending the message means an SMTP handshake that
      * can take seconds, and holding a write
      * transaction open across that call would let one slow mail server stall every other write in
@@ -96,8 +102,17 @@ public class PasswordResetService {
         User user = found.stream().filter(u -> u.getPrimaryUserId() == null && "ACTIVE".equals(u.getStatus()))
                 .max(java.util.Comparator.comparing(User::getLastLoginAt, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())))
                 .orElse(null);
-        if (user == null) return new GenericResult(GENERIC);
+        if (user != null) background.execute(() -> {
+            try {
+                sendLink(user);
+            } catch (RuntimeException e) {
+                log.error("[PASSWORD RESET] could not send a link to user {}", user.getId(), e);
+            }
+        });
+        return new GenericResult(GENERIC);
+    }
 
+    private void sendLink(User user) {
         // Any link issued earlier dies the moment a new one is asked for, so a forwarded old
         // message cannot be used after the fact.
         var previous = tokens.findByUserIdAndUsedAtIsNull(user.getId());
@@ -122,7 +137,6 @@ public class PasswordResetService {
             row.setChannel(channel);
             tokens.save(row);
         }
-        return new GenericResult(GENERIC);
     }
 
     @Transactional

@@ -31,7 +31,7 @@ public class JobLock {
             }
             return true;
         } catch (SQLException e) {
-            log.warn("job_lock outcome=error key={} cause={}", key, e.toString());
+            log.error("job_lock outcome=error key={}", key, e);
             return false;
         }
     }

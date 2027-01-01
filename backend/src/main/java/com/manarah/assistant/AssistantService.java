@@ -4,6 +4,7 @@ import com.manarah.attendance.domain.AttendanceRecord;
 import com.manarah.attendance.domain.ClassSession;
 import com.manarah.attendance.repo.AttendanceRecordRepository;
 import com.manarah.attendance.repo.ClassSessionRepository;
+import com.manarah.academy.TeacherAcademyRepository;
 import com.manarah.academy.TeacherScope;
 import com.manarah.common.exception.ApiExceptions.BadRequestException;
 import com.manarah.common.exception.ApiExceptions.ForbiddenException;
@@ -51,14 +52,16 @@ public class AssistantService {
     private final ClassSessionRepository sessions;
     private final AttendanceRecordRepository attendance;
     private final TeacherScope teacherScope;
+    private final TeacherAcademyRepository academies;
 
     public AssistantService(AssistantTaskRepository tasks, StudentNoteRepository notes, UserRepository users,
                             StudentRepository students, CourseRepository courses, SubmissionRepository submissions,
                             StudentExamRepository studentExams, SupportCaseRepository supportCases,
-                            ClassSessionRepository sessions, AttendanceRecordRepository attendance, TeacherScope teacherScope) {
+                            ClassSessionRepository sessions, AttendanceRecordRepository attendance, TeacherScope teacherScope, TeacherAcademyRepository academies) {
         this.tasks = tasks; this.notes = notes; this.users = users; this.students = students; this.courses = courses;
         this.submissions = submissions; this.studentExams = studentExams; this.supportCases = supportCases;
         this.sessions = sessions; this.attendance = attendance; this.teacherScope = teacherScope;
+        this.academies = academies;
     }
 
     public record TaskRequest(String title, String details, String priority, LocalDate dueDate, Long studentId,
@@ -78,8 +81,9 @@ public class AssistantService {
 
     public List<TaskView> tasks(UserPrincipal actor) {
         Names names = new Names(actor.getTenantId());
+        boolean shared = sharesTenant(actor);
         return tasks.findByTenantIdOrderByCreatedAtDesc(actor.getTenantId()).stream()
-                .filter(t -> canSee(actor, t)).map(t -> view(t, names)).toList();
+                .filter(t -> canSee(actor, t, shared)).map(t -> view(t, names)).toList();
     }
 
     @Transactional
@@ -113,7 +117,7 @@ public class AssistantService {
     @Transactional
     public TaskView setTaskStatus(UserPrincipal actor, Long id, StatusRequest req) {
         AssistantTask t = tasks.findByTenantIdAndId(actor.getTenantId(), id).orElseThrow(() -> NotFoundException.of("المهمة", id));
-        if (!canSee(actor, t)) throw new ForbiddenException("هذه المهمة مكلَّف بها مساعد آخر");
+        if (!canSee(actor, t, sharesTenant(actor))) throw new ForbiddenException("هذه المهمة مش من مهامك");
         String status = req.status();
         if (status == null || !TASK_STATUSES.contains(status)) throw new BadRequestException("حالة المهمة غير مدعومة");
         // Picking up an unassigned task claims it, so two assistants don't both think it is theirs.
@@ -133,10 +137,21 @@ public class AssistantService {
     public void deleteTask(UserPrincipal actor, Long id) {
         AssistantTask t = tasks.findByTenantIdAndId(actor.getTenantId(), id).orElseThrow(() -> NotFoundException.of("المهمة", id));
         if (actor.getRole() == Role.ASSISTANT) throw new ForbiddenException("حذف المهام للمدرس فقط");
+        if (!canSee(actor, t, sharesTenant(actor))) throw new ForbiddenException("هذه المهمة مش من مهامك");
         tasks.delete(t);
     }
 
-    private boolean canSee(UserPrincipal actor, AssistantTask t) {
+    /** Head office's own space holds several teachers; a teacher's academy holds one, and its desk is all theirs. */
+    private boolean sharesTenant(UserPrincipal actor) {
+        return actor.getRole() == Role.TEACHER && academies.findByTenantId(actor.getTenantId()).isEmpty();
+    }
+
+    private boolean canSee(UserPrincipal actor, StudentNote n, boolean shared) {
+        return !shared || Objects.equals(n.getAuthorId(), actor.getId());
+    }
+
+    private boolean canSee(UserPrincipal actor, AssistantTask t, boolean shared) {
+        if (shared) return Objects.equals(t.getCreatedBy(), actor.getId());
         return actor.getRole() != Role.ASSISTANT || t.getAssignedTo() == null || Objects.equals(t.getAssignedTo(), actor.getId());
     }
 
@@ -160,7 +175,8 @@ public class AssistantService {
             found = notes.findByTenantIdAndStatusOrderByCreatedAtDesc(tenantId, "OPEN");
         }
         Names names = new Names(tenantId);
-        return found.stream().filter(n -> !openOnly || "OPEN".equals(n.getStatus())).map(n -> view(n, names)).toList();
+        boolean shared = sharesTenant(actor);
+        return found.stream().filter(n -> canSee(actor, n, shared)).filter(n -> !openOnly || "OPEN".equals(n.getStatus())).map(n -> view(n, names)).toList();
     }
 
     @Transactional
@@ -181,6 +197,7 @@ public class AssistantService {
     @Transactional
     public NoteView setNoteStatus(UserPrincipal actor, Long id, StatusRequest req) {
         StudentNote n = notes.findByTenantIdAndId(actor.getTenantId(), id).orElseThrow(() -> NotFoundException.of("الملاحظة", id));
+        if (!canSee(actor, n, sharesTenant(actor))) throw new ForbiddenException("الملاحظة دي كتبها مدرس تاني");
         if (req.status() == null || !NOTE_STATUSES.contains(req.status())) throw new BadRequestException("حالة الملاحظة غير مدعومة");
         n.setStatus(req.status());
         n.setResolvedAt("RESOLVED".equals(req.status()) ? Instant.now() : null);
@@ -191,7 +208,7 @@ public class AssistantService {
     @Transactional
     public void deleteNote(UserPrincipal actor, Long id) {
         StudentNote n = notes.findByTenantIdAndId(actor.getTenantId(), id).orElseThrow(() -> NotFoundException.of("الملاحظة", id));
-        if (actor.getRole() == Role.ASSISTANT && !Objects.equals(n.getAuthorId(), actor.getId()))
+        if (!canSee(actor, n, actor.getRole() == Role.ASSISTANT || sharesTenant(actor)))
             throw new ForbiddenException("يحذف الملاحظة المدرس أو كاتبها");
         notes.delete(n);
     }
@@ -209,13 +226,14 @@ public class AssistantService {
         Names names = new Names(tenantId);
         LocalDate today = today();
 
+        boolean shared = sharesTenant(actor);
         long homework = submissions.countByTenantIdAndStatusIn(tenantId, List.of("SUBMITTED", "LATE"));
         long exams = studentExams.countByTenantIdAndStatus(tenantId, "SUBMITTED");
         Long teacherId = teacherScope.teacherIdFor(actor);
         long support = teacherId == null ? 0 : supportCases.countByTenantIdAndAssignedTeacherIdAndStatusIn(tenantId, teacherId, List.of("OPEN", "IN_PROGRESS"));
 
         List<AssistantTask> open = tasks.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
-                .filter(t -> canSee(actor, t)).filter(t -> !"DONE".equals(t.getStatus())).toList();
+                .filter(t -> canSee(actor, t, shared)).filter(t -> !"DONE".equals(t.getStatus())).toList();
         List<TaskView> topTasks = open.stream()
                 .sorted(Comparator.comparing((AssistantTask t) -> !"HIGH".equals(t.getPriority()))
                         .thenComparing(t -> t.getDueDate() == null ? LocalDate.MAX : t.getDueDate()))
@@ -223,7 +241,7 @@ public class AssistantService {
         long overdue = open.stream().filter(t -> t.getDueDate() != null && t.getDueDate().isBefore(today)).count();
 
         List<StudentNote> dueNotes = notes.findByTenantIdAndStatusOrderByCreatedAtDesc(tenantId, "OPEN").stream()
-                .filter(n -> n.getFollowUpOn() != null && !n.getFollowUpOn().isAfter(today))
+                .filter(n -> canSee(actor, n, shared)).filter(n -> n.getFollowUpOn() != null && !n.getFollowUpOn().isAfter(today))
                 .sorted(Comparator.comparing(StudentNote::getFollowUpOn)).toList();
         List<NoteView> followUps = dueNotes.stream().limit(8).map(n -> view(n, names)).toList();
 

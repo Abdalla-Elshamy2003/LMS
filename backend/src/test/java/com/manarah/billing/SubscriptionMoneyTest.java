@@ -374,5 +374,17 @@ class SubscriptionMoneyTest {
         assertThat(done.path("invoice").path("remaining").decimalValue()).isEqualByComparingTo("0");
         assertThat(done.path("installments").findValuesAsText("status")).containsOnly("PAID");
         assertThat(done.path("payments")).hasSize(1);
+
+        // The same part payment sent twice (a retry) is one payment; one with its own transfer number is another.
+        long other = ok(post("/api/payments/invoices"), admin, Map.of("studentId", studentId, "title", "كتب", "totalAmount", 500)).path("invoice").path("id").asLong();
+        assertThat(send(post("/api/payments/record"), admin, Map.of("invoiceId", other, "amount", 100)).status()).isEqualTo(200);
+        assertThat(send(post("/api/payments/record"), admin, Map.of("invoiceId", other, "amount", 100)).status()).isEqualTo(409);
+        assertThat(send(post("/api/payments/record"), admin, Map.of("invoiceId", other, "amount", 100, "reference", "T-2")).status()).isEqualTo(200);
+        assertThat(ok(get("/api/payments/invoices/" + other), admin, null).path("invoice").path("paidAmount").decimalValue()).isEqualByComparingTo("200");
+
+        // A certificate for the same course and grade is issued once.
+        long course = db.queryForObject("select min(course_id) from enrollments where student_id = ? and status = 'ACTIVE'", Long.class, studentId);
+        assertThat(send(post("/api/certificates/issue"), admin, Map.of("studentId", studentId, "courseId", course, "grade", "امتياز خاص")).status()).isEqualTo(200);
+        assertThat(send(post("/api/certificates/issue"), admin, Map.of("studentId", studentId, "courseId", course, "grade", "امتياز خاص")).status()).isEqualTo(409);
     }
 }

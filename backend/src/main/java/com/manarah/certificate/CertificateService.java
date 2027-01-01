@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 
 @Service
@@ -62,14 +61,20 @@ public class CertificateService {
                 : courses.findByTenantIdAndId(tenantId, courseId).map(c -> c.getTitle())
                         .orElseThrow(() -> NotFoundException.of("الكورس", courseId));
         // A course certificate says the student finished that course: never for one they never joined.
-        if (courseId != null && enrollments != null && !enrollments.existsByTenantIdAndStudentIdAndCourseId(tenantId, studentId, courseId))
+        // A request still waiting for payment is not joining; a subscription that ended after the course was finished is.
+        if (courseId != null && enrollments != null && enrollments.findByTenantIdAndStudentIdAndCourseId(tenantId, studentId, courseId)
+                .filter(e -> !com.manarah.enrollment.CourseRequests.WAITING.equals(e.getStatus())).isEmpty())
             throw new com.manarah.common.exception.ApiExceptions.BadRequestException("الطالب مش مشترك في الكورس ده — اختار كورس من كورساته أو اعمل شهادة عامة");
 
+        String mark = grade == null || grade.isBlank() ? null : grade.trim();
+        if (courseId != null && certificates.findByTenantIdAndStudentId(tenantId, studentId).stream()
+                .anyMatch(x -> courseId.equals(x.getCourseId()) && java.util.Objects.equals(mark, x.getGrade())))
+            throw new com.manarah.common.exception.ApiExceptions.ConflictException("الطالب معاه الشهادة دي بالفعل — هتلاقيها في قايمة شهاداته");
         Certificate cert = new Certificate();
         cert.setTenantId(tenantId);
         cert.setStudentId(studentId);
         cert.setCourseId(courseId);
-        cert.setGrade(grade == null || grade.isBlank() ? null : grade.trim());
+        cert.setGrade(mark);
         // Placeholder for the initial insert; the real serial is derived from the DB-assigned id
         // right after, which is race-free by construction — see the comment below.
         cert.setSerial("PENDING-" + java.util.UUID.randomUUID());
@@ -79,7 +84,7 @@ public class CertificateService {
         // Now that the row has a real auto-increment id, derive the serial from it instead of
         // count()+1: two concurrent issuances can never be assigned the same id, so this needs
         // no locking or retry, unlike a count-based sequence would.
-        cert.setSerial("MNR-%d-T%d-%06d".formatted(Instant.now().atZone(ZoneOffset.UTC).getYear(), tenantId, cert.getId()));
+        cert.setSerial("MNR-%d-T%d-%06d".formatted(Instant.now().atZone(java.time.ZoneId.of("Africa/Cairo")).getYear(), tenantId, cert.getId()));
         certificates.save(cert);
 
         return new CertificateView(cert.getId(), studentId, student.getFullName(), courseId, courseTitle,

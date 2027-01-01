@@ -217,6 +217,23 @@ class CenterWorkflowTest {
         login("nour.center", "NewCenter123!");
     }
 
+    /** A mark made by mistake and undone leaves no lesson behind for the others to have missed. */
+    @Test void undoingTheOnlyMarkOfADayRemovesItsSession() throws Exception {
+        String admin = login("admin@manarah.io", "manarah123");
+        call(post("/api/admin/centers"), admin, Map.of("name", "سنتر الغلطة", "username", "undo.center", "password", "CenterPass123!"), 200);
+        String center = login("undo.center", "CenterPass123!");
+        long teacher = call(post("/api/center/teachers"), center, Map.of("name", "مستر", "subject", "كيمياء", "centerPercent", 20), 200).path("id").asLong();
+        long group = call(post("/api/center/groups"), center, Map.of("teacherId", teacher, "days", List.of(1), "startTime", "16:00",
+                "endTime", "18:00", "sessionPrice", 60), 200).path("id").asLong();
+        JsonNode students = call(post("/api/center/students"), center, Map.of("groupId", group, "students", List.of(Map.of("name", "أول"), Map.of("name", "تاني"))), 200);
+        long first = call(post("/api/center/scan"), center, Map.of("code", students.get(0).path("code").asText()), 200).path("attendanceId").asLong();
+        long second = call(post("/api/center/scan"), center, Map.of("code", students.get(1).path("code").asText()), 200).path("attendanceId").asLong();
+        call(delete("/api/center/attendance/" + first), center, null, 200);
+        assertThat(call(get("/api/center/attendance?groupId=" + group), center, null, 200).path("pastSessions")).hasSize(1);
+        call(delete("/api/center/attendance/" + second), center, null, 200);
+        assertThat(call(get("/api/center/attendance?groupId=" + group), center, null, 200).path("pastSessions")).isEmpty();
+    }
+
     /** Behind the proxy a browser POST from the site's own https address is "cross-origin" to the backend; it must pass. */
     @Test void theSitesOwnAddressMaySignInFromTheBrowser() throws Exception {
         String body = json.writeValueAsString(Map.of("email", "admin@manarah.io", "password", "manarah123"));

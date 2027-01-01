@@ -245,7 +245,17 @@ public class InvoiceService {
         if (!PaymentInvoice.EXPIRED.equals(inv.getStatus())) throw new BadRequestException("كود فوري لسه شغال");
         PlanSubscription sub = subs.findById(inv.getPlanSubscriptionId()).orElseThrow();
         if (!PlanSubscription.PENDING.equals(sub.getStatus())) throw new ConflictException("طلب الاشتراك ده مبقاش مستني دفع — اعمل فاتورة جديدة");
-        issueFawryCode(inv, students.findById(inv.getStudentId()).orElseThrow());
+        Student seat = students.findById(inv.getStudentId()).orElseThrow();
+        SubscriptionPlan plan = plans.findById(sub.getPlanId()).orElseThrow();
+        SubscriptionPlan.Option option = plan.option(inv.getMonths()).orElseThrow(() ->
+                new ConflictException("المدة دي مبقتش متاحة عند المدرس — اعمل فاتورة جديدة بالمدة اللي تناسبك"));
+        PaymentMethod method = methods.findByCode(FAWRY).filter(this::available)
+                .orElseThrow(() -> new BadRequestException("الدفع بفوري مش متاح دلوقتي — اختار طريقة تانية"));
+        BigDecimal fee = method.getFeePercent() == null ? BigDecimal.ZERO : method.getFeePercent();
+        // A price or fee that changed since means a new invoice at today's price, as when making one.
+        if (inv.getBaseAmount().compareTo(option.price().setScale(2, RoundingMode.HALF_UP)) != 0 || inv.getFeePercent().compareTo(fee) != 0)
+            return view(open(sub, plan, seat, option, method));
+        issueFawryCode(inv, seat);
         return view(inv);
     }
 

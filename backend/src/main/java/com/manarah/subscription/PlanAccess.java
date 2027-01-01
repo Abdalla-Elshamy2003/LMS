@@ -64,11 +64,15 @@ public class PlanAccess {
     private final PaymentInvoiceRepository invoices;
     private final PaymentSubmissionRepository payments;
     private final EntityManager em;
+    private final org.springframework.transaction.support.TransactionTemplate tx;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PlanAccess.class);
 
     public PlanAccess(SubscriptionPlanRepository plans, PlanSubscriptionRepository subs, PlanEnrollmentRepository planEnrollments,
                       EnrollmentRepository enrollments, CourseRepository courses, TeacherAcademyRepository academies,
                       StudentRepository students, NotificationService notifications, CourseAccess access,
-                      PaymentInvoiceRepository invoices, PaymentSubmissionRepository payments, EntityManager em) {
+                      PaymentInvoiceRepository invoices, PaymentSubmissionRepository payments, EntityManager em,
+                      org.springframework.transaction.support.TransactionTemplate tx) {
+        this.tx = tx;
         this.plans = plans; this.subs = subs; this.planEnrollments = planEnrollments; this.enrollments = enrollments;
         this.courses = courses; this.academies = academies; this.students = students; this.notifications = notifications;
         this.access = access; this.invoices = invoices; this.payments = payments; this.em = em;
@@ -319,25 +323,37 @@ public class PlanAccess {
 
     // ---- Periods running out (see PlanExpiryJob) -----------------------------------------------------------------
 
-    /** Ends every period that ran out by {@code now} and locks what it opened. Returns how many ended. */
-    @Transactional
+    /**
+     * Ends every period that ran out by {@code now} and locks what it opened. Returns how many ended. Each period is a
+     * transaction of its own: one that fails is logged and tried again next time, and the rest still end.
+     */
     public int expire(Instant now) {
         int ended = 0;
-        for (PlanSubscription s : subs.endingBy(now)) {
-            lock(s);
-            if (!ACTIVE.equals(s.getStatus()) || s.getEndsAt().isAfter(now)) continue;
-            s.setStatus(ENDED);
-            s.setEndedAt(now);
-            subs.save(s);
-            ended++;
-            var plan = plans.findById(s.getPlanId()).orElse(null);
-            if (plan == null) continue;
-            close(plan, s.getStudentId(), now);
-            if (!running(plan.getId(), s.getStudentId(), now))
-                tellStudent(s, "اشتراك " + label(plan) + " خلص", "خلص يوم " + DAY.format(s.getEndsAt())
-                        + ". جدّده من «مدفوعاتي» عشان الكورسات تتفتح تاني.");
+        for (Long id : subs.endingBy(now).stream().map(PlanSubscription::getId).toList()) {
+            try {
+                if (Boolean.TRUE.equals(tx.execute(x -> expireOne(id, now)))) ended++;
+            } catch (RuntimeException e) {
+                log.error("plan_expiry outcome=error subscription={}", id, e);
+            }
         }
         return ended;
+    }
+
+    private boolean expireOne(Long id, Instant now) {
+        PlanSubscription s = subs.findById(id).orElse(null);
+        if (s == null) return false;
+        lock(s);
+        if (!ACTIVE.equals(s.getStatus()) || s.getEndsAt().isAfter(now)) return false;
+        s.setStatus(ENDED);
+        s.setEndedAt(now);
+        subs.save(s);
+        var plan = plans.findById(s.getPlanId()).orElse(null);
+        if (plan == null) return true;
+        close(plan, s.getStudentId(), now);
+        if (!running(plan.getId(), s.getStudentId(), now))
+            tellStudent(s, "اشتراك " + label(plan) + " خلص", "خلص يوم " + DAY.format(s.getEndsAt())
+                    + ". جدّده من «مدفوعاتي» عشان الكورسات تتفتح تاني.");
+        return true;
     }
 
     /** Tells students once, a few days ahead, that a period ends — unless they already renewed. */

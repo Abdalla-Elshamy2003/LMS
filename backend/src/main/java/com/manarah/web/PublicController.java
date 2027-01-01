@@ -92,9 +92,9 @@ public class PublicController {
         }).toList();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", teacher.getId()); result.put("name", teacher.getFullName()); result.put("title", nn(teacher.getTitle(), "مدرس"));
-        result.put("subjects", nn(teacher.getSubjects(), "")); result.put("bio", nn(teacher.getBio(), "خبرة واسعة في التدريس وشرح مبسّط."));
+        result.put("subjects", nn(teacher.getSubjects(), "")); result.put("bio", nn(teacher.getBio(), ""));
         result.put("photoUrl", nn(teacher.getPhotoUrl(), "")); result.put("schedule", nn(teacher.getSchedule(), ""));
-        result.put("courseCount", taught.size()); result.put("studentCount", courseList.stream().mapToLong(item -> ((Number)item.get("students")).longValue()).sum());
+        result.put("courseCount", taught.size()); result.put("studentCount", enrollments.countStudentsIn(teacher.getTenantId(), taught.stream().map(Course::getId).toList()));
         result.put("courses", courseList);
         return result;
     }
@@ -164,7 +164,7 @@ public class PublicController {
 
         List<Map<String, Object>> teacherList = staff.stream().map(u -> Map.<String, Object>of(
                 "id", u.getId(), "name", u.getFullName(), "title", nn(u.getTitle(), "مدرس"), "subjects", nn(u.getSubjects(), ""),
-                "bio", nn(u.getBio(), "خبرة واسعة في التدريس وشرح مبسّط يوصل المعلومة."), "photoUrl", nn(u.getPhotoUrl(), ""),
+                "bio", nn(u.getBio(), ""), "photoUrl", nn(u.getPhotoUrl(), ""),
                 "courses", taught.getOrDefault(u.getId(), 0L))).toList();
         List<Map<String, Object>> courseList = open.stream().map(c -> {
             Map<String, Object> item = new LinkedHashMap<>();

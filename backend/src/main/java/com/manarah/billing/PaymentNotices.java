@@ -25,7 +25,7 @@ public class PaymentNotices {
 
     /** Every owner and branch admin of the head office that runs this teacher's space. */
     public void headOffice(Long teacherTenantId, String title, String body) {
-        Long headOffice = academies.findByTenantId(teacherTenantId).map(TeacherAcademy::getManagerTenantId).orElse(null);
+        Long headOffice = academies.findByTenantId(teacherTenantId).map(TeacherAcademy::getManagerTenantId).orElse(teacherTenantId);
         if (headOffice == null) return;
         for (Role role : List.of(Role.SUPER_ADMIN, Role.BRANCH_ADMIN))
             users.findByTenantIdAndRole(headOffice, role).forEach(u -> notifications.notify(headOffice,

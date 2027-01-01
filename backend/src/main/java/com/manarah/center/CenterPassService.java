@@ -95,10 +95,7 @@ public class CenterPassService {
         CenterBookReservation r = reservations.findByTenantIdAndCode(s.getTenantId(), CenterCodes.normalizeReservation(rawCode))
                 .filter(x -> x.getStudentId().equals(s.getId()))
                 .orElseThrow(() -> new NotFoundException("الحجز ده مش موجود"));
-        if (!CenterBookReservation.RESERVED.equals(r.getStatus())) throw new ConflictException("الحجز ده مش مفتوح");
-        r.setStatus(CenterBookReservation.CANCELLED);
-        r.setCancelledAt(Instant.now());
-        reservations.save(r);
+        bookService.release(r);
     }
 
     private CenterStudent student(String token) {

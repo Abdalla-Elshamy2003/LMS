@@ -116,6 +116,14 @@ class LinkedStudentAccountsTest {
         call(put("/api/academies/" + physics.academyId() + "/students/" + physicsStudentId), physics.token(),
                 Map.of("courseIds", List.of(physicsFree), "password", "NewTeacherPass1!"), 400);
 
+        // Nor may the teacher the account was made with: its password opens the other teachers too.
+        long ownerRow = 0;
+        for (var s : call(get("/api/students"), arabic.token(), null, 200).path("content"))
+            if (EMAIL.equals(s.path("email").asText())) ownerRow = s.path("id").asLong();
+        call(put("/api/academies/" + arabic.academyId() + "/students/" + ownerRow), arabic.token(),
+                Map.of("courseIds", List.of(arabicFree), "password", "NewTeacherPass1!"), 400);
+        login(EMAIL, PASSWORD);
+
         // One QR: the pass on the phone is the same with every teacher, and each scan records with the scanner.
         String pass = call(get("/api/gate/my-pass"), inPhysics, null, 200).path("token").asText();
         assertThat(call(get("/api/gate/my-pass"), inArabic, null, 200).path("token").asText()).isEqualTo(pass);

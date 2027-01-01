@@ -33,7 +33,7 @@ public class PlanExpiryJob {
             int ended = access.expire(now), reminded = access.remind(now);
             if (ended + reminded > 0) log.info("plan_expiry ended={} reminded={}", ended, reminded);
         } catch (RuntimeException e) {
-            log.warn("plan_expiry outcome=error cause={}", e.toString());
+            log.error("plan_expiry outcome=error cause={}", e.toString(), e);
         }
     }
 }

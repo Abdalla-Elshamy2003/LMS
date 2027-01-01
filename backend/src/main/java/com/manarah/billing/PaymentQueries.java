@@ -35,7 +35,10 @@ class PaymentQueries {
             SELECT p.id, p.status, p.method_code, p.amount, p.reference, p.sender, p.receipt_type IS NOT NULL AS has_receipt, p.note,
                    CAST(p.created_at AS timestamptz) AS created, CAST(p.reviewed_at AS timestamptz) AS reviewed, p.plan_subscription_id,
                    p.student_id, st.full_name, o.email, st.phone, a.name AS teacher, pl.year_label, pl.subject,
-                   COALESCE(NULLIF(i.months, 0), NULLIF(s.months, 0), pl.months, 0) AS months, s.status AS sub_status, i.number, i.fee_amount
+                   COALESCE(NULLIF(i.months, 0), NULLIF(s.months, 0), pl.months, 0) AS months, s.status AS sub_status, i.number, i.fee_amount,
+                   (SELECT COALESCE(pi.number, CAST(d.id AS text)) FROM payment_submissions d LEFT JOIN payment_invoices pi ON pi.id = d.invoice_id
+                    WHERE p.reference <> '' AND d.reference = p.reference AND d.method_code = p.method_code AND d.id <> p.id
+                      AND d.status <> 'REJECTED' ORDER BY d.id LIMIT 1) AS reused_on
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -93,7 +96,7 @@ class PaymentQueries {
                 at(rs, "reviewed"), rs.getLong("plan_subscription_id"), rs.getLong("student_id"),
                 rs.getString("full_name") == null ? "طالب" : rs.getString("full_name"), text(rs, "email"), text(rs, "phone"), text(rs, "teacher"),
                 year == null ? "" : PlanAccess.label(year, subject), rs.getInt("months"), text(rs, "sub_status"), text(rs, "number"),
-                rs.getBigDecimal("fee_amount"));
+                rs.getBigDecimal("fee_amount"), rs.getString("reused_on"));
     }
 
     private static String text(ResultSet rs, String column) throws SQLException {

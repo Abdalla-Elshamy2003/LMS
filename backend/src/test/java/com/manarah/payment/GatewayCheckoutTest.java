@@ -91,6 +91,42 @@ class GatewayCheckoutTest {
         assertThat(buy().status()).isEqualTo(409);
     }
 
+    String enrolled() { return db.queryForObject("select status from enrollments where course_id = ?", String.class, course); }
+
+    @Test void moneyGivenBackClosesTheCourseAndPartOfItDoesNot() throws Exception {
+        String reference = reference(), gatewayOrder = "" + seq.get();
+        callback(gatewayOrder, 15000, Map.of());
+        assertThat(enrolled()).isEqualTo("ACTIVE");
+        // Part of the money, or the refund of a payment that is not the one that bought it: still theirs.
+        callback(gatewayOrder, 15000, Map.of("is_refunded", true, "refunded_amount_cents", 5000));
+        callback(gatewayOrder, 15000, Map.of("is_refunded", true, "id", 10));
+        assertThat(status(reference)).isEqualTo("PAID");
+        assertThat(enrolled()).isEqualTo("ACTIVE");
+        callback(gatewayOrder, 15000, Map.of("is_refunded", true, "refunded_amount_cents", 15000));
+        assertThat(status(reference)).isEqualTo("REFUNDED");
+        assertThat(enrolled()).isEqualTo("EXPIRED");
+        // The refund's own successful transaction, and the callback sent again, do not open it.
+        callback(gatewayOrder, 15000, Map.of("id", 11));
+        callback(gatewayOrder, 15000, Map.of());
+        assertThat(enrolled()).isEqualTo("EXPIRED");
+        assertThat(db.queryForObject("select count(*) from notifications where title = 'فلوس كورس اتردت'", Long.class)).isPositive();
+        assertThat(buy().status()).isEqualTo(200);
+    }
+
+    @Test void payingTwiceForOneCourseIsReported() throws Exception {
+        reference();
+        String firstOrder = "" + seq.get();
+        db.update("update course_purchase_orders set checkout_expires_at = now() where course_id = ?", course);
+        reference();
+        String secondOrder = "" + seq.get();
+        callback(firstOrder, 15000, Map.of());
+        callback(secondOrder, 15000, Map.of("id", 12));
+        assertThat(db.queryForObject("select count(*) from notifications where title = 'كورس اتدفع مرتين'", Long.class)).isPositive();
+        // Giving one of the two back leaves the course open: the other still paid for it.
+        callback(secondOrder, 15000, Map.of("id", 12, "is_refunded", true));
+        assertThat(enrolled()).isEqualTo("ACTIVE");
+    }
+
     @Test void aStalePageIsReplacedAndItsLateMoneyStillCounts() throws Exception {
         String first = reference(), firstOrder = "" + seq.get();
         assertThat(reference()).isEqualTo(first);

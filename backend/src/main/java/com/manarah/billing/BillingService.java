@@ -129,7 +129,8 @@ public class BillingService {
     public record SubmissionView(Long id, String status, String method, BigDecimal amount, String reference, String sender,
                                  boolean hasReceipt, String note, Instant createdAt, Instant reviewedAt, Long subscriptionId,
                                  Long studentId, String studentName, String email, String phone, String teacher, String plan,
-                                 int months, String subscriptionStatus, String invoiceNumber, BigDecimal feeAmount) {}
+                                 int months, String subscriptionStatus, String invoiceNumber, BigDecimal feeAmount,
+                                 /* The other payment that gave the same transfer number, or null. */ String referenceUsedOn) {}
 
     @Transactional
     public SubmissionView submit(UserPrincipal actor, Long subscriptionId, String methodCode, String reference, String sender,

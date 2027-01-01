@@ -168,6 +168,11 @@ public class LinkedStudentAccounts {
                 .anyMatch(u -> !u.getTenantId().equals(exceptTenantId) && usable(u));
     }
 
+    /** Whether {@code owner}'s password opens a seat with any other teacher, including a seat that is blocked or paused today. */
+    public boolean hasSeatsElsewhere(User owner, Long exceptTenantId) {
+        return users.findByPrimaryUserId(owner.getId()).stream().anyMatch(u -> !u.getTenantId().equals(exceptTenantId));
+    }
+
     private boolean usable(User row) {
         if (!"ACTIVE".equals(row.getStatus())) return false;
         // A teacher head office deleted is gone from the student's teachers too.

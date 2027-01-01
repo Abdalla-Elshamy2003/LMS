@@ -154,6 +154,14 @@ public class PaymentService {
             if (amount.compareTo(settled.getAmount().min(remaining)) < 0)
                 throw new BadRequestException("المبلغ أقل من قيمة القسط (" + settled.getAmount().toPlainString() + "). سجّله من غير ما تختار قسط.");
         }
+        // The invoice is held, so a request sent twice (a retry after a dropped connection) arrives here second.
+        String reference = req.reference() == null ? "" : req.reference().trim();
+        if (payments.findByTenantIdAndInvoiceIdAndPaidAtAfter(tenantId, inv.getId(), Instant.now().minus(SAME_PAYMENT_WITHIN)).stream()
+                .anyMatch(x -> x.getAmount().compareTo(amount) == 0 && x.getMethod().equals(method)
+                        && java.util.Objects.equals(x.getRecordedBy(), actor.getId())
+                        && java.util.Objects.equals(x.getInstallmentId(), req.installmentId())
+                        && reference.equals(x.getReference() == null ? "" : x.getReference())))
+            throw new ConflictException("نفس الدفعة اتسجلت من لحظات. لو دي دفعة تانية فعلاً، استنى دقيقة أو اكتب رقم عملية مختلف.");
         Payment p = new Payment();
         p.setTenantId(tenantId);
         p.setInvoiceId(req.invoiceId());
@@ -194,6 +202,7 @@ public class PaymentService {
         }
     }
 
+    private static final java.time.Duration SAME_PAYMENT_WITHIN = java.time.Duration.ofMinutes(1);
     private static final java.time.Duration REMIND_AGAIN_AFTER = java.time.Duration.ofDays(3);
 
     /**

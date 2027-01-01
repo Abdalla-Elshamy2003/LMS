@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,13 +31,16 @@ public class CourseCheckoutService {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CourseCheckoutService.class);
     private final com.manarah.academy.AcademyAccess academyAccess;
     private final jakarta.persistence.EntityManager em;
+    private final com.manarah.enrollment.CourseAccess courseAccess;
+    private final com.manarah.billing.PaymentNotices notices;
     @org.springframework.beans.factory.annotation.Value("${manarah.payment.sandbox-enabled:false}")
     private boolean sandboxEnabled;
 
     public CourseCheckoutService(CoursePurchaseOrderRepository orders, CourseRepository courses,
                                  StudentRepository students, EnrollmentRepository enrollments,
-                                 PaymobGatewayService gateway, com.manarah.academy.AcademyAccess academyAccess, jakarta.persistence.EntityManager em) {
-        this.em = em;
+                                 PaymobGatewayService gateway, com.manarah.academy.AcademyAccess academyAccess, jakarta.persistence.EntityManager em,
+                                 com.manarah.enrollment.CourseAccess courseAccess, com.manarah.billing.PaymentNotices notices) {
+        this.em = em; this.courseAccess = courseAccess; this.notices = notices;
         this.academyAccess = academyAccess;
         this.orders = orders; this.courses = courses; this.students = students; this.enrollments = enrollments;
         this.gateway = gateway;
@@ -150,18 +154,66 @@ public class CourseCheckoutService {
             return;
         }
         em.refresh(order);
-        if ("PAID".equals(order.getStatus())) return;
+        // A refund is itself a successful transaction on the same order: it must not open the course again.
+        if ("PAID".equals(order.getStatus()) || REFUNDED.equals(order.getStatus())) return;
         if (order.getAmount().movePointRight(2).compareTo(BigDecimal.valueOf(amountCents)) != 0 || !order.getCurrency().equalsIgnoreCase(currency)) {
             log.error("[PAYMOB] payment {} is {} {} but order {} is {} {}: not applied", providerTransactionId, amountCents, currency,
                     order.getReference(), order.getAmount(), order.getCurrency());
             return;
         }
+        boolean boughtBefore = orders.existsByStudentIdAndCourseIdAndStatus(order.getStudentId(), order.getCourseId(), "PAID");
         TenantContext.set(order.getTenantId());
         try {
             complete(order, "GATEWAY", providerTransactionId);
+            if (boughtBefore) notices.headOffice(order.getTenantId(), "كورس اتدفع مرتين",
+                    describe(order) + " اتدفع بالكارت مرة تانية وهو مدفوع قبل كده. راجع العملية " + providerTransactionId + " مع بوابة الدفع ورجّع الزيادة.");
         } finally {
             TenantContext.clear();
         }
+    }
+
+    private static final String REFUNDED = "REFUNDED";
+
+    /**
+     * Called only by {@code PaymobWebhookController} after HMAC verification, when a payment was refunded or voided. The
+     * whole amount back ends the purchase and closes the course unless something else covers it; part of it only tells
+     * head office, whose decision it is. {@code refundedCents} is -1 when the gateway did not say, meaning all of it.
+     */
+    @Transactional
+    public void refunded(String gatewayOrderId, String providerTransactionId, long refundedCents) {
+        CoursePurchaseOrder order = gatewayOrderId.isBlank() ? null : orders.findByGatewayOrderId(gatewayOrderId)
+                .flatMap(o -> orders.lockById(o.getId())).orElse(null);
+        if (order == null) {
+            log.error("[PAYMOB] refund {} names gateway order {}, which is not ours", providerTransactionId, gatewayOrderId);
+            return;
+        }
+        em.refresh(order);
+        // Only the payment that bought the course closes it: a declined or second payment given back changes nothing here.
+        if (!"PAID".equals(order.getStatus()) || !Objects.equals(order.getProviderReference(), providerTransactionId)) {
+            log.warn("[PAYMOB] refund {} changes nothing on order {} ({})", providerTransactionId, order.getReference(), order.getStatus());
+            return;
+        }
+        TenantContext.set(order.getTenantId());
+        try {
+            if (refundedCents >= 0 && order.getAmount().movePointRight(2).compareTo(BigDecimal.valueOf(refundedCents)) > 0) {
+                notices.headOffice(order.getTenantId(), "استرداد جزئي", describe(order) + " اترد جزء من فلوسه ("
+                        + BigDecimal.valueOf(refundedCents, 2).toPlainString() + " ج.م). الكورس لسه مفتوح للطالب.");
+                return;
+            }
+            order.setStatus(REFUNDED);
+            orders.saveAndFlush(order);
+            enrollments.findByTenantIdAndStudentIdAndCourseId(order.getTenantId(), order.getStudentId(), order.getCourseId())
+                    .ifPresent(e -> courseAccess.release(e.getId(), Instant.now()));
+            notices.headOffice(order.getTenantId(), "فلوس كورس اتردت", describe(order) + " فلوسه اتردت بالكامل، والكورس اتقفل لو مفيش حاجة تانية فاتحاه.");
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private String describe(CoursePurchaseOrder order) {
+        String title = courses.findByTenantIdAndId(order.getTenantId(), order.getCourseId()).map(c -> c.getTitle()).orElse("كورس");
+        String name = students.findByTenantIdAndId(order.getTenantId(), order.getStudentId()).map(s -> s.getFullName()).orElse("طالب");
+        return "«" + title + "» للطالب " + name + " (طلب " + order.getReference() + ")";
     }
 
     private void complete(CoursePurchaseOrder order, String method, String providerRef) {

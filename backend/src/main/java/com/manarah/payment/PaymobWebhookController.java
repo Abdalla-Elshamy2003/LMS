@@ -43,13 +43,17 @@ public class PaymobWebhookController {
         // Only fields the signature covers are used: merchant_order_id isn't one of them, order.id is.
         boolean settled = obj.path("success").asBoolean(false) && !obj.path("pending").asBoolean(false)
                 && !obj.path("is_refunded").asBoolean(false) && !obj.path("is_voided").asBoolean(false);
-        if (settled) {
+        // Money given back closes what it bought. The original payment comes again with one of these two signed flags set.
+        boolean returned = obj.path("is_refunded").asBoolean(false) || obj.path("is_voided").asBoolean(false);
+        if (settled || returned) {
             try {
-                checkout.confirmPaid(obj.path("order").path("id").asText(""), obj.path("id").asText(""),
+                if (returned) checkout.refunded(obj.path("order").path("id").asText(""), obj.path("id").asText(""),
+                        obj.path("is_voided").asBoolean(false) ? -1 : obj.path("refunded_amount_cents").asLong(-1));
+                else checkout.confirmPaid(obj.path("order").path("id").asText(""), obj.path("id").asText(""),
                         obj.path("amount_cents").asLong(-1), obj.path("currency").asText(""));
             } catch (RuntimeException e) {
                 // Not recorded: answer with an error so the gateway sends it again, instead of losing a real payment.
-                log.error("[PAYMOB WEBHOOK] failed to record payment for gateway order {}", obj.path("order").path("id").asText(""), e);
+                log.error("[PAYMOB WEBHOOK] failed to record payment or refund for gateway order {}", obj.path("order").path("id").asText(""), e);
                 return ResponseEntity.internalServerError().build();
             }
         }

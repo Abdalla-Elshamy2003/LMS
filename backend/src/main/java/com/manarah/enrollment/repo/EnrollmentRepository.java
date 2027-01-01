@@ -46,6 +46,14 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
         long getCount();
     }
 
+    /** Different students studying any of the given courses: one in three courses is one student. */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT COUNT(DISTINCT e.studentId) FROM Enrollment e
+            WHERE e.tenantId = :tenantId AND e.courseId IN :courseIds AND e.status IN ('ACTIVE', 'COMPLETED')
+            """)
+    long countStudentsIn(@org.springframework.data.repository.query.Param("tenantId") Long tenantId,
+                         @org.springframework.data.repository.query.Param("courseIds") java.util.Collection<Long> courseIds);
+
     /** Students actually studying each of the given courses; a course with none is absent. */
     @org.springframework.data.jpa.repository.Query("""
             SELECT e.courseId AS courseId, COUNT(e) AS count FROM Enrollment e

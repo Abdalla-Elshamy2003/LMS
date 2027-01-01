@@ -316,9 +316,13 @@ public class AcademyService {
         }
         if (req.password() != null && !req.password().isBlank()) {
             var u = users.findByTenantIdAndId(a.getTenantId(), s.getUserId()).orElseThrow();
-            // That password belongs to the student's own account, which other teachers rely on too.
-            if (u.getPrimaryUserId() != null)
+            // That password belongs to the student's own account, which other teachers rely on too: either this seat
+            // opens from an account elsewhere, or this is the account that opens seats elsewhere.
+            if (u.getPrimaryUserId() != null || linked.hasSeatsElsewhere(u, a.getTenantId()))
                 throw new BadRequestException("الطالب ده داخل بحسابه اللي مشترك بيه مع مدرس تاني — كلمة المرور بيغيّرها هو من حسابه");
+            // A new password must not reopen an account head office stopped.
+            if (!"ACTIVE".equals(u.getStatus()))
+                throw new BadRequestException("حساب الطالب موقوف من الإدارة — كلّم الإدارة الأول عشان تفتحه");
             credentials(u, u.getUsername(), req.password()); users.save(u);
         }
         replaceAccess(a, studentId, ids);

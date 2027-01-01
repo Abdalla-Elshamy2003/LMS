@@ -32,7 +32,7 @@ public class TeacherAcademy {
     private String photoUrl = "/images/teacher-placeholder.svg";
     @JsonIgnore @Column(columnDefinition = "TEXT") private String photoData;
     @JsonIgnore @Column(columnDefinition = "TEXT") private String coverData;
-    private boolean demoContent = true;
+    private boolean demoContent = false;
     private boolean published = true;
     private boolean defaultHome;
     /** Set when head office deletes the teacher: the space drops out of every listing, but its history stays. */

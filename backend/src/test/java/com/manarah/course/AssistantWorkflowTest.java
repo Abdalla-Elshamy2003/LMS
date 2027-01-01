@@ -59,6 +59,27 @@ class AssistantWorkflowTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("accessToken").asText();
     }
 
+    /** Teachers who share the school's own space keep their tasks and notes to themselves. */
+    @Test void teachersInOneSchoolDoNotSeeEachOthersDesk() throws Exception {
+        String admin = login("admin@manarah.io", "manarah123"), one = login("teacher@manarah.io", "manarah123");
+        long branch = getJson("/api/org/branches", admin).get(0).path("id").asLong();
+        postJson("/api/users", admin, Map.of("fullName", "مدرس زميل", "email", "colleague@example.com", "password", PASS, "role", "TEACHER", "branchId", branch));
+        String two = login("colleague@example.com", PASS);
+        long student = getJson("/api/students", admin).path("content").get(0).path("id").asLong();
+        long task = postJson("/api/assistant/tasks", one, Map.of("title", "مهمة خاصة")).path("id").asLong();
+        long note = postJson("/api/assistant/notes", one, Map.of("studentId", student, "body", "ملاحظة خاصة", "followUpOn", LocalDate.now().toString())).path("id").asLong();
+        assertThat(getJson("/api/assistant/tasks", two)).isEmpty();
+        assertThat(getJson("/api/assistant/notes", two)).isEmpty();
+        assertThat(getJson("/api/assistant/desk", two).path("counts").path("openTasks").asInt()).isZero();
+        send(put("/api/assistant/tasks/" + task + "/status"), two, Map.of("status", "DONE")).andExpect(status().isForbidden());
+        send(delete("/api/assistant/tasks/" + task), two, null).andExpect(status().isForbidden());
+        send(put("/api/assistant/notes/" + note + "/status"), two, Map.of("status", "RESOLVED")).andExpect(status().isForbidden());
+        send(delete("/api/assistant/notes/" + note), two, null).andExpect(status().isForbidden());
+        assertThat(getJson("/api/assistant/tasks", one).findValuesAsText("title")).contains("مهمة خاصة");
+        send(delete("/api/assistant/notes/" + note), one, null).andExpect(status().isOk());
+        send(delete("/api/assistant/tasks/" + task), one, null).andExpect(status().isOk());
+    }
+
     @Test void assistantWorksForTheirTeacherOnlyAndUsesTheAssistantWorkspace() throws Exception {
         String admin = login("admin@manarah.io", "manarah123");
         var a = postJson("/api/academies", admin, Map.of("name", "مدرس الكيمياء", "slug", "assist-chem", "username", "assist.chem", "password", "TeacherPass123!"));
@@ -195,6 +216,13 @@ class AssistantWorkflowTest {
         send(put("/api/assistant/notes/" + note + "/status"), assistant, Map.of("status", "RESOLVED")).andExpect(status().isOk());
         assertThat(getJson("/api/assistant/desk", assistant).path("counts").path("followUpsDue").asInt()).isZero();
         send(delete("/api/assistant/notes/" + note), assistant, null).andExpect(status().isOk());
+
+        // ---- A student head office stopped stays stopped: a new password from the teacher does not open the account. ----
+        long studentUser = getJson("/api/auth/me", student).path("id").asLong();
+        send(put("/api/admin/students/" + studentUser + "/active"), admin, Map.of("active", false)).andExpect(status().isOk());
+        send(put("/api/academies/" + aid + "/students/" + studentId), teacher, Map.of("courseIds", List.of(course), "password", "AnotherPass123!")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body(Map.of("email", "chem.student", "password", "AnotherPass123!"))))
+                .andExpect(status().isUnauthorized());
 
         // ---- An assistant in a school tenant (several teachers, nobody to act for) keeps the old read-only reach. ----
         long branch = getJson("/api/org/branches", admin).get(0).path("id").asLong();

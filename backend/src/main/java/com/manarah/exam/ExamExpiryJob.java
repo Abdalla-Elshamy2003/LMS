@@ -35,7 +35,7 @@ public class ExamExpiryJob {
             if (exam == null || attempt.getStartedAt() == null) continue;
             if (!service.isOver(exam, attempt, Instant.now())) continue;
             try { TenantContext.set(attempt.getTenantId()); service.submit(attempt.getId(),attempt.getStudentId(),new ExamDtos.SubmitRequest(List.of(),attempt.getTabSwitches())); }
-            catch (Exception e) { log.warn("Exam expiry retry required for attempt {} ({})",attempt.getId(),e.getClass().getSimpleName()); }
+            catch (Exception e) { log.error("Exam expiry retry required for attempt {}",attempt.getId(),e); }
             finally { TenantContext.clear(); }
         }
     }

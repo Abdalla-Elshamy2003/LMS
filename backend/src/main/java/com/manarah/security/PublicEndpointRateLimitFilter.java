@@ -52,6 +52,10 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
             new Rule("POST", "/api/public/redeem-code", 10, Duration.ofMinutes(15)),
             new Rule("POST", "/api/public/contact", 5, Duration.ofMinutes(15)),
             new Rule("POST", "/api/public/platform/applications", 5, Duration.ofMinutes(15)),
+            // Signed-in code entry: guessing is hopeless per account, but one account must not be able to grind through
+            // codes. A whole classroom can share one address, so the limit is generous.
+            new Rule("POST", "/api/courses/redeem-code", 60, Duration.ofMinutes(15)),
+            new Rule("POST", "/api/me/packages/redeem", 60, Duration.ofMinutes(15)),
             // Student QR verification: a real scan is one request; this only stops token guessing/scraping.
             new Rule("GET", "/api/public/students/verify/", true, 60, Duration.ofMinutes(5)),
             // A center student's card page and its book reservations: same idea, the token is the key.

@@ -166,6 +166,29 @@ class InvoiceFlowTest {
         assertThat(fresh.path("status").asText()).isEqualTo("UNPAID");
         assertThat(fresh.path("fawryCode").asText()).isNotEqualTo(late.path("fawryCode").asText());
 
+        // ...but at today's price: the teacher raised the month to 120 after this code ran out, so a new invoice replaces it.
+        ok(call(post("/api/me/invoices/" + fresh.path("id").asLong() + "/cancel"), two, null));
+        gateway.expireNext = true;
+        var old = ok(call(post("/api/me/invoices"), two, Map.of("planId", plan, "months", 1, "method", "FAWRY")));
+        ok(call(put("/api/plans"), teacher, Map.of("year", YEAR, "subject", "الرياضيات", "price", 120, "months", 1,
+                "extraOptions", List.of(Map.of("months", 6, "price", 500)))));
+        var repriced = ok(call(post("/api/me/invoices/" + old.path("id").asLong() + "/renew"), two, null));
+        assertThat(repriced.path("id").asLong()).isNotEqualTo(old.path("id").asLong());
+        assertThat(repriced.path("total").decimalValue()).isEqualByComparingTo("120");
+
+        ok(call(put("/api/plans"), teacher, Map.of("year", YEAR, "subject", "الرياضيات", "price", 100, "months", 1,
+                "extraOptions", List.of(Map.of("months", 6, "price", 500)))));
+
+        // The same transfer number sent for a second invoice is pointed out to whoever reviews it.
+        String copier = register("طالب ناقل", "pay.copy@example.com", "01011118888");
+        var copied = ok(call(post("/api/me/invoices"), copier, Map.of("planId", plan, "months", 1, "method", "VODAFONE_CASH")));
+        mvc.perform(multipart("/api/me/invoices/" + copied.path("id").asLong() + "/receipt").param("reference", "VF-123").header("Authorization", "Bearer " + copier))
+                .andExpect(status().isOk());
+        List<String> usedOn = new java.util.ArrayList<>();
+        for (JsonNode p : ok(call(get("/api/admin/payments"), admin, null)).path("items"))
+            if (copied.path("number").asText().equals(p.path("invoiceNumber").asText())) usedOn.add(p.path("referenceUsedOn").asText());
+        assertThat(usedOn).containsExactly(vodafone.path("number").asText());
+
         // A student who only sent the screenshot on WhatsApp: head office finds the invoice by its number and confirms it.
         String three = register("طالب تالت", "pay.three@example.com", "01011116666");
         var insta = ok(call(post("/api/me/invoices"), three, Map.of("planId", plan, "months", 6, "method", "INSTAPAY")));

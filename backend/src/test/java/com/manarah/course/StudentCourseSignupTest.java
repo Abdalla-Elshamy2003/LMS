@@ -122,7 +122,8 @@ class StudentCourseSignupTest {
         call(post("/api/plan-subscriptions/" + requestId + "/activate"), teacher, null, 409);
         call(get("/api/courses/" + motion), student, null, 200);
         assertThat(catalog(student).get(motion).path("state").asText()).isEqualTo("ACTIVE");
-        assertThat(call(get("/api/dashboard/teacher"), teacher, null, 200).path("students").asLong()).isEqualTo(3);
+        // One student in three courses is one student.
+        assertThat(call(get("/api/dashboard/teacher"), teacher, null, 200).path("students").asLong()).isEqualTo(1);
 
         // A course the teacher publishes later for this year opens by itself for a subscriber; another year's doesn't show.
         long later = course(teacher, "الكهربية", 250, "2 ثانوي");

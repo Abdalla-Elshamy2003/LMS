@@ -162,13 +162,15 @@ public class CenterAttendanceService {
         return mark(actor, c, s, date(in.date()), CenterAttendance.MANUAL);
     }
 
-    /** Undoes a mark made by mistake. */
+    /** Undoes a mark made by mistake. A session nobody is left in never happened: it must not count as held, or as missed. */
     @Transactional
     public void remove(UserPrincipal actor, Long attendanceId) {
         Long tenantId = scope.require(actor).getTenantId();
         CenterAttendance a = attendance.findByTenantIdAndId(tenantId, attendanceId)
                 .orElseThrow(() -> NotFoundException.of("الحضور", attendanceId));
         attendance.delete(a);
+        attendance.flush();
+        if (attendance.countBySessionId(a.getSessionId()) == 0) sessions.deleteById(a.getSessionId());
         audit.record(actor, "CENTER_ATTENDANCE_REMOVED", "CenterAttendance", attendanceId,
                 "student=" + a.getStudentId() + "/session=" + a.getSessionId() + "/paid=" + a.isPaid(), null);
     }

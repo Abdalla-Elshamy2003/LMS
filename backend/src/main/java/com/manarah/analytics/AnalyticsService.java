@@ -61,6 +61,7 @@ public class AnalyticsService {
         var visibleTenants = academies.visibleTenantIds(tenantId);
         kpis.put("teachers", users.countByTenantIdInAndRole(visibleTenants, Role.TEACHER));
         kpis.put("courses", courses.countByTenantIdIn(visibleTenants));
+        kpis.put("managedTeacherPages", visibleTenants.size() - 1);
         kpis.put("avgOverall", round1(students.averageOverall(tenantId)));
         kpis.put("collected", invoices.totalCollected(tenantId));
         kpis.put("outstanding", invoices.totalOutstanding(tenantId));
@@ -86,10 +87,11 @@ public class AnalyticsService {
         Long tenantId = TenantContext.require();
         var myCourses = courses.findByTenantIdAndTeacherId(tenantId, teacherId);
         Map<Long, Long> sizes = new java.util.HashMap<>();
-        enrollments.studyingByCourse(tenantId, myCourses.stream().map(c -> c.getId()).toList()).forEach(x -> sizes.put(x.getCourseId(), x.getCount()));
+        var ids = myCourses.stream().map(c -> c.getId()).toList();
+        enrollments.studyingByCourse(tenantId, ids).forEach(x -> sizes.put(x.getCourseId(), x.getCount()));
         return Map.of(
                 "courses", myCourses.size(),
-                "students", sizes.values().stream().mapToLong(Long::longValue).sum(),
+                "students", enrollments.countStudentsIn(tenantId, ids),
                 "myCourses", myCourses.stream().map(c -> Map.of(
                         "id", c.getId(), "title", c.getTitle(),
                         "students", sizes.getOrDefault(c.getId(), 0L))).toList());

@@ -39,8 +39,10 @@ import com.manarah.org.repo.RoomRepository;
 import com.manarah.org.repo.TenantRepository;
 import com.manarah.payment.domain.Installment;
 import com.manarah.payment.domain.Invoice;
+import com.manarah.payment.domain.Payment;
 import com.manarah.payment.repo.InstallmentRepository;
 import com.manarah.payment.repo.InvoiceRepository;
+import com.manarah.payment.repo.PaymentRepository;
 import com.manarah.risk.RiskService;
 import com.manarah.student.StudentMetricsService;
 import com.manarah.student.domain.Guardian;
@@ -106,6 +108,7 @@ public class DataSeeder implements CommandLineRunner {
     private final GradeItemRepository grades;
     private final InvoiceRepository invoices;
     private final InstallmentRepository installments;
+    private final PaymentRepository payments;
     private final NotificationRuleRepository rules;
     private final CalendarEventRepository calendar;
     private final ScheduleSlotRepository scheduleSlots;
@@ -124,7 +127,7 @@ public class DataSeeder implements CommandLineRunner {
                       ClassSessionRepository sessions, AttendanceRecordRepository attendance, QuestionRepository questions,
                       QuestionOptionRepository options, ExamRepository exams, ExamQuestionRepository examQuestions,
                       AssignmentRepository assignments, SubmissionRepository submissions, GradeItemRepository grades,
-                      InvoiceRepository invoices, InstallmentRepository installments, NotificationRuleRepository rules,
+                      InvoiceRepository invoices, InstallmentRepository installments, PaymentRepository payments, NotificationRuleRepository rules,
                       CalendarEventRepository calendar, ScheduleSlotRepository scheduleSlots, AnnouncementRepository announcements, PasswordEncoder encoder,
                       StudentMetricsService metrics, RiskService risk, GamificationService gamification,
                       NotificationRulesEngine rulesEngine, TimelineService timeline,
@@ -135,7 +138,7 @@ public class DataSeeder implements CommandLineRunner {
         this.groups = groups; this.enrollments = enrollments; this.sessions = sessions; this.attendance = attendance;
         this.questions = questions; this.options = options; this.exams = exams; this.examQuestions = examQuestions;
         this.assignments = assignments; this.submissions = submissions; this.grades = grades; this.invoices = invoices;
-        this.installments = installments; this.rules = rules; this.calendar = calendar; this.scheduleSlots = scheduleSlots; this.announcements = announcements;
+        this.installments = installments; this.payments = payments; this.rules = rules; this.calendar = calendar; this.scheduleSlots = scheduleSlots; this.announcements = announcements;
         this.encoder = encoder; this.metrics = metrics; this.risk = risk; this.gamification = gamification;
         this.rulesEngine = rulesEngine;
         this.timeline = timeline;
@@ -456,16 +459,27 @@ public class DataSeeder implements CommandLineRunner {
                 inst.setTenantId(t);
                 inst.setInvoiceId(inv.getId());
                 inst.setSeq(k + 1);
-                inst.setAmount(per);
+                // The last installment takes what rounding left, so the three always add up to the invoice.
+                BigDecimal amount = k < 2 ? per : total.subtract(per.multiply(BigDecimal.valueOf(2)));
+                inst.setAmount(amount);
                 inst.setDueDate(LocalDate.now().plusDays((k - 1) * 30L));
                 if (k < paidCount) {
                     inst.setStatus("PAID");
                     inst.setPaidAt(Instant.now().minus(20L * (paidCount - k), ChronoUnit.DAYS));
-                    paid = paid.add(per);
+                    paid = paid.add(amount);
                 } else if (inst.getDueDate().isBefore(LocalDate.now())) {
                     inst.setStatus("OVERDUE");
                 }
                 installments.save(inst);
+                if ("PAID".equals(inst.getStatus())) {
+                    Payment payment = new Payment();
+                    payment.setTenantId(t);
+                    payment.setInvoiceId(inv.getId());
+                    payment.setInstallmentId(inst.getId());
+                    payment.setAmount(amount);
+                    payment.setPaidAt(inst.getPaidAt());
+                    payments.save(payment);
+                }
             }
             inv.setPaidAmount(paid);
             inv.setStatus(paid.signum() == 0 ? "PENDING" : (paid.compareTo(total) >= 0 ? "PAID" : "PARTIAL"));

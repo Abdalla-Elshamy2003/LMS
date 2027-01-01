@@ -63,6 +63,8 @@ public class SecurityConfig {
         http
                 .cors(c -> c.configurationSource(corsConfigurationSource()))
                 .csrf(c -> c.disable())
+                // The marking screen previews a submitted PDF in a frame of this same site.
+                .headers(h -> h.frameOptions(f -> f.sameOrigin()))
                 .httpBasic(c -> c.disable())
                 .formLogin(c -> c.disable())
                 .logout(c -> c.disable())
