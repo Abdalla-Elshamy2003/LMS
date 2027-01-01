@@ -60,7 +60,7 @@ export default function Register() {
         <EmailCodeEntry fixedEmail={reg.form.email.trim()} purpose="REGISTER" onVerified={(data) => reg.submit(null, data.verificationToken)}
           onBusyChange={reg.setSaving} onCancel={reg.cancelVerification} />
       )}
-      {screen === 'welcome' && reg.done && <WelcomeStep done={reg.done} pass={reg.pass} qr={reg.qr} email={reg.form.email.trim()} />}
+      {screen === 'welcome' && reg.done && <WelcomeStep done={reg.done} pass={reg.pass} qr={reg.qr} email={reg.emailMode ? reg.form.email.trim() : ''} />}
     </AuthShell>
   )
 }

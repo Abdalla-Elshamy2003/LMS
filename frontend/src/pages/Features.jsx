@@ -62,7 +62,7 @@ export default function Features() {
         </div>
       </section>
 
-      <ClosingBand title="جرّب كل المميزات دي بنفسك" text="14 يوم مجاناً — بدون بطاقة ائتمان" />
+      <ClosingBand title="عايز المميزات دي في مساحتك؟" text="اختار الخطة اللي تناسب عدد طلابك، وابعت طلبك من الموقع." />
     </MarketingPage>
   )
 }

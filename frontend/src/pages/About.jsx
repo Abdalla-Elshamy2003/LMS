@@ -77,7 +77,7 @@ export default function About() {
         </div>
       </section>
 
-      <ClosingBand title="جاهز تبدأ رحلتك مع دروس؟" text="14 يوم مجاناً — بدون بطاقة ائتمان" />
+      <ClosingBand title="جاهز تبدأ رحلتك مع دروس؟" text="اختار الخطة اللي تناسب عدد طلابك، وابعت طلبك من الموقع." />
     </MarketingPage>
   )
 }

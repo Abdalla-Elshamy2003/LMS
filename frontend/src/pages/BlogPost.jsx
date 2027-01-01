@@ -49,7 +49,7 @@ export default function BlogPost() {
       </article>
 
       <div className="mx-auto max-w-[44rem] px-5 pb-20">
-        <ClosingBand compact title={<>جاهز <Underlined ink="mint">تطبّق ده</Underlined> في مؤسستك؟</>} cta="ابدأ مجاناً" />
+        <ClosingBand compact title={<>جاهز <Underlined ink="mint">تطبّق ده</Underlined> في مؤسستك؟</>} />
 
         {related.length > 0 && (
           <aside className="mt-14" aria-labelledby="related-posts">
