@@ -50,6 +50,7 @@ public class RegistrationService {
     private static final Pattern EMAIL = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
 
     private final TenantRepository tenants;
+    private final com.manarah.academy.HeadOffice headOffice;
     private final BranchRepository branches;
     private final CourseRepository courses;
     private final StudentRepository students;
@@ -69,7 +70,7 @@ public class RegistrationService {
     private final com.manarah.subscription.PlanService planService;
     private final com.manarah.security.auth.EmailCodeService emailCodes;
 
-    public RegistrationService(TenantRepository tenants, BranchRepository branches, CourseRepository courses,
+    public RegistrationService(com.manarah.academy.HeadOffice headOffice, TenantRepository tenants, BranchRepository branches, CourseRepository courses,
                                StudentRepository students, GuardianRepository guardians,
                                StudentGuardianRepository links,
                                UserRepository users, PasswordEncoder passwordEncoder, JwtService jwtService,
@@ -90,6 +91,7 @@ public class RegistrationService {
         this.loginAttempts = loginAttempts;
         this.accessCodes = accessCodes;
         this.academyAccess = academyAccess;
+        this.headOffice = headOffice;
         this.tenants = tenants;
         this.branches = branches;
         this.courses = courses;
@@ -365,7 +367,7 @@ public class RegistrationService {
     }
 
     private Tenant resolveTenant(String slug) {
-        var tenant = (slug != null ? tenants.findBySlug(slug) : tenants.findAll().stream().findFirst())
+        var tenant = (slug != null ? tenants.findBySlug(slug) : tenants.findById(headOffice.tenantId()))
                 .orElseThrow(() -> new NotFoundException("لا توجد مؤسسة"));
         academyAccess.rejectSelfEnrollment(tenant.getId());
         return tenant;

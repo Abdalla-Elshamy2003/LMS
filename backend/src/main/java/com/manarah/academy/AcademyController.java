@@ -21,26 +21,26 @@ public class AcademyController {
     private final com.manarah.subscription.SubscriptionPlanRepository plans;
     private final BlockService blocks;
     private final com.manarah.media.MediaContent media;
+    private final PublicDirectory directory;
     public AcademyController(AcademyService service, TeacherAcademyRepository academies, CourseRepository courses,
                              com.manarah.student.repo.StudentRepository students, BundleService bundles,
-                             com.manarah.subscription.SubscriptionPlanRepository plans, BlockService blocks, com.manarah.media.MediaContent media) {
+                             com.manarah.subscription.SubscriptionPlanRepository plans, BlockService blocks, com.manarah.media.MediaContent media,
+                             PublicDirectory directory) {
         this.service = service; this.academies = academies; this.courses = courses; this.students = students; this.bundles = bundles;
         this.plans = plans; this.blocks = blocks;
-        this.media = media;
+        this.media = media; this.directory = directory;
     }
 
     /** Public home page payload: platform-wide numbers, the teacher cards and the teacher packages. */
     @GetMapping("/public/home")
     public Object home() {
-        var published = academies.findByPublishedTrueOrderByNameAsc();
-        long courseCount = 0;
-        for (var a : published)
-            courseCount += courses.findByTenantIdAndTeacherId(a.getTenantId(), a.getTeacherId()).stream().filter(c -> "ACTIVE".equals(c.getStatus())).count();
+        var pages = directory.pages();
         // A student with several teachers is one student, not one per teacher.
-        var tenantIds = published.stream().map(TeacherAcademy::getTenantId).toList();
+        var tenantIds = pages.stream().map(p -> p.card().getTenantId()).toList();
         long studentCount = tenantIds.isEmpty() ? 0 : students.countPeople(tenantIds) + students.countByTenantIdInAndUserIdIsNull(tenantIds);
-        return Map.of("stats", Map.of("teachers", published.size(), "courses", courseCount, "students", studentCount),
-                "teachers", directory(), "bundles", bundles.publicCards());
+        long courseCount = pages.stream().mapToLong(p -> p.courses().size()).sum();
+        return Map.of("stats", Map.of("teachers", pages.size(), "courses", courseCount, "students", studentCount),
+                "teachers", cards(pages), "bundles", bundles.publicCards());
     }
     @GetMapping("/academies") @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER','TEACHER','ASSISTANT')")
     public Object list(@AuthenticationPrincipal UserPrincipal actor) { return service.list(actor); }
@@ -124,20 +124,33 @@ public class AcademyController {
     }
     /** The public directory: every published teacher page, as a card. */
     @GetMapping("/public/academies")
-    public Object directory() {
-        return academies.findByPublishedTrueOrderByNameAsc().stream().filter(a -> !academyAccess.teacherBlocked(a)).map(a -> {
-            var taught = courses.findByTenantIdAndTeacherId(a.getTenantId(), a.getTeacherId()).stream()
-                    .filter(c -> "ACTIVE".equals(c.getStatus())).toList();
+    public Object directory() { return cards(directory.pages()); }
+
+    private static List<Map<String, Object>> cards(List<PublicDirectory.Page> pages) {
+        return pages.stream().map(p -> {
+            var a = p.card();
             return Map.<String,Object>of("slug", a.getSlug(), "name", a.getName(), "tagline", Objects.toString(a.getTagline(), ""),
                     "subject", Objects.toString(a.getSubject(), ""), "headline", Objects.toString(a.getHeadline(), ""),
-                    "photoUrl", Objects.toString(a.getPhotoUrl(), ""), "courseCount", taught.size(),
-                    "grades", taught.stream().map(c -> Objects.toString(c.getGradeLevel(), "")).filter(g -> !g.isBlank()).distinct().toList());
+                    "photoUrl", Objects.toString(a.getPhotoUrl(), ""), "courseCount", p.courses().size(),
+                    "grades", PublicDirectory.grades(p).toList());
         }).toList();
     }
+
+    /** What a visitor sees of a teacher's page, without the ids and switches behind it. */
+    public record PublicProfile(String slug, String name, String tagline, String headline, String description, String aboutText,
+                                String subject, String subjectTheme, boolean typingEffect, String phone, String instapayNumber,
+                                String vodafoneCashNumber, String paymentNote, String photoUrl, boolean demoContent) {
+        static PublicProfile of(TeacherAcademy a) {
+            return new PublicProfile(a.getSlug(), a.getName(), a.getTagline(), a.getHeadline(), a.getDescription(), a.getAboutText(),
+                    a.getSubject(), a.getSubjectTheme(), a.isTypingEffect(), a.getPhone(), a.getInstapayNumber(),
+                    a.getVodafoneCashNumber(), a.getPaymentNote(), a.getPhotoUrl(), a.isDemoContent());
+        }
+    }
+
     @GetMapping("/public/academies/{slug}")
     public Object landing(@PathVariable String slug) {
         var a = published(slug);
-        return Map.of("profile", a, "coverUrl", a.getCoverData() == null ? "" : "/api/public/academies/" + a.getSlug() + "/images/cover",
+        return Map.of("profile", PublicProfile.of(a), "coverUrl", a.getCoverData() == null ? "" : "/api/public/academies/" + a.getSlug() + "/images/cover",
             // videos are whatever the teacher/admin saved from the academy settings page — the
             // landing page shows them in the same slider as the courses, so publishing either one
             // is enough to make it appear publicly.

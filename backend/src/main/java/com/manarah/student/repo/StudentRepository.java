@@ -80,5 +80,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     List<Student> findTop8ByTenantIdInOrderByCreatedAtDesc(java.util.Collection<Long> tenantIds);
 
+    /** The students falling furthest behind, for the assistant desk. */
+    List<Student> findTop6ByTenantIdAndStatusAndAcademicStatusInOrderByOverallPercentAscIdAsc(Long tenantId, String status, java.util.Collection<String> academicStatuses);
+
     long countByTenantIdAndStatusNot(Long tenantId, String status);
 }
