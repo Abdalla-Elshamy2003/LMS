@@ -34,7 +34,8 @@ export default function MarketingFooter() {
             منصة إدارة التعليم المتكاملة للمراكز والأكاديميات والمدارس، من التسجيل للتخرج في مكان واحد.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <Link to="/register" className="btn-primary">ابدأ دلوقتي</Link>
+            <Link to="/plans" className="btn-primary">أسعار المدرسين والسناتر</Link>
+            <Link to="/register" className="btn-ghost">حساب طالب جديد</Link>
             <a href={`mailto:${EMAIL}`} className="inline-flex min-h-[44px] items-center font-semibold text-ink-900 underline decoration-ink-300 decoration-2 hover:text-brand-700 hover:decoration-brand-600"><bdi dir="ltr">{EMAIL}</bdi></a>
           </div>
         </div>
@@ -51,7 +52,7 @@ export default function MarketingFooter() {
       </div>
       <div className="border-t border-ink-200">
         <div className="mx-auto flex max-w-[82rem] flex-wrap items-center justify-between gap-4 px-5 py-6 text-sm text-ink-500 sm:px-8 xl:px-10">
-          <span>© <bdi>2026</bdi> دروس · نظام إدارة التعليم المتكامل</span>
+          <span>© <bdi>{new Date().getFullYear()}</bdi> دروس · نظام إدارة التعليم المتكامل</span>
           <LatinWordmark className="h-8" />
         </div>
       </div>

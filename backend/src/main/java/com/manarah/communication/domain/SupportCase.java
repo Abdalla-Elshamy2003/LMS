@@ -12,8 +12,13 @@ import java.time.Instant;
 @Getter
 @Setter
 public class SupportCase extends BaseEntity {
-    @Column(name = "created_by_user_id", nullable = false)
+    /** Null when a guardian without an account wrote on WhatsApp; the contact fields below say who they are. */
+    @Column(name = "created_by_user_id")
     private Long createdByUserId;
+    @Column(name = "contact_name")
+    private String contactName;
+    @Column(name = "contact_phone")
+    private String contactPhone;
     @Column(name = "student_id")
     private Long studentId;
     @Column(name = "course_id")

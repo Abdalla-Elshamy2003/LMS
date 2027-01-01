@@ -13,7 +13,10 @@ const TEACHER_NUMBERS = [
   { key: 'vodafoneCashNumber', label: 'فودافون كاش', icon: Wallet },
 ]
 
-/** Step 3: the account exists. What is left to pay (if anything), then the gate pass the student shows at the door. */
+/**
+ * Step 3: the account exists. `email` is given only when this deployment sends email, so nobody waits for a message
+ * that never left. What is left to pay (if anything), then the gate pass the student shows at the door.
+ */
 export default function WelcomeStep({ done, pass, qr, email }) {
   const { course, teacher, plan } = done
   const paid = Boolean(course && priceOf(course) > 0)
@@ -31,8 +34,8 @@ export default function WelcomeStep({ done, pass, qr, email }) {
           : <p className="py-10 text-sm text-ink-600">هتلاقي الكود في صفحة ملفك الشخصي.</p>}
         {pass && <p className="mt-3 text-sm font-bold text-ink-900">{pass.fullName} · <bdi dir="ltr">{pass.code}</bdi></p>}
         <p className="mt-3 text-xs leading-6 text-ink-600">
-          ده كود الدخول بتاعك، بيتعمله سكان في الحصة عند أي مدرس من مدرسينك. هتلاقيه دايماً في <b>ملفك الشخصي</b>،
-          وبعتناه كمان على <bdi dir="ltr" className="break-all font-bold">{email}</bdi>.
+          ده كود الدخول بتاعك، بيتعمله سكان في الحصة عند أي مدرس من مدرسينك. هتلاقيه دايماً في <b>ملفك الشخصي</b>
+          {email && <>، وهيوصلك كمان على <bdi dir="ltr" className="break-all font-bold">{email}</bdi></>}.
         </p>
       </Pinned>
 

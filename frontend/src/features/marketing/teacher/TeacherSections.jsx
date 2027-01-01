@@ -34,7 +34,7 @@ export function PosterWall({ posters, name, onOpen }) {
 }
 
 /** Who the teacher is and how they teach. */
-export function AboutTeacher({ profile: p, photo }) {
+export function AboutTeacher({ profile: p, theme, photo }) {
   return (
     <section id="about" className="border-y border-ink-200 bg-ink-50/70 px-5 py-16 sm:py-24">
       <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-12 lg:gap-16">
@@ -47,7 +47,7 @@ export function AboutTeacher({ profile: p, photo }) {
         <div className="lg:col-span-7">
           <h2 className="text-3xl font-extrabold leading-snug text-ink-900 sm:text-5xl sm:leading-snug">أهلاً، أنا <Underlined>مستر {p.name}</Underlined></h2>
           <p className="mt-6 max-w-[62ch] whitespace-pre-line text-lg leading-loose text-ink-700">{p.aboutText}</p>
-          <CheckList items={aboutPoints(p.subjectTheme)} className="mt-6 [&_li]:text-base" />
+          <CheckList items={aboutPoints(theme)} className="mt-6 [&_li]:text-base" />
           <a href="#courses" className="mt-6 inline-flex min-h-[44px] items-center gap-2 font-semibold text-brand-700 hover:underline">خلّينا نبدأ رحلتك سوا <ArrowLeft size={18} aria-hidden="true" /></a>
         </div>
       </div>

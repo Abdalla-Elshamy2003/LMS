@@ -1,6 +1,6 @@
 /**
  * The one place the droos palette, type and motion are defined. Tailwind reads it (tailwind.config.js) and
- * so do charts and inline SVG (lib/chartTheme.js), so a colour never has to be typed twice.
+ * so do charts and inline SVG (features/dashboard/chartTheme.js), so a colour never has to be typed twice.
  *
  * The four inks come straight from the logo: blue, mint, grape and the gold dot. Neutrals are navy-tinted.
  */

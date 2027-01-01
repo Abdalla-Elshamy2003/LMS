@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
+import { Avatar } from '../../../components/ui'
+import { academicYear } from '../../../lib/schoolYears'
 
-/** The teacher's name and logo, as used in the header and the footer. */
+/** The teacher's name and photo (or initials), as used in the header and the footer. */
 export function TeacherBrand({ profile, to }) {
   return (
     <Link to={to} className="flex min-w-0 items-center gap-3">
-      <img src="/images/logo.png" alt="" width="44" height="44" className="h-11 w-11 shrink-0 object-contain" />
+      <Avatar name={profile.name} src={profile.photoUrl} size={44} className="object-top" />
       <span className="min-w-0">
         <span className="block truncate font-display text-xl font-extrabold leading-tight text-ink-900">{profile.name}</span>
         {profile.tagline && <span className="block truncate text-xs text-ink-600">{profile.tagline}</span>}
@@ -22,7 +24,7 @@ export default function TeacherHeader({ profile, home, links, action }) {
   return (
     <>
       <p className="ink-field-navy px-4 py-2.5 text-center text-xs font-medium sm:text-sm">
-        خطوة جديدة، فهم أعمق، وثقة أكبر. يلا نبدأ! <span className="mx-1.5 text-sun-400" aria-hidden="true">·</span> العام الدراسي ٢٠٢٦ / ٢٠٢٧
+        خطوة جديدة، فهم أعمق، وثقة أكبر. يلا نبدأ! <span className="mx-1.5 text-sun-400" aria-hidden="true">·</span> <span className="whitespace-nowrap">العام الدراسي {academicYear()}</span>
       </p>
       <header className="relative border-b border-ink-200 bg-white">
         <div className="mx-auto flex min-h-[76px] max-w-6xl items-center gap-4 px-5">

@@ -1,13 +1,17 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, SearchX } from 'lucide-react'
+import { ChevronDown, Search, SearchX } from 'lucide-react'
 import { Underlined } from '../../components/board/MarkerStroke'
 import { GhostCell } from '../../components/board/Pinned'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui'
+import { fmtNum } from '../../lib/format'
 import SectionHead from './SectionHead'
 import TeacherSheet from './TeacherSheet'
 
 const ROW = 3
+/** Two rows on a wide screen to start with (three sheets on a phone, where each fills the screen), then more on request. */
+const firstCount = () => (window.matchMedia('(max-width: 639px)').matches ? 3 : 6)
+const MORE = 12
 const matches = (teacher, query, subject) =>
   (!subject || teacher.subject === subject) &&
   (!query || [teacher.name, teacher.tagline, teacher.subject, teacher.headline].join(' ').includes(query))
@@ -46,9 +50,14 @@ export default function TeachersSection({ teachers, loading, error, onRetry }) {
   const query = q.trim()
   const shown = useMemo(() => teachers.filter((t) => matches(t, query, subject)), [teachers, query, subject])
   const filtering = Boolean(query || subject)
+  const [first] = useState(firstCount)
+  const [limit, setLimit] = useState(first)
+  useEffect(() => { setLimit(first) }, [query, subject, first])
+  const visible = shown.slice(0, limit)
+  const hidden = shown.length - visible.length
   // A lone teacher gets a wide sheet (two of the three columns); the free place sits beside it.
   const solo = shown.length === 1 && !filtering
-  const freeLg = filtering ? 0 : leftOver(solo ? COLS.lg - 1 : shown.length, COLS.lg)
+  const freeLg = filtering || hidden > 0 ? 0 : leftOver(solo ? COLS.lg - 1 : shown.length, COLS.lg)
   const freeSm = leftOver(shown.length, COLS.sm) || COLS.sm
   const clear = () => { setQ(''); setSubject('') }
 
@@ -84,10 +93,22 @@ export default function TeachersSection({ teachers, loading, error, onRetry }) {
               action={<button type="button" onClick={clear} className="btn-soft">امسح البحث</button>} />
           </div>
         ) : (
-          <ul className="mt-12 grid gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((t, i) => <li key={t.slug} className={solo ? 'lg:col-span-2' : undefined}><TeacherSheet teacher={t} index={i} wide={solo} /></li>)}
-            {freeLg > 0 && <li className={`${FREE_SPAN.sm[freeSm]} ${FREE_SPAN.lg[freeLg]}`}><FreeSlot /></li>}
-          </ul>
+          <>
+            <ul className="mt-12 grid gap-x-7 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {visible.map((t, i) => <li key={t.slug} className={solo ? 'lg:col-span-2' : undefined}><TeacherSheet teacher={t} index={i} wide={solo} /></li>)}
+              {freeLg > 0 && <li className={`${FREE_SPAN.sm[freeSm]} ${FREE_SPAN.lg[freeLg]}`}><FreeSlot /></li>}
+            </ul>
+            {shown.length > first && (
+              <div className="mt-10 flex flex-col items-center gap-3 text-center">
+                <p className="tabular text-sm text-ink-600" aria-live="polite">ظاهر {fmtNum(visible.length)} من {fmtNum(shown.length)} مدرس</p>
+                {hidden > 0 && (
+                  <button type="button" onClick={() => setLimit((n) => n + MORE)} className="btn-outline btn-lg">
+                    اعرض مدرسين كمان <ChevronDown size={18} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
     </section>
   )

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { LockKeyhole, ShieldCheck } from 'lucide-react'
+import api from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useResource } from '../hooks/useResource'
 import { usePageMeta } from '../lib/seo'
@@ -49,9 +50,11 @@ export default function Login() {
   const finishLogin = async (account) => {
     if (account.role === 'STUDENT' && course && academy) return undefined
     // An admin signing in from a teacher's own login link (?academy=...) works inside that teacher's space;
-    // the plain /login is head office.
-    if (fromTeacher && HEAD_OFFICE_ROLES.includes(account.role) && profile.managerTenantId === account.tenantId)
-      sessionStorage.setItem(ACADEMY_KEY, JSON.stringify({ id: profile.id, name: profile.name, slug: profile.slug }))
+    // the plain /login is head office. Only the spaces this admin manages are in their list.
+    if (fromTeacher && HEAD_OFFICE_ROLES.includes(account.role)) {
+      const space = await api.get('/academies').then((r) => r.data.find((a) => a.slug === profile.slug)).catch(() => null)
+      if (space) sessionStorage.setItem(ACADEMY_KEY, JSON.stringify({ id: space.id, name: space.name, slug: space.slug }))
+    }
     return nav(destination)
   }
 

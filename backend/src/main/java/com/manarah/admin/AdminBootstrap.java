@@ -1,5 +1,6 @@
 package com.manarah.admin;
 
+import com.manarah.academy.HeadOffice;
 import com.manarah.identity.domain.Role;
 import com.manarah.identity.domain.User;
 import com.manarah.identity.repo.UserRepository;
@@ -28,13 +29,14 @@ public class AdminBootstrap {
     private final UserRepository users;
     private final TenantRepository tenants;
     private final BranchRepository branches;
+    private final HeadOffice headOffice;
     private final String username;
     private final String passwordHash;
 
-    public AdminBootstrap(UserRepository users, TenantRepository tenants, BranchRepository branches,
+    public AdminBootstrap(UserRepository users, TenantRepository tenants, BranchRepository branches, HeadOffice headOffice,
                           @Value("${manarah.bootstrap.admin.username:}") String username,
                           @Value("${manarah.bootstrap.admin.password-hash:}") String passwordHash) {
-        this.users = users; this.tenants = tenants; this.branches = branches;
+        this.users = users; this.tenants = tenants; this.branches = branches; this.headOffice = headOffice;
         this.username = username == null ? "" : username.trim();
         this.passwordHash = passwordHash == null ? "" : passwordHash.trim();
     }
@@ -53,7 +55,7 @@ public class AdminBootstrap {
         if (!name.matches("[a-z0-9][a-z0-9._-]{2,49}")) { log.warn("Bootstrap admin skipped: invalid username"); return false; }
         if (!hash.matches("^\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}$")) { log.warn("Bootstrap admin skipped: the password hash is not BCrypt"); return false; }
         if (users.findByUsernameIgnoreCase(name).isPresent()) { log.info("Bootstrap admin '{}' already exists; left unchanged", name); return false; }
-        Long tenantId = tenants.findHeadOffice().orElseGet(this::firstHeadOffice).getId();
+        Long tenantId = headOffice.find().orElseGet(() -> firstHeadOffice().getId());
         User u = new User();
         u.setTenantId(tenantId);
         u.setBranchId(branches.findByTenantIdOrderByName(tenantId).stream().findFirst().map(b -> b.getId()).orElse(null));

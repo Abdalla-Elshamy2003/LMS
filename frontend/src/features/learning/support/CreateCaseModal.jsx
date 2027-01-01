@@ -4,9 +4,8 @@ import api from '../../../lib/api'
 import { useAction } from '../../../hooks/useResource'
 import { Field, Modal, Spinner } from '../../../components/ui'
 import { FormError } from '../thread/Thread'
-import { CATEGORY, DESTINATIONS, PRIORITY } from './support.config'
+import { CATEGORY, DESTINATIONS, MAX_MESSAGE, PRIORITY } from './support.config'
 
-const MAX_MESSAGE = 4000
 const options = (map) => Object.entries(map).map(([value, label]) => <option key={value} value={value}>{label}</option>)
 
 export default function CreateCaseModal({ context, role, onClose, onSaved }) {

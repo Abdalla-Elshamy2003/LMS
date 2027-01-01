@@ -186,14 +186,14 @@ class LearningWorkflowTest {
                 "message", "نحتاج توضيح المطلوب في السؤال الثالث"));
         long caseId = supportCase.path("id").asLong();
         mvc.perform(get("/api/support").header("Authorization", "Bearer " + teacher)).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(caseId)).andExpect(jsonPath("$[0].studentName").exists());
+                .andExpect(jsonPath("$.content[0].id").value(caseId)).andExpect(jsonPath("$.content[0].studentName").exists());
         mvc.perform(get("/api/support").header("Authorization", "Bearer " + admin)).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(caseId));
+                .andExpect(jsonPath("$.content[0].id").value(caseId));
 
         create("/api/support/" + caseId + "/messages", teacher, Map.of("message", "تم توضيح المطلوب وإرفاقه داخل الدرس"));
-        mvc.perform(get("/api/support").header("Authorization", "Bearer " + parent)).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].status").value("WAITING_REPLY"))
-                .andExpect(jsonPath("$[0].messages.length()").value(2));
+        mvc.perform(get("/api/support/" + caseId).header("Authorization", "Bearer " + parent)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("WAITING_REPLY"))
+                .andExpect(jsonPath("$.messages.length()").value(2));
         create("/api/support/" + caseId + "/messages", parent, Map.of("message", "وصل التوضيح، شكراً"));
         mvc.perform(put("/api/support/" + caseId + "/status").header("Authorization", "Bearer " + admin)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"RESOLVED\"}"))

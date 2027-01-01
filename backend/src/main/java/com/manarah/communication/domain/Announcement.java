@@ -17,7 +17,7 @@ public class Announcement extends BaseEntity {
     @Column(name = "branch_id")
     private Long branchId;
 
-    /** ALL, STUDENTS, TEACHERS, PARENTS, GRADE */
+    /** ALL, STUDENTS, TEACHERS, PARENTS — see BroadcastService. */
     @Column(nullable = false)
     private String audience = "ALL";
 
@@ -29,6 +29,9 @@ public class Announcement extends BaseEntity {
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String body;
+
+    /** How many inboxes it went to; null for announcements older than this count. */
+    private Integer recipients;
 
     @Column(name = "created_by")
     private Long createdBy;

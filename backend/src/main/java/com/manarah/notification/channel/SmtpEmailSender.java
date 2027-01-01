@@ -67,6 +67,7 @@ public class SmtpEmailSender implements ExternalMessageSender {
     }
 
     /** True when a real message can be sent: the channel is on, a sender address is set, and a transport exists. */
+    @Override
     public boolean isDeliverable() {
         return enabled && !from.isEmpty() && (!brevoKey.isEmpty() || mailer.getIfAvailable() != null);
     }
@@ -95,7 +96,7 @@ public class SmtpEmailSender implements ExternalMessageSender {
      */
     public boolean sendHtml(String recipient, String subject, String text, String html, InlineImage image) {
         if (!isDeliverable() || recipient == null || recipient.isBlank()) {
-            log.info("[EMAIL STUB] would deliver HTML to '{}' :: {}", recipient, subject);
+            log.info("[EMAIL STUB] would deliver HTML to '{}' :: {}", Mask.email(recipient), subject);
             return false;
         }
         String cleanSubject = subject.replaceAll("[\\r\\n]+", " ");
@@ -118,10 +119,10 @@ public class SmtpEmailSender implements ExternalMessageSender {
             helper.setText(text, html);
             if (image != null) helper.addInline(image.contentId(), new ByteArrayResource(image.png()), "image/png");
             sender.send(message);
-            log.info("[EMAIL] delivered HTML to '{}' :: {}", recipient, subject);
+            log.info("[EMAIL] delivered HTML to '{}' :: {}", Mask.email(recipient), subject);
             return true;
         } catch (MessagingException | RuntimeException e) {
-            log.warn("[EMAIL] HTML delivery to '{}' failed: {}", recipient, e.toString());
+            log.warn("[EMAIL] HTML delivery to '{}' failed: {}", Mask.email(recipient), Mask.within(e.toString(), recipient));
             return false;
         }
     }
@@ -140,10 +141,10 @@ public class SmtpEmailSender implements ExternalMessageSender {
         if (sender == null) return "مفيش طريقة إرسال: حط MANARAH_BREVO_API_KEY (أو إعدادات SMTP)";
         try {
             sender.send(plain(recipient, subject, text));
-            log.info("[EMAIL] test delivered to '{}'", recipient);
+            log.info("[EMAIL] test delivered to '{}'", Mask.email(recipient));
             return null;
         } catch (Exception e) {
-            log.warn("[EMAIL] test delivery to '{}' failed: {}", recipient, e.toString());
+            log.warn("[EMAIL] test delivery to '{}' failed: {}", Mask.email(recipient), Mask.within(e.toString(), recipient));
             return e.getMessage() == null ? e.toString() : e.getMessage();
         }
     }
@@ -151,18 +152,18 @@ public class SmtpEmailSender implements ExternalMessageSender {
     @Override
     public boolean send(String recipient, String title, String body) {
         if (!isDeliverable() || recipient == null || recipient.isBlank()) {
-            log.info("[EMAIL STUB] would deliver to '{}' :: {}", recipient, title);
+            log.info("[EMAIL STUB] would deliver to '{}' :: {}", Mask.email(recipient), title);
             return false;
         }
         if (!brevoKey.isEmpty()) return brevo(recipient, title, body, html(body), List.of()) == null;
         try {
             mailer.getObject().send(plain(recipient, title, body));
-            log.info("[EMAIL] delivered to '{}' :: {}", recipient, title);
+            log.info("[EMAIL] delivered to '{}' :: {}", Mask.email(recipient), title);
             return true;
         } catch (Exception e) {
             // A bounce or a bad SMTP credential must not fail the caller's transaction — the
             // notification is simply recorded as not dispatched.
-            log.warn("[EMAIL] delivery to '{}' failed: {}", recipient, e.toString());
+            log.warn("[EMAIL] delivery to '{}' failed: {}", Mask.email(recipient), Mask.within(e.toString(), recipient));
             return false;
         }
     }
@@ -197,17 +198,17 @@ public class SmtpEmailSender implements ExternalMessageSender {
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8)).build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (response.statusCode() / 100 == 2) {
-                log.info("[EMAIL] delivered via Brevo to '{}' :: {}", recipient, subject);
+                log.info("[EMAIL] delivered via Brevo to '{}' :: {}", Mask.email(recipient), subject);
                 return null;
             }
             String why = json.readTree(response.body()).path("message").asText(response.body());
-            log.warn("[EMAIL] Brevo refused mail to '{}' ({}): {}", recipient, response.statusCode(), why);
+            log.warn("[EMAIL] Brevo refused mail to '{}' ({}): {}", Mask.email(recipient), response.statusCode(), Mask.within(why, recipient));
             return "Brevo رفض الرسالة (" + response.statusCode() + "): " + why;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "اتقطع الإرسال";
         } catch (Exception e) {
-            log.warn("[EMAIL] Brevo delivery to '{}' failed: {}", recipient, e.toString());
+            log.warn("[EMAIL] Brevo delivery to '{}' failed: {}", Mask.email(recipient), Mask.within(e.toString(), recipient));
             return "تعذّر الوصول لـ Brevo: " + e.getMessage();
         }
     }

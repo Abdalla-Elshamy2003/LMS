@@ -14,6 +14,7 @@ import {
 import { submitApplication } from '../platform-subscriptions/applicationsApi'
 import { applyPlanSummary, buildPlanSummary, summaryEdited } from '../platform-subscriptions/contactPlanSummary'
 import { WHATSAPP_HREF } from './contactChannels'
+import { INQUIRY_LIMITS, inquiryProblems } from './inquiryRules'
 
 const TEACHER_INSTITUTION = 'مدرس مستقل'
 const INSTITUTION_TYPES = [TEACHER_INSTITUTION, 'أكاديمية أونلاين', 'مركز تدريب', 'مدرسة', 'جامعة', 'أخرى']
@@ -93,8 +94,13 @@ export default function ContactForm() {
       navigate('/application-status', { replace: true })
     },
   })
+  // An application keeps the browser's own checks; an inquiry says what is wrong next to each field.
+  const [checked, setChecked] = useState(false)
+  const problems = checked && !applying ? inquiryProblems(form) : {}
   const submit = (e) => {
     e.preventDefault()
+    setChecked(true)
+    if (!applying && Object.keys(inquiryProblems(form)).length > 0) return
     send.run(applying
       ? { application: applicationRequest({ ...form, accountType }, plan) }
       : { inquiry: Object.fromEntries(CONTACT_FIELDS.map((k) => [k, form[k]])) })
@@ -116,14 +122,14 @@ export default function ContactForm() {
   // Waiting for the plan named in the link: sending now would turn an application into a plain inquiry.
   const resolvingPlan = Boolean(planKey) && catalogue.loading && !catalogue.data
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4" noValidate={!applying}>
       <h2 className="text-2xl font-bold text-ink-900">{title}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="الاسم الكامل" required>{(p) => <input {...p} className="input" autoComplete="name" maxLength={255} value={form.fullName} onChange={set('fullName')} placeholder="اسمك الكامل" />}</Field>
-        <Field label="البريد الإلكتروني" required>{(p) => <input {...p} type="email" dir="ltr" className="input text-start" autoComplete="email" maxLength={255} value={form.email} onChange={set('email')} placeholder="you@example.com" />}</Field>
+        <Field label="الاسم الكامل" required error={problems.fullName}>{(p) => <input {...p} className="input" autoComplete="name" maxLength={applying ? 255 : INQUIRY_LIMITS.fullName} value={form.fullName} onChange={set('fullName')} placeholder="اسمك الكامل" />}</Field>
+        <Field label="البريد الإلكتروني" required error={problems.email}>{(p) => <input {...p} type="email" dir="ltr" className="input text-start" autoComplete="email" maxLength={applying ? 255 : INQUIRY_LIMITS.email} value={form.email} onChange={set('email')} placeholder="you@example.com" />}</Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="رقم الموبايل" required={applying}>
+        <Field label="رقم الموبايل" required={applying} error={problems.phone}>
           {(p) => (
             <input {...p} type="tel" inputMode="tel" dir="ltr" className="input text-end" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="01xxxxxxxxx"
               {...(applying ? { pattern: '[+0-9\\(\\)\\. \\-]{7,40}', title: 'أرقام فقط، من 7 إلى 40 خانة' } : {})} />
@@ -159,7 +165,7 @@ export default function ContactForm() {
         )}
       </Field>
       <ExpectedTeachersField plan={plan} value={form.expectedTeachers} onChange={(count) => setForm((f) => ({ ...f, expectedTeachers: count }))} />
-      <Field label="رسالتك">{(p) => <textarea {...p} className="input" rows={4} maxLength={applying ? MESSAGE_MAX : undefined} value={form.message} onChange={set('message')} placeholder="كيف يمكننا مساعدتك؟" />}</Field>
+      <Field label="رسالتك">{(p) => <textarea {...p} className="input" rows={4} maxLength={applying ? MESSAGE_MAX : INQUIRY_LIMITS.message} value={form.message} onChange={set('message')} placeholder="كيف يمكننا مساعدتك؟" />}</Field>
       {summaryEdited(form.message, summary) && (
         <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold leading-5 text-amber-800">
           عدّلت ملخص الخطة في رسالتك، فمش هنغيّره تلقائياً — راجعه قبل الإرسال عشان يطابق الخطة اللي اخترتها.

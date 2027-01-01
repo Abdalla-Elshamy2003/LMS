@@ -51,7 +51,7 @@ public class AcademyService {
     }
     /** Subjects a public page can be dressed for; the frontend holds the matching copy and notation. */
     public static final Set<String> SUBJECT_THEMES =
-            Set.of("math", "physics", "chemistry", "history", "geography", "arabic", "philosophy");
+            Set.of("math", "physics", "chemistry", "history", "geography", "arabic", "philosophy", "general");
 
     /** {@code videos}, {@code gallery}, {@code subjectTheme} and {@code typingEffect} left null keep what the page already has. */
     public record Content(String name, String tagline, String headline, String description, String aboutText,

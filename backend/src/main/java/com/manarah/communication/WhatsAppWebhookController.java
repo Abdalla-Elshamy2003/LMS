@@ -5,12 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -77,17 +79,31 @@ public class WhatsAppWebhookController {
             for (JsonNode entry : payload.path("entry")) {
                 for (JsonNode change : entry.path("changes")) {
                     for (JsonNode message : change.path("value").path("messages")) {
+                        String id = message.path("id").asText(null);
                         String from = message.path("from").asText(null);
                         String body = message.path("text").path("body").asText(null);
-                        if (from != null && body != null) inbound.handleIncoming(from, body);
+                        if (from != null && body != null) receive(id, from, body);
                     }
                 }
             }
-        } catch (Exception e) {
-            log.warn("[WHATSAPP WEBHOOK] failed to process an authenticated payload: {}", e.getClass().getSimpleName());
+        } catch (IOException e) {
+            log.warn("[WHATSAPP WEBHOOK] unreadable authenticated payload");
             return ResponseEntity.badRequest().build();
+        } catch (RuntimeException e) {
+            // Meta sends the payload again after an error; messages already saved are recognised by their id.
+            log.warn("[WHATSAPP WEBHOOK] failed to process an authenticated payload: {}", e.getClass().getSimpleName());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
         return ResponseEntity.ok().build();
+    }
+
+    private void receive(String id, String from, String body) {
+        try {
+            inbound.handleIncoming(id, from, body);
+        } catch (DataIntegrityViolationException e) {
+            // The same message delivered twice at once: the other copy was saved.
+            log.info("[WHATSAPP WEBHOOK] duplicate message ignored");
+        }
     }
 
     private boolean hasValidSignature(byte[] rawPayload, String signature) {

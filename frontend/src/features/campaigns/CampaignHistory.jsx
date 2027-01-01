@@ -1,7 +1,8 @@
-import { fmtDateTime } from '../../lib/format'
+import { fmtDateTime, fmtNum } from '../../lib/format'
 import { Tag } from '../../components/ui'
 import { DataTable } from '../_shared'
 import { audienceLabel } from './campaigns.config'
+import { deliverySummary } from './deliveries.config'
 
 const EMPTY = { title: 'لا توجد حملات بعد', hint: 'أول حملة ترسلها من «حملة جديدة» هتظهر هنا.' }
 
@@ -16,6 +17,15 @@ const COLUMNS = [
     ),
   },
   { key: 'audience', header: 'الجمهور', sortable: true, sortValue: (a) => audienceLabel(a.audience), cell: (a) => <Tag>{audienceLabel(a.audience)}</Tag> },
+  {
+    key: 'recipients', header: 'وصلت لـ', sortable: true, sortValue: (a) => a.recipients ?? -1,
+    cell: (a) => (
+      <>
+        <p className="tabular">{a.recipients == null ? '—' : `${fmtNum(a.recipients)} شخص`}</p>
+        {deliverySummary(a.deliveries) && <p className="mt-0.5 text-xs text-ink-600">بره المنصة: {deliverySummary(a.deliveries)}</p>}
+      </>
+    ),
+  },
   { key: 'createdAt', header: 'تاريخ الإرسال', sortable: true, className: 'whitespace-nowrap', cell: (a) => fmtDateTime(a.createdAt) },
 ]
 

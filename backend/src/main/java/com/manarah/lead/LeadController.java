@@ -3,7 +3,6 @@ package com.manarah.lead;
 import com.manarah.lead.LeadDtos.ContactRequest;
 import com.manarah.lead.LeadDtos.LeadView;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,7 +20,7 @@ public class LeadController {
     }
 
     @PostMapping("/api/public/contact")
-    public void submit(@Valid @RequestBody ContactRequest req) {
+    public void submit(@RequestBody ContactRequest req) {
         service.submit(req);
     }
 

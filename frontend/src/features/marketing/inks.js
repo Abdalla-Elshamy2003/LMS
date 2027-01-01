@@ -11,6 +11,5 @@ export const INK_SOFT = {
   grape: 'bg-grape-50 text-grape-800',
   sun: 'bg-sun-50 text-sun-800',
 }
-export const INK_TEXT = { blue: 'text-brand-700', mint: 'text-mint-700', grape: 'text-grape-700', sun: 'text-sun-700' }
 export const INK_CHECK = { blue: 'brand', mint: 'mint', grape: 'grape', sun: 'sun' }
 export const INK_ORDER = ['blue', 'mint', 'grape', 'sun']

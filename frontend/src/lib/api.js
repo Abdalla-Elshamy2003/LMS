@@ -15,8 +15,8 @@ api.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) config.headers.Authorization = `Bearer ${token}`
   const academy = readAcademy()
-  // Head-office screens (control center, packages), a student's own endpoints, a center's dashboard and the platform rental never run inside a teacher's space.
-  if (academy && !/^\/(academies|auth|users\/me|public|admin|bundles|me|center|platform)(\/|$)/.test(config.url)) config.headers['X-Academy-Id'] = academy.id
+  // Head-office screens (control center, packages, contact requests), a student's own endpoints, a center's dashboard and the platform rental never run inside a teacher's space.
+  if (academy && !/^\/(academies|auth|users\/me|public|admin|bundles|me|center|platform|leads)(\/|$)/.test(config.url)) config.headers['X-Academy-Id'] = academy.id
   return config
 })
 

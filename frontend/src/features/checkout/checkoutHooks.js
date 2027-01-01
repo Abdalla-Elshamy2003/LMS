@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useResource } from '../../hooks/useResource'
+import { EMAIL_RE, PASSWORD_MISMATCH, passwordProblem, phoneProblem } from '../auth/rules'
 
 const pickAvailable = (data) => Boolean(data?.available)
 
@@ -29,9 +30,9 @@ export const EMPTY_ACCOUNT = { fullName: '', email: '', password: '', confirmPas
 /** The first problem with the new-account fields, or '' when they are fine. Passwords are skipped in email-code mode. */
 export function accountProblem(form, emailMode) {
   if (!form.fullName.trim()) return 'الاسم الكامل مطلوب'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return 'أدخل بريداً إلكترونياً صحيحاً'
-  if (!emailMode && (form.password.length < 10 || !/[\p{L}]/u.test(form.password) || !/\d/.test(form.password))) return 'كلمة المرور يجب أن تكون 10 أحرف على الأقل وتحتوي على حروف وأرقام'
-  if (!emailMode && form.password !== form.confirmPassword) return 'كلمتا المرور غير متطابقتين'
+  if (!EMAIL_RE.test(form.email.trim())) return 'أدخل بريداً إلكترونياً صحيحاً'
+  if (!emailMode && passwordProblem(form.password)) return passwordProblem(form.password)
+  if (!emailMode && form.password !== form.confirmPassword) return PASSWORD_MISMATCH
   if (!form.phone.trim()) return 'رقم الهاتف مطلوب'
-  return ''
+  return phoneProblem(form.phone)
 }

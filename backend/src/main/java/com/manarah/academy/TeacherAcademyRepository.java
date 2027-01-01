@@ -1,5 +1,6 @@
 package com.manarah.academy;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import java.util.*;
 public interface TeacherAcademyRepository extends JpaRepository<TeacherAcademy, Long> {
     Optional<TeacherAcademy> findByTenantId(Long tenantId);
@@ -11,6 +12,21 @@ public interface TeacherAcademyRepository extends JpaRepository<TeacherAcademy, 
     List<TeacherAcademy> findByManagerTenantIdAndArchivedAtIsNull(Long tenantId);
     List<TeacherAcademy> findByOwnerUserIdAndArchivedAtIsNull(Long ownerUserId);
     List<TeacherAcademy> findByPublishedTrueOrderByNameAsc();
+
+    interface PageCard {
+        Long getId(); Long getTenantId(); Long getTeacherId(); String getSlug(); String getName(); String getTagline();
+        String getSubject(); String getHeadline(); String getPhotoUrl();
+    }
+
+    /** The pages a visitor can open: published, not deleted, and the teacher is not blocked (AcademyAccess.teacherBlocked). */
+    @Query("""
+            SELECT a.id AS id, a.tenantId AS tenantId, a.teacherId AS teacherId, a.slug AS slug, a.name AS name, a.tagline AS tagline,
+                   a.subject AS subject, a.headline AS headline, a.photoUrl AS photoUrl
+            FROM TeacherAcademy a WHERE a.published = true AND a.archivedAt IS NULL
+              AND NOT EXISTS (SELECT 1 FROM com.manarah.identity.domain.User u
+                              WHERE u.id = COALESCE(a.teacherId, a.ownerUserId) AND u.blockedAt IS NOT NULL)
+            ORDER BY a.name""")
+    List<PageCard> publicPages();
 
     /** The teacher spaces this head office runs today (a deleted teacher is gone from here). */
     default List<TeacherAcademy> managedBy(Long tenantId) {

@@ -63,6 +63,9 @@ manarah:
   # send out — password-reset mails, payment redirects. Without it those links are relative and
   # unusable from an inbox, so set MANARAH_PUBLIC_APP_URL on any real deployment.
   public-app-url: ${MANARAH_PUBLIC_APP_URL:}
+  head-office:
+    # The tenant that runs the platform (contact messages go to it). Blank = the one managing the most teacher spaces.
+    tenant-id: ${MANARAH_HEAD_OFFICE_TENANT_ID:}
   email:
     # Real SMTP delivery for notifications and password-reset links. Leave 'enabled: false' (or
     # spring.mail.host blank) to keep the safe stub behaviour — logs only, never claims a message

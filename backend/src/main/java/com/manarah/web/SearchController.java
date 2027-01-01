@@ -43,6 +43,7 @@ public class SearchController {
         if (actor.isStaff()) students.search(tenantId, null, null, null, q, PageRequest.of(0, 6)).forEach(s ->
                 results.add(hit("student", s.getId(), s.getFullName(), s.getCode() + " · " + (s.getGrade() == null ? "" : s.getGrade()), "/app/students/" + s.getId())));
 
+        // The name is checked before access: the access check costs a query, and most rows do not match.
         courses.findByTenantId(tenantId).stream()
                 .filter(c -> contains(c.getTitle(), needle) || contains(c.getSubject(), needle))
                 .filter(c -> access.visible(c.getId()))

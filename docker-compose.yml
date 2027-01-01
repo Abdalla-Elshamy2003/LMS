@@ -101,6 +101,7 @@ services:
       MANARAH_REDIS_PASSWORD: ${MANARAH_REDIS_PASSWORD:?Set MANARAH_REDIS_PASSWORD in .env}
       MANARAH_JWT_SECRET: ${MANARAH_JWT_SECRET:?Set MANARAH_JWT_SECRET in .env}
       MANARAH_PUBLIC_APP_URL: ${MANARAH_PUBLIC_APP_URL:-}
+      MANARAH_HEAD_OFFICE_TENANT_ID: ${MANARAH_HEAD_OFFICE_TENANT_ID:-}
       MANARAH_EMAIL_ENABLED: ${MANARAH_EMAIL_ENABLED:-false}
       MANARAH_EMAIL_FROM: ${MANARAH_EMAIL_FROM:-}
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
@@ -194,6 +195,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-}
     image: manarah-frontend:local
     restart: unless-stopped
     depends_on:

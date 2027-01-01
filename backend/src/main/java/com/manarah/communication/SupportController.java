@@ -4,7 +4,6 @@ import com.manarah.security.UserPrincipal;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/support")
@@ -14,8 +13,14 @@ public class SupportController {
     public SupportController(SupportService service) { this.service = service; }
 
     @GetMapping
-    public List<SupportService.CaseView> list(@AuthenticationPrincipal UserPrincipal actor) {
-        return service.list(actor);
+    public SupportService.CasePage list(@AuthenticationPrincipal UserPrincipal actor, @RequestParam(required = false) String status,
+                                        @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return service.list(actor, status, page, size);
+    }
+
+    @GetMapping("/{id}")
+    public SupportService.CaseView get(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
+        return service.get(actor, id);
     }
 
     @GetMapping("/context")

@@ -2,7 +2,9 @@ User-agent: *
 Allow: /
 Disallow: /app
 Disallow: /api
+Allow: /api/public/academies/
 Disallow: /checkout
 Disallow: /reset-password
 
 Sitemap: https://droos.com.co/sitemap.xml
+Sitemap: https://droos.com.co/sitemap-teachers.xml
