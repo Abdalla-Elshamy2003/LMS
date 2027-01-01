@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import os
 from pathlib import Path
 import sys
 import tarfile
@@ -64,6 +65,30 @@ class DeploymentBoundaries(unittest.TestCase):
         with mock.patch.object(deployment.subprocess, 'check_output', return_value='\n'.join(every[:-1])):
             with self.assertRaisesRegex(RuntimeError, 's1_receipt_recovery_reviewer.*receipt-roles.sql'):
                 deployment.require_receipt_roles()
+
+    def test_old_releases_go_but_the_live_one_the_previous_one_and_backups_stay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ['releases', 'incoming', 'backups']:
+                (root / name).mkdir()
+            commits = [str(n) * 40 for n in range(7)]
+            for age, commit in enumerate(commits):
+                release = root / 'releases' / ('github-' + commit)
+                release.mkdir()
+                marker = release / '.source-commit'
+                marker.write_text(commit)
+                os.utime(marker, (1_000_000 - age, 1_000_000 - age))
+                (root / 'incoming' / (commit + '.tar.gz')).write_bytes(b'x')
+                (root / 'backups' / ('before-' + commit[:12] + '.dump')).write_bytes(b'x')
+            (root / 'releases/manual').mkdir()
+            previous = root / 'releases' / ('github-' + commits[5])
+            with mock.patch.object(deployment, 'ROOT', root), mock.patch.object(deployment.subprocess, 'run') as run:
+                deployment.prune({root / 'releases' / ('github-' + commits[0]), previous})
+            self.assertEqual(sorted(p.name for p in (root / 'releases').iterdir()),
+                             sorted(['github-' + commits[n] for n in (0, 1, 2, 5)] + ['manual']))
+            self.assertEqual(len(list((root / 'incoming').iterdir())), 4)
+            self.assertEqual(len(list((root / 'backups').iterdir())), 7)
+            self.assertEqual(run.call_count, 3)
 
 
 if __name__ == '__main__':

@@ -53,6 +53,7 @@ Rate limits, sign-in locks and the video watch log use the visitor's address fro
 3. A private PostgreSQL dump is created under `/opt/lms/backups/` before application containers are replaced. PostgreSQL and Redis are not recreated by the deploy command.
 4. Backend and frontend must become healthy. The command verifies public API access, protected-file denial, image revisions, unchanged PostgreSQL mounts and preserved R2/AI/payment/JWT settings.
 5. `/opt/lms/current` switches to the verified release. `/opt/lms/shared/last-deployment.json` records its commit and backup. `/release.json` exposes the frontend commit with no caching; Actions checks it through the public HTTPS domain.
+6. Releases older than the newest three, with their images and uploaded archives, are removed; the live and the previous release always stay. Database dumps are never removed by the command, so clear old ones under `/opt/lms/backups/` by hand.
 
 New persistent uploads use private R2 storage, with read compatibility for existing local files and database images. Existing shared files and Docker database volumes are retained.
 

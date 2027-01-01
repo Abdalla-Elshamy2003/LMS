@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -17,6 +18,7 @@ ROOT = Path('/opt/lms')
 PUBLIC_URL = 'https://droos.com.co'
 MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
 MAX_EXPANDED_BYTES = 1024 * 1024 * 1024
+KEEP_RELEASES = 3
 
 
 def parse_command(command):
@@ -99,6 +101,23 @@ def require_receipt_roles():
     if missing:
         raise RuntimeError('PostgreSQL is missing the roles ' + ', '.join(missing)
                            + '. An administrator must run ops/db-roles/receipt-roles.sql once (see ops/contabo/README.md)')
+
+
+def prune(keep):
+    """Removes this command's own older releases with their images and uploaded archives, newest KEEP_RELEASES and `keep`
+    excepted. Database backups are never deleted here: that is an administrator's decision."""
+    own = [path for path in (ROOT / 'releases').iterdir()
+           if re.fullmatch(r'github-[0-9a-f]{40}', path.name) and path.is_dir() and not path.is_symlink()]
+    own.sort(key=lambda path: (path / '.source-commit').stat().st_mtime if (path / '.source-commit').is_file() else float('inf'),
+             reverse=True)
+    for path in own[KEEP_RELEASES:]:
+        if path in keep:
+            continue
+        commit = path.name.removeprefix('github-')
+        subprocess.run(['docker', 'image', 'rm', 'lms-backend:' + commit, 'lms-frontend:' + commit], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shutil.rmtree(path)
+        (ROOT / 'incoming' / (commit + '.tar.gz')).unlink(missing_ok=True)
 
 
 def deploy(commit):
@@ -203,6 +222,11 @@ def deploy(commit):
             rollback_link.symlink_to(previous)
             os.replace(rollback_link, ROOT / 'current')
         raise
+    # The release is live by now; failing to tidy up must not report it as failed.
+    try:
+        prune({release, previous})
+    except OSError as error:
+        print('Older releases were not removed: ' + str(error), file=sys.stderr)
 
 
 def main():

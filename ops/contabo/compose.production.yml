@@ -44,7 +44,7 @@ services:
       MANARAH_JWT_SECRET: ${MANARAH_JWT_SECRET}
       MANARAH_PUBLIC_APP_URL: https://droos.com.co
       MANARAH_HEAD_OFFICE_TENANT_ID: ${MANARAH_HEAD_OFFICE_TENANT_ID:-}
-      MANARAH_CORS_ALLOWED_ORIGINS: https://droos.com.co,https://www.droos.com.co,http://213.199.38.162
+      MANARAH_CORS_ALLOWED_ORIGINS: https://droos.com.co,https://www.droos.com.co
       MANARAH_COOKIE_SECURE: ${MANARAH_COOKIE_SECURE:-true}
       MANARAH_API_DOCS_ENABLED: 'false'
       MANARAH_DEMO_SEED_ENABLED: 'false'

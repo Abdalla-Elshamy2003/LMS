@@ -181,7 +181,7 @@ services:
       # scaling to more than one replica (see note below) - the frontend container always talks
       # to this service by name over the internal compose network, which Docker load-balances
       # across replicas automatically.
-      - "${BACKEND_PORT:-8091}:8091"
+      - "127.0.0.1:${BACKEND_PORT:-8091}:8091"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8091/actuator/health"]
       interval: 15s
