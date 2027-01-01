@@ -1,83 +1,114 @@
-import { useId, useMemo, useState } from 'react'
-import { CalendarCheck, QrCode } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarCheck, Lock, LockOpen, Pencil, Plus, QrCode, Trash2 } from 'lucide-react'
+import api from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { fmtDateTime, fmtNum } from '../../lib/format'
-import { useResource } from '../../hooks/useResource'
-import { DataTable, FilterBar, FilterSelect } from '../_shared'
+import { useAction, useResource } from '../../hooks/useResource'
+import { Field, Section, Tag } from '../../components/ui'
+import { ConfirmDialog, CourseSelect, DataTable, FilterBar, Notice, Pagination, useDebounced } from '../_shared'
 import RosterModal from './RosterModal'
 import QrModal from './QrModal'
-import { TEACHING_ROLES, filterSessions, uniqueOptions } from './attendance.config'
+import SessionFormModal from './SessionFormModal'
+import TodaySessions from './TodaySessions'
+import { SESSION_STATE } from './attendance.config'
 
-const NO_SESSIONS = []
-const NO_FILTERS = { subject: '', teacherName: '', date: '' }
+const PAGE_SIZE = 20
+const NO_FILTERS = { q: '', courseId: '', from: '', to: '' }
 const COUNT_TONES = { present: 'text-emerald-800', late: 'text-amber-800', absent: 'text-rose-800' }
 
 const countColumn = (key, header) => ({
-  key, header, align: 'center', sortable: true, cell: (s) => <span className={`font-semibold ${COUNT_TONES[key]}`}>{fmtNum(s[key])}</span>,
+  key, header, align: 'center', cell: (s) => <span className={`tabular font-semibold ${COUNT_TONES[key]}`}>{fmtNum(s[key])}</span>,
 })
 
-const sessionColumns = ({ showTeacher, onRoster, onQr }) => [
+const sessionColumns = (showTeacher) => [
   {
-    key: 'title', header: 'الجلسة', primary: true, sortable: true, cell: (s) => (
-      <div className="min-w-[180px]"><p className="font-semibold text-ink-900">{s.title}</p><p className="text-xs text-ink-600">{s.courseTitle}</p></div>
-    ),
-  },
-  ...(showTeacher ? [{ key: 'teacherName', header: 'المدرس', sortable: true }] : []),
-  { key: 'scheduledStart', header: 'الموعد', sortable: true, className: 'whitespace-nowrap', cell: (s) => fmtDateTime(s.scheduledStart) },
-  { key: 'total', header: 'الطلاب', align: 'center', sortable: true, cell: (s) => fmtNum(s.total) },
-  countColumn('present', 'حاضر'), countColumn('late', 'متأخر'), countColumn('absent', 'غائب'),
-  {
-    key: 'actions', header: 'تسجيل', cell: (s) => (
-      <div className="flex gap-2">
-        <button type="button" onClick={() => onRoster(s)} className="btn-soft whitespace-nowrap px-3.5 text-xs"><CalendarCheck size={15} aria-hidden="true" />تسجيل الحضور</button>
-        <button type="button" onClick={() => onQr(s)} aria-label={`رمز الحضور — ${s.title}`} className="btn-ghost w-11 !px-0"><QrCode size={17} aria-hidden="true" /></button>
+    key: 'title', header: 'الحصة', primary: true, cell: (s) => (
+      <div className="min-w-0 sm:min-w-[180px]">
+        <p className="font-semibold text-ink-900">{s.title}</p>
+        <p className="text-xs text-ink-600">{[s.courseTitle, s.groupName].filter(Boolean).join(' · ')}</p>
       </div>
     ),
   },
+  ...(showTeacher ? [{ key: 'teacherName', header: 'المدرس' }] : []),
+  { key: 'scheduledStart', header: 'الموعد', className: 'whitespace-nowrap', cell: (s) => fmtDateTime(s.scheduledStart) },
+  { key: 'status', header: 'الحالة', cell: (s) => { const t = SESSION_STATE[s.status] || SESSION_STATE.SCHEDULED; return <Tag tone={t.tone}>{t.label}</Tag> } },
+  countColumn('present', 'حاضر'), countColumn('late', 'متأخر'), countColumn('absent', 'غائب'),
 ]
 
-function DateFilter({ value, onChange }) {
-  const id = useId()
-  return (
-    <div>
-      <label htmlFor={id} className="sr-only">فلترة بالموعد</label>
-      <input id={id} type="date" className="input min-w-[160px]" value={value} onChange={(e) => onChange(e.target.value)} />
-    </div>
-  )
-}
-
-/** Staff workspace: every session with its counts; mark the roster by hand or show the rotating QR. */
+/** Staff workspace: start today's classes, take attendance by hand or by QR, and manage every session. */
 export default function StaffAttendance() {
   const { user } = useAuth()
-  const isTeacher = TEACHING_ROLES.includes(user.role)
-  const sessions = useResource('/attendance/sessions')
+  const showTeacher = user.role !== 'TEACHER'
   const [filters, setFilters] = useState(NO_FILTERS)
-  const [active, setActive] = useState(null)
-  const [qr, setQr] = useState(null)
+  const [page, setPage] = useState(0)
+  const [dialog, setDialog] = useState(null) // { kind: 'form' | 'roster' | 'qr' | 'delete', session }
+  const [message, setMessage] = useState('')
+  const q = useDebounced(filters.q, 300)
+  const courses = useResource('/attendance/courses', { initial: [] })
+  const today = useResource('/attendance/today')
+  const sessions = useResource('/attendance/sessions', {
+    params: { q: q || undefined, courseId: filters.courseId || undefined, from: filters.from || undefined, to: filters.to || undefined, page, size: PAGE_SIZE },
+  })
+  const data = sessions.data
+  const filtered = Object.values(filters).some(Boolean)
+  const reload = () => { today.reload(); sessions.reload() }
+  const done = (text) => { setDialog(null); setMessage(text); reload() }
+  const open = (kind) => (session) => { setMessage(''); setDialog({ kind, session }) }
 
-  const all = sessions.data || NO_SESSIONS
-  const filtered = useMemo(() => filterSessions(all, filters), [all, filters])
-  const set = (key) => (value) => setFilters((f) => ({ ...f, [key]: value }))
-  const columns = sessionColumns({ showTeacher: !isTeacher, onRoster: setActive, onQr: setQr })
+  const toggle = useAction((s) => api.put(`/attendance/sessions/${s.id}/status`, { status: s.status === 'CLOSED' ? 'OPEN' : 'CLOSED' }), {
+    onSuccess: (s) => done(s.status === 'CLOSED' ? 'الحصة اتقفلت، والرمز بطل يشتغل' : 'الحصة اتفتحت تاني'),
+  })
+  const remove = useAction((s) => api.delete(`/attendance/sessions/${s.id}`, { params: { withRecords: s.total > 0 } }), { onSuccess: () => done('الحصة اتمسحت') })
+
+  const set = (key) => (value) => { setFilters((f) => ({ ...f, [key]: value })); setPage(0) }
+  const addButton = <button type="button" onClick={() => open('form')(null)} className="btn-primary"><Plus size={17} aria-hidden="true" />حصة جديدة</button>
+  const target = dialog?.session
 
   return (
-    <div className="space-y-4">
-      <FilterBar count={sessions.data ? `${fmtNum(filtered.length)} جلسة` : null}
-        active={Boolean(filters.subject || filters.teacherName || filters.date)} onClear={() => setFilters(NO_FILTERS)}>
-        {!isTeacher && (
-          <>
-            <FilterSelect label="المادة" value={filters.subject} onChange={set('subject')} options={uniqueOptions(all, 'subject', 'كل المواد')} />
-            <FilterSelect label="المدرس" value={filters.teacherName} onChange={set('teacherName')} options={uniqueOptions(all, 'teacherName', 'كل المدرسين')} />
-          </>
-        )}
-        <DateFilter value={filters.date} onChange={set('date')} />
-      </FilterBar>
+    <div className="space-y-5">
+      <Notice tone="success">{message}</Notice>
+      <Notice tone="danger">{toggle.error}</Notice>
+      <TodaySessions resource={today} showTeacher={showTeacher} addButton={addButton} onRoster={open('roster')} onQr={open('qr')}
+        onStarted={(session) => { reload(); open('roster')(session) }} />
 
-      <DataTable caption="جلسات الحضور" columns={columns} rows={filtered} loading={sessions.loading} error={sessions.error} onRetry={sessions.reload}
-        topic="attendance" empty={{ title: 'لا توجد جلسات' }} />
+      <Section title="كل الحصص">
+        <div className="space-y-4">
+          <FilterBar search={{ value: filters.q, onChange: set('q'), label: 'ابحث بعنوان الحصة', placeholder: 'ابحث بعنوان الحصة' }}
+            count={data ? `${fmtNum(data.totalElements)} حصة` : null} active={filtered} onClear={() => { setFilters(NO_FILTERS); setPage(0) }}>
+            <CourseSelect courses={courses.data} value={filters.courseId} onChange={set('courseId')} allLabel="كل الكورسات" className="w-full sm:w-64" />
+            <Field label="من يوم">{(p) => <input {...p} type="date" className="input" value={filters.from} max={filters.to || undefined} onChange={(e) => set('from')(e.target.value)} />}</Field>
+            <Field label="لحد يوم">{(p) => <input {...p} type="date" className="input" value={filters.to} min={filters.from || undefined} onChange={(e) => set('to')(e.target.value)} />}</Field>
+          </FilterBar>
 
-      {active && <RosterModal session={active} onClose={() => { setActive(null); sessions.reload() }} />}
-      {qr && <QrModal session={qr} onClose={() => setQr(null)} />}
+          <DataTable caption="حصص الحضور" columns={sessionColumns(showTeacher)} rows={data?.content} loading={sessions.loading} error={sessions.error}
+            onRetry={sessions.reload} topic={filtered ? 'search' : 'attendance'} pageSize={null} maxHeight={null}
+            empty={filtered ? { title: 'مفيش حصص بالمواصفات دي', hint: 'جرّب فترة أو كورس تاني.' }
+              : { title: 'لسه مفيش حصص', hint: 'ابدأ حصة من جدول النهارده، أو ضيف واحدة جديدة.', action: addButton }}
+            rowActions={(s) => [
+              { label: 'كشف الحضور', icon: CalendarCheck, onClick: () => open('roster')(s) },
+              { label: 'رمز الحضور', icon: QrCode, hidden: s.status === 'CLOSED', onClick: () => open('qr')(s) },
+              { label: 'تعديل', icon: Pencil, onClick: () => open('form')(s) },
+              { label: s.status === 'CLOSED' ? 'افتحها تاني' : 'اقفل الحصة', icon: s.status === 'CLOSED' ? LockOpen : Lock, disabled: toggle.pending, onClick: () => { setMessage(''); toggle.run(s) } },
+              { label: 'مسح', icon: Trash2, danger: true, onClick: () => { remove.clearError(); open('delete')(s) } },
+            ]} />
+          {data?.totalPages > 1 && <Pagination page={page} totalPages={data.totalPages} onChange={setPage} summary={`${fmtNum(data.totalElements)} حصة`} />}
+        </div>
+      </Section>
+
+      {dialog?.kind === 'form' && (
+        <SessionFormModal session={target} courses={courses.data} onClose={() => setDialog(null)}
+          onSaved={() => done(target ? 'التعديل اتحفظ' : 'الحصة اتضافت')} />
+      )}
+      {dialog?.kind === 'roster' && <RosterModal session={target} onClose={() => setDialog(null)} onSaved={() => done('الحضور اتحفظ')} />}
+      {dialog?.kind === 'qr' && <QrModal session={target} onClose={() => { setDialog(null); reload() }} />}
+      {dialog?.kind === 'delete' && (
+        <ConfirmDialog title={`تمسح «${target.title}»؟`} confirmLabel="امسح الحصة" pending={remove.pending} error={remove.error}
+          onConfirm={() => remove.run(target)} onClose={() => setDialog(null)}>
+          <p>{target.total > 0
+            ? `متسجل فيها حضور ${fmtNum(target.total)} طالب، وهيتمسح معاها وتتغيّر نسب حضورهم. مفيش رجوع بعد المسح.`
+            : 'مفيش حضور متسجل فيها. مفيش رجوع بعد المسح.'}</p>
+        </ConfirmDialog>
+      )}
     </div>
   )
 }

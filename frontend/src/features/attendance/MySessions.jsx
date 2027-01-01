@@ -2,7 +2,7 @@ import { KeyRound } from 'lucide-react'
 import { fmtDateTime, fmtNum } from '../../lib/format'
 import { EmptyState, Resource, SkeletonList, Tag } from '../../components/ui'
 import DataTable from '../_shared/DataTable'
-import { sessionStateLabel } from './attendance.config'
+import { STATUS, sessionStateLabel } from './attendance.config'
 
 function CoursePicker({ courses, selected, onSelect }) {
   return (
@@ -32,9 +32,18 @@ function sessionColumns(onCheckIn) {
     { key: 'scheduledStart', header: 'الموعد', cell: (s) => fmtDateTime(s.scheduledStart) },
     {
       key: 'status', header: 'الحضور',
-      cell: (s) => (s.status === 'OPEN'
-        ? <button type="button" onClick={() => onCheckIn(s)} className="btn-primary"><KeyRound size={16} aria-hidden="true" />تسجيل الحضور</button>
-        : <Tag>{sessionStateLabel(s.status)}</Tag>),
+      cell: (s) => {
+        // What is recorded comes first: someone already present has nothing left to do. Marked absent can still walk in.
+        const mine = STATUS[s.myStatus]
+        const canCheckIn = s.status === 'OPEN' && (!mine || s.myStatus === 'ABSENT')
+        return (
+          <span className="flex flex-wrap items-center gap-2">
+            {mine && <Tag tone={mine.tone} icon={mine.icon}>{mine.label}</Tag>}
+            {canCheckIn && <button type="button" onClick={() => onCheckIn(s)} className="btn-primary"><KeyRound size={16} aria-hidden="true" />تسجيل الحضور</button>}
+            {!mine && !canCheckIn && <Tag>{sessionStateLabel(s.status)}</Tag>}
+          </span>
+        )
+      },
     },
   ]
 }
