@@ -1,4 +1,4 @@
-import { useParams, Navigate } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { BookOpen, CheckCircle2, Clock, GraduationCap, Users2 } from 'lucide-react'
 import { useResource } from '../hooks/useResource'
 import { SITE, usePageMeta } from '../lib/seo'
@@ -6,6 +6,7 @@ import { Avatar, EmptyState, Skeleton } from '../components/ui'
 import Pinned from '../components/board/Pinned'
 import { Underlined } from '../components/board/MarkerStroke'
 import MarketingPage from '../features/marketing/MarketingPage'
+import LoadProblem from '../features/marketing/LoadProblem'
 import CourseSheet from '../features/marketing/CourseSheet'
 
 const personJsonLd = (t, id) => ({
@@ -35,7 +36,7 @@ function Fact({ icon: Icon, children }) {
 
 export default function TeacherProfile() {
   const { id } = useParams()
-  const { data: teacher, loading, error } = useResource(`/public/teachers/${id}`)
+  const { data: teacher, error, status, reload } = useResource(`/public/teachers/${id}`)
   usePageMeta({
     title: teacher ? [teacher.name, teacher.title].filter(Boolean).join(' — ') : undefined,
     description: teacher?.bio || undefined,
@@ -44,8 +45,10 @@ export default function TeacherProfile() {
     jsonLd: teacher ? personJsonLd(teacher, id) : undefined,
   })
 
-  if (error && !teacher) return <Navigate to="/features" replace />
-  if (loading && !teacher) return <MarketingPage><ProfileSkeleton /></MarketingPage>
+  if (error && !teacher) {
+    return <LoadProblem missing={status === 404} title="صفحة المدرس دي مش متاحة" hint="ممكن تكون اتقفلت أو الرابط قديم." onRetry={reload} />
+  }
+  if (!teacher) return <MarketingPage><ProfileSkeleton /></MarketingPage>
 
   const courses = teacher.courses || []
   return (

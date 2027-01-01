@@ -51,7 +51,8 @@ public final class TrustedClientIpResolver {
         }
         return nearest == null ? peer : nearest;
     }
-    private static boolean internal(String ip) {
+    /** A private, loopback or link-local address: one of our own machines, never a visitor. */
+    public static boolean internal(String ip) {
         try {
             InetAddress a = InetAddress.getByName(literal(ip));
             boolean uniqueLocalV6 = a.getAddress().length == 16 && (a.getAddress()[0] & 0xfe) == 0xfc;

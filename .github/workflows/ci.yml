@@ -76,6 +76,7 @@ jobs:
           MANARAH_TEST_PG_PASSWORD: ci-test-owner-pass
         run: >
           mvn -B test -DexcludedGroups=isolated-container
+          -Dspring.datasource.hikari.minimum-idle=1
           -Dspring.profiles.active=postgres
           -DMANARAH_JWT_SECRET=Y2ktdGVzdC1vbmx5LXNlY3JldC1kby1ub3QtdXNlLWluLXByb2Q=
 

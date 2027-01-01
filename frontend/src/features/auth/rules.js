@@ -1,4 +1,4 @@
-import { apiErrorMessage } from '../../lib/apiError'
+import { apiErrorMessage } from '../../lib/apiError.js'
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 

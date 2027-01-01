@@ -86,8 +86,11 @@ public class LoginAttemptLimiter {
         String account = identifier == null ? "" : identifier.trim().toLowerCase(Locale.ROOT);
         String address = RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes request
                 ? clientIps.bestEffort(request.getRequest()) : "internal";
-        return List.of(new Counter(KEY_PREFIX + "pair:" + address + ":" + account, maxFailures),
-                new Counter(KEY_PREFIX + "address:" + address, maxFailures * PER_ADDRESS),
-                new Counter(KEY_PREFIX + "account:" + account, maxFailures * PER_ACCOUNT));
+        boolean visitor = !"internal".equals(address) && !TrustedClientIpResolver.internal(address);
+        var pair = new Counter(KEY_PREFIX + "pair:" + address + ":" + account, maxFailures);
+        var everywhere = new Counter(KEY_PREFIX + "account:" + account, maxFailures * PER_ACCOUNT);
+        // An internal address is a proxy that did not name its visitor: counting on it would lock everybody out at once.
+        if (!visitor) return List.of(pair, everywhere);
+        return List.of(pair, everywhere, new Counter(KEY_PREFIX + "address:" + address, maxFailures * PER_ADDRESS));
     }
 }

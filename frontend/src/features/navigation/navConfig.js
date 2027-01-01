@@ -4,6 +4,7 @@ import {
   Banknote, Receipt, ScanLine, ShieldCheck, SlidersHorizontal, Trophy, UserCog, UserRound, UserX, Users, Wallet,
 } from 'lucide-react'
 import { ADMIN_ROLES } from '../../lib/roles'
+import { canOpen } from './access'
 import SubscriptionNavBadge from '../platform-subscriptions/components/SubscriptionNavBadge'
 
 const ALL = 'ALL'
@@ -141,6 +142,12 @@ export function buildNavigation(role) {
         .map(({ roles, ...item }) => item),
     }))
     .filter((section) => section.items.length > 0)
+}
+
+/** Whether a role has any business on a page: the menu's own rules, plus the detail pages behind it. */
+export function mayOpenPage(pathname, role) {
+  const own = role === 'CENTER_ADMIN' ? routeItems(buildNavigation(role)).map((item) => item.to) : null
+  return canOpen(Object.values(ITEMS).filter((item) => item.to), pathname, role, own)
 }
 
 /** Pages about renting the platform and its sales share: for the owner of an academy or center, not its staff. */

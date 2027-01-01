@@ -150,6 +150,7 @@ public class LessonCheckpointService {
                 .orElseThrow(() -> NotFoundException.of("السؤال", c.getQuestionId()));
 
         boolean correct = grade(tenantId, q, req);
+        answers.lockStudent(studentId);
         var row = answers.findByTenantIdAndCheckpointIdAndStudentId(tenantId, checkpointId, studentId)
                 .orElseGet(() -> {
                     var fresh = new LessonCheckpointAnswer();

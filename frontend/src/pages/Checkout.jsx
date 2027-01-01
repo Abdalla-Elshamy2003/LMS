@@ -1,12 +1,15 @@
 import { useState } from 'react'
-import { useParams, Link, Navigate } from 'react-router-dom'
+import { useParams, Link, useLocation } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { apiErrorMessage } from '../lib/apiError'
 import { usePageMeta } from '../lib/seo'
+import { loginPath } from '../lib/returnTo'
 import { useResource } from '../hooks/useResource'
 import { Skeleton } from '../components/ui'
+import BoardNotice from '../components/BoardNotice'
+import LoadProblem from '../features/marketing/LoadProblem'
 import EmailCodeEntry from '../components/EmailCodeEntry'
 import CheckoutShell, { FormSheet } from '../features/checkout/CheckoutShell'
 import CourseSummary from '../features/checkout/CourseSummary'
@@ -23,11 +26,12 @@ const NO_CODE = 'اكتب كود الاشتراك اللي استلمته من �
  */
 export default function Checkout() {
   const { courseId } = useParams()
+  const location = useLocation()
   const { user, loginWithToken, switchTeacher } = useAuth()
   // A signed-in student buying from a teacher — theirs or a new one — only needs the code: the same account
   // joins that teacher if it has to.
   const asStudent = user?.role === 'STUDENT'
-  const { data: course, error: loadError } = useResource(`/public/courses/${courseId}`)
+  const { data: course, error: loadError, status, reload } = useResource(`/public/courses/${courseId}`)
   const emailMode = useEmailCodeMode()
   const [form, setForm] = useState(EMPTY_ACCOUNT)
   const [saving, setSaving] = useState(false)
@@ -36,8 +40,16 @@ export default function Checkout() {
   const [verifyingEmail, setVerifyingEmail] = useState(false)
   usePageMeta({ title: course ? `الاشتراك في ${course.title}` : 'الاشتراك في كورس', path: `/checkout/${courseId}`, noindex: true })
 
-  if (loadError && !course) return <Navigate to="/features" replace />
-  if (user && !asStudent && !done) return <Navigate to="/app" replace />
+  if (loadError && !course) {
+    return <LoadProblem missing={status === 404} title="الكورس ده مش متاح" hint="ممكن يكون اتقفل أو الرابط قديم. اسأل المستر على الرابط الجديد." onRetry={reload} />
+  }
+  if (user && !asStudent && !done) {
+    return (
+      <BoardNotice title="الصفحة دي للطلاب بس" text={`إنت داخل بحساب ${user.roleArabic || user.fullName}. عشان تشترك في كورس، سجّل خروج وادخل بحساب طالب.`}>
+        <Link to="/app" className="btn-primary">ارجع للوحتك</Link>
+      </BoardNotice>
+    )
+  }
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
   const submit = async (e, emailVerificationToken) => {
@@ -69,7 +81,7 @@ export default function Checkout() {
     try {
       const { data } = await api.post('/courses/redeem-code', { code: form.code.trim() })
       if (data?.switchTo) return await switchTeacher(data.switchTo, '/app/courses')
-      location.href = '/app/courses'
+      window.location.href = '/app/courses'
     } catch (err) {
       setError(apiErrorMessage(err, 'تعذّر تفعيل الكود، راجعه وجرّب تاني'))
       setSaving(false)
@@ -136,7 +148,7 @@ export default function Checkout() {
       )}
       {!done && !asStudent && (
         <p className="mt-5 text-center text-sm text-ink-600">
-          لديك حساب بالفعل؟ <Link to="/login" className="font-semibold text-brand-700 underline">سجّل الدخول</Link>، وفعّل الكود من صفحة الكورسات.
+          لديك حساب بالفعل؟ <Link to={loginPath(location)} className="font-semibold text-brand-700 underline">سجّل الدخول</Link> وهترجع هنا تكتب الكود.
         </p>
       )}
     </CheckoutShell>

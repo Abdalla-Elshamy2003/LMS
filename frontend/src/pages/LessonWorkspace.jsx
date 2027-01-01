@@ -13,6 +13,7 @@ import LessonStage from '../features/learning/LessonStage'
 import LessonDetails from '../features/learning/LessonDetails'
 import LessonSidebar from '../features/learning/LessonSidebar'
 import { isVideo, mediaUrl } from '../features/learning/lessonMedia'
+import { readAcademy } from '../lib/session'
 
 const STAFF_ROLES = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'ASSISTANT', 'CONTENT_MANAGER']
 const HEAD_OFFICE = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER']
@@ -55,7 +56,7 @@ export default function LessonWorkspace() {
         const { data } = await api.get('/academies')
         const academy = data.find(a => String(a.id) === requestedAcademy)
         if (!academy) throw new Error('غير مسموح بفتح هذه المساحة')
-        const current = JSON.parse(sessionStorage.getItem('manarah_academy') || 'null')
+        const current = readAcademy()
         if (String(current?.id) !== requestedAcademy) {
           sessionStorage.setItem('manarah_academy', JSON.stringify({ id: academy.id, name: academy.name, slug: academy.slug }))
           const target = new URL(window.location.href)
