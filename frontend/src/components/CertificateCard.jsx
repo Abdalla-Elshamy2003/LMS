@@ -11,10 +11,11 @@ import { Spinner } from './ui'
  * The PDF is produced by rasterizing this exact DOM (see lib/pdf.js) — the safest
  * route for perfectly-shaped Arabic text without backend font/RTL PDF plumbing.
  */
-export default function CertificateCard({ cert, tenantName = 'أكاديمية دروس' }) {
+export default function CertificateCard({ cert }) {
   const ref = useRef(null)
   const [qr, setQr] = useState('')
   const [downloading, setDownloading] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   const verifyUrl = `${window.location.origin}/verify/${cert.verifyCode}`
 
@@ -24,8 +25,11 @@ export default function CertificateCard({ cert, tenantName = 'أكاديمية �
 
   const download = async () => {
     setDownloading(true)
+    setFailed(false)
     try {
       await exportElementToPdfLandscape(ref.current, `شهادة-${cert.studentName}-${cert.serial}.pdf`)
+    } catch {
+      setFailed(true)
     } finally {
       setDownloading(false)
     }
@@ -38,7 +42,7 @@ export default function CertificateCard({ cert, tenantName = 'أكاديمية �
         <div className="relative flex h-full flex-col items-center justify-between">
           <div className="flex items-center gap-2">
             <BrandMark />
-            <span className="font-display text-lg font-extrabold text-brand-900">{tenantName}</span>
+            <span className="font-display text-lg font-extrabold text-brand-900">{cert.issuer || 'دروس'}</span>
           </div>
 
           <div>
@@ -70,6 +74,7 @@ export default function CertificateCard({ cert, tenantName = 'أكاديمية �
         </div>
       </div>
 
+      {failed && <p role="alert" className="text-center text-sm font-semibold text-rose-700">الملف ما اتجهزش. جرّب تاني.</p>}
       <button type="button" onClick={download} disabled={downloading} aria-busy={downloading || undefined} className="btn-primary mx-auto flex">
         {downloading ? <><Spinner className="h-4 w-4 border-white/40 border-t-white" /> جارٍ التجهيز...</> : <><Download size={16} aria-hidden="true" /> تحميل PDF</>}
       </button>

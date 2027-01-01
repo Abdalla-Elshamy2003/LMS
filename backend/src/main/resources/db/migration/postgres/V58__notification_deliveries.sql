@@ -30,6 +30,3 @@ CREATE INDEX idx_notifications_inbox ON notifications (recipient_user_id, create
 UPDATE notifications SET status = 'FAILED' WHERE channel <> 'IN_APP' AND status = 'PENDING';
 
 ALTER TABLE announcements ADD COLUMN recipients INTEGER;
-
--- The assistant desk reads only today's sessions.
-CREATE INDEX idx_sessions_tenant_start ON class_sessions (tenant_id, scheduled_start);

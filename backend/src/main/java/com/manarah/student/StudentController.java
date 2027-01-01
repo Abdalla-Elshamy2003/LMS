@@ -46,10 +46,11 @@ public class StudentController {
         return service.search(q, branchId, status, academicStatus, page, size);
     }
 
-    @GetMapping("/all")
-    @PreAuthorize(STAFF + " or hasAnyRole('ACCOUNTANT','CONTENT_MANAGER','SUPPORT')")
-    public List<StudentSummary> all() {
-        return service.all();
+    /** Ids only, every match at once: "select all" on the card printing page. */
+    @GetMapping("/ids")
+    @PreAuthorize(STAFF)
+    public List<Long> ids(@RequestParam(required = false) String q) {
+        return service.ids(q);
     }
 
     @GetMapping("/me")
@@ -65,7 +66,7 @@ public class StudentController {
     @GetMapping("/{id}")
     public StudentDetail get(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
         accessPolicy.assertCanView(actor, id);
-        return service.get(id);
+        return service.get(actor, id);
     }
 
     @GetMapping("/{id}/timeline")
@@ -95,11 +96,9 @@ public class StudentController {
     @GetMapping("/{id}/ai-insight")
     public AiInsightService.Insight aiInsight(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
         accessPolicy.assertCanView(actor, id);
-        StudentDetail d = service.get(id);
-        var sum = d.summary();
+        StudentDetail d = service.get(actor, id);
         List<String> reasons = d.risk() == null ? List.of() : d.risk().reasons();
-        return aiInsight.forStudent(sum.fullName(), sum.overallPercent(), sum.attendanceRate(),
-                sum.homeworkRate(), sum.avgScore(), sum.academicStatus(), reasons);
+        return aiInsight.forStudent(actor.getId(), d.summary(), reasons);
     }
 
     @PostMapping("/{id}/guardians")

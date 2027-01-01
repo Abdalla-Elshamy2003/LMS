@@ -36,6 +36,9 @@ public class CalendarEvent extends BaseEntity {
     @Column(name = "related_id")
     private Long relatedId;
 
+    @Column(name = "created_by")
+    private Long createdBy;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 }

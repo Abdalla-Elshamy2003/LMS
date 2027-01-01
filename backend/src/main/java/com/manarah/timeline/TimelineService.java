@@ -34,7 +34,7 @@ public class TimelineService {
 
     public PageResponse<TimelineEntry> forStudent(Long studentId, int page, int size) {
         return PageResponse.of(
-                repo.findByTenantIdAndStudentIdOrderByOccurredAtDesc(TenantContext.require(), studentId, PageRequest.of(page, size)),
+                repo.findByTenantIdAndStudentIdOrderByOccurredAtDesc(TenantContext.require(), studentId, PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100)))),
                 e -> e);
     }
 }

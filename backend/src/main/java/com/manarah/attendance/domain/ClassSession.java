@@ -41,6 +41,17 @@ public class ClassSession extends BaseEntity {
     @Column(name = "qr_expires_at")
     private Instant qrExpiresAt;
 
+    /** The code shown before the current one; still accepted until its own expiry. */
+    @Column(name = "qr_prev_token")
+    private String qrPrevToken;
+
+    @Column(name = "qr_prev_expires_at")
+    private Instant qrPrevExpiresAt;
+
+    /** The weekly schedule slot this session was started from, if any. */
+    @Column(name = "slot_id")
+    private Long slotId;
+
     /** SCHEDULED, OPEN, CLOSED */
     @Column(nullable = false)
     private String status = "SCHEDULED";

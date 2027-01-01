@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Tag } from '../../components/ui'
+import { fmtRate } from '../../lib/format'
 import { DataTable, PendingButton } from '../_shared'
 import { NOTE_KINDS, PRIORITIES, dayLabel } from './labels'
 import { ROW_BTN } from './desk.config'
@@ -55,8 +56,8 @@ const ABSENT_COLUMNS = [
 
 const AT_RISK_COLUMNS = [
   { key: 'name', header: 'الطالب', primary: true, cell: (s) => studentLink(s.id, s.name) },
-  { key: 'overallPercent', header: 'الأداء', align: 'end', cell: (s) => <span className="tabular">{Math.round(s.overallPercent)}٪</span> },
-  { key: 'attendanceRate', header: 'الحضور', align: 'end', cell: (s) => <span className="tabular">{Math.round(s.attendanceRate)}٪</span> },
+  { key: 'overallPercent', header: 'الأداء', align: 'end', cell: (s) => <span className="tabular">{fmtRate(s.overallPercent)}</span> },
+  { key: 'attendanceRate', header: 'الحضور', align: 'end', cell: (s) => <span className="tabular">{fmtRate(s.attendanceRate)}</span> },
 ]
 
 /** The four lists under the desk figures: open tasks, due follow-ups, today's absences, students at risk. */

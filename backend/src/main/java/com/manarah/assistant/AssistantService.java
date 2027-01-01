@@ -1,5 +1,9 @@
 package com.manarah.assistant;
 
+import com.manarah.attendance.domain.AttendanceRecord;
+import com.manarah.attendance.domain.ClassSession;
+import com.manarah.attendance.repo.AttendanceRecordRepository;
+import com.manarah.attendance.repo.ClassSessionRepository;
 import com.manarah.academy.TeacherScope;
 import com.manarah.common.exception.ApiExceptions.BadRequestException;
 import com.manarah.common.exception.ApiExceptions.ForbiddenException;
@@ -15,15 +19,12 @@ import com.manarah.identity.repo.UserRepository;
 import com.manarah.security.UserPrincipal;
 import com.manarah.student.domain.Student;
 import com.manarah.student.repo.StudentRepository;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 /**
@@ -47,16 +48,17 @@ public class AssistantService {
     private final SubmissionRepository submissions;
     private final StudentExamRepository studentExams;
     private final SupportCaseRepository supportCases;
-    private final JdbcTemplate jdbc;
+    private final ClassSessionRepository sessions;
+    private final AttendanceRecordRepository attendance;
     private final TeacherScope teacherScope;
 
     public AssistantService(AssistantTaskRepository tasks, StudentNoteRepository notes, UserRepository users,
                             StudentRepository students, CourseRepository courses, SubmissionRepository submissions,
                             StudentExamRepository studentExams, SupportCaseRepository supportCases,
-                            JdbcTemplate jdbc, TeacherScope teacherScope) {
+                            ClassSessionRepository sessions, AttendanceRecordRepository attendance, TeacherScope teacherScope) {
         this.tasks = tasks; this.notes = notes; this.users = users; this.students = students; this.courses = courses;
         this.submissions = submissions; this.studentExams = studentExams; this.supportCases = supportCases;
-        this.jdbc = jdbc; this.teacherScope = teacherScope;
+        this.sessions = sessions; this.attendance = attendance; this.teacherScope = teacherScope;
     }
 
     public record TaskRequest(String title, String details, String priority, LocalDate dueDate, Long studentId,
@@ -225,10 +227,10 @@ public class AssistantService {
                 .sorted(Comparator.comparing(StudentNote::getFollowUpOn)).toList();
         List<NoteView> followUps = dueNotes.stream().limit(8).map(n -> view(n, names)).toList();
 
-        List<Map<String, Object>> absent = absentToday(tenantId, today);
+        List<AttendanceRecord> absentees = absentToday(tenantId, today);
+        List<Map<String, Object>> absent = absentRows(tenantId, absentees.stream().limit(12).toList(), names);
 
-        List<Map<String, Object>> atRisk = students
-                .findTop6ByTenantIdAndStatusAndAcademicStatusInOrderByOverallPercentAscIdAsc(tenantId, "ACTIVE", List.of("AT_RISK", "NEEDS_ATTENTION")).stream()
+        List<Map<String, Object>> atRisk = students.needingHelp(tenantId, org.springframework.data.domain.PageRequest.of(0, 6)).stream()
                 .map(s -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", s.getId()); m.put("name", s.getFullName()); m.put("code", s.getCode());
@@ -240,7 +242,7 @@ public class AssistantService {
         Map<String, Object> counts = new LinkedHashMap<>();
         counts.put("homeworkToGrade", homework); counts.put("examsToReview", exams); counts.put("openSupport", support);
         counts.put("openTasks", open.size()); counts.put("overdueTasks", overdue);
-        counts.put("followUpsDue", dueNotes.size()); counts.put("absentToday", absent.size());
+        counts.put("followUpsDue", dueNotes.size()); counts.put("absentToday", absentees.size());
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("counts", counts); out.put("tasks", topTasks); out.put("followUps", followUps);
@@ -248,24 +250,23 @@ public class AssistantService {
         return out;
     }
 
-    /** Up to 12 absences from today's sessions. Timestamps are stored as UTC text, so the day's limits are compared as text. */
-    private List<Map<String, Object>> absentToday(Long tenantId, LocalDate today) {
-        return jdbc.query("""
-                SELECT a.student_id, st.full_name, s.title, s.scheduled_start FROM class_sessions s
-                JOIN attendance_records a ON a.session_id = s.id AND a.status = 'ABSENT'
-                JOIN students st ON st.id = a.student_id
-                WHERE s.tenant_id = ? AND s.scheduled_start >= ? AND s.scheduled_start < ?
-                ORDER BY s.scheduled_start DESC, a.id LIMIT 12""",
-                (rs, i) -> {
-                    Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("studentId", rs.getLong("student_id")); m.put("studentName", rs.getString("full_name"));
-                    m.put("session", rs.getString("title")); m.put("at", rs.getTimestamp("scheduled_start").toInstant());
-                    return m;
-                }, tenantId, utcText(today), utcText(today.plusDays(1)));
+    private List<AttendanceRecord> absentToday(Long tenantId, LocalDate today) {
+        Instant from = today.atStartOfDay(ZONE).toInstant(), to = today.plusDays(1).atStartOfDay(ZONE).toInstant();
+        List<Long> held = sessions.findByTenantIdAndScheduledStartBetweenOrderByScheduledStart(tenantId, from, to).stream()
+                .filter(s -> s.getScheduledStart().isBefore(to)).map(ClassSession::getId).toList();
+        return held.isEmpty() ? List.of() : attendance.findByTenantIdAndSessionIdInAndStatus(tenantId, held, "ABSENT");
     }
 
-    private static String utcText(LocalDate day) {
-        return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC).format(day.atStartOfDay(ZONE));
+    private List<Map<String, Object>> absentRows(Long tenantId, List<AttendanceRecord> records, Names names) {
+        Map<Long, ClassSession> byId = new HashMap<>();
+        sessions.findAllById(records.stream().map(AttendanceRecord::getSessionId).distinct().toList()).forEach(s -> byId.put(s.getId(), s));
+        return records.stream().map(rec -> {
+            ClassSession session = byId.get(rec.getSessionId());
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("studentId", rec.getStudentId()); m.put("studentName", names.student(rec.getStudentId()));
+            m.put("session", session.getTitle()); m.put("at", session.getScheduledStart());
+            return m;
+        }).toList();
     }
 
     // ---- helpers -------------------------------------------------------------------------------------------

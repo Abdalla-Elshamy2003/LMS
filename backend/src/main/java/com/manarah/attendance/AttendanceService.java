@@ -6,139 +6,131 @@ import com.manarah.attendance.domain.ClassSession;
 import com.manarah.attendance.repo.AttendanceRecordRepository;
 import com.manarah.attendance.repo.ClassSessionRepository;
 import com.manarah.common.events.DomainEvents;
-import com.manarah.common.exception.ApiExceptions.BadRequestException;
-import com.manarah.common.exception.ApiExceptions.NotFoundException;
+import com.manarah.common.exception.ApiExceptions.*;
 import com.manarah.common.tenant.TenantContext;
+import com.manarah.course.domain.Course;
 import com.manarah.course.repo.CourseRepository;
+import com.manarah.enrollment.domain.Enrollment;
 import com.manarah.enrollment.repo.EnrollmentRepository;
 import com.manarah.identity.domain.Role;
-import com.manarah.identity.repo.UserRepository;
 import com.manarah.security.UserPrincipal;
+import com.manarah.student.domain.Student;
 import com.manarah.student.repo.StudentRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+/** Who came to a class session: the staff roster, the rotating QR, and what each student sees of their own record. */
 @Service
 public class AttendanceService {
 
     private static final int QR_TTL_SECONDS = 120; // dynamic QR rotates every 2 minutes (§5)
+    private static final int LATE_AFTER_MINUTES = 10;
+    private static final Set<String> STATUSES = Set.of("PRESENT", "LATE", "ABSENT", "EXCUSED");
+    private static final Set<String> CAME = Set.of("PRESENT", "LATE");
+    private static final String UNMARKED = "UNMARKED";
 
+    private final ClassSessionService classSessions;
     private final ClassSessionRepository sessions;
     private final AttendanceRecordRepository records;
     private final CourseRepository courses;
     private final EnrollmentRepository enrollments;
     private final StudentRepository students;
-    private final UserRepository users;
     private final ApplicationEventPublisher events;
     private final com.manarah.academy.LinkedStudentAccounts linked;
 
-    public AttendanceService(ClassSessionRepository sessions, AttendanceRecordRepository records,
-                             CourseRepository courses, EnrollmentRepository enrollments,
-                             StudentRepository students, UserRepository users, ApplicationEventPublisher events,
-                             com.manarah.academy.LinkedStudentAccounts linked) {
-        this.linked = linked;
-        this.sessions = sessions;
-        this.records = records;
-        this.courses = courses;
-        this.enrollments = enrollments;
-        this.students = students;
-        this.users = users;
-        this.events = events;
+    public AttendanceService(ClassSessionService classSessions, ClassSessionRepository sessions, AttendanceRecordRepository records,
+                             CourseRepository courses, EnrollmentRepository enrollments, StudentRepository students,
+                             ApplicationEventPublisher events, com.manarah.academy.LinkedStudentAccounts linked) {
+        this.classSessions = classSessions; this.sessions = sessions; this.records = records; this.courses = courses;
+        this.enrollments = enrollments; this.students = students; this.events = events; this.linked = linked;
     }
 
-    /** Staff see every session; a TEACHER only ever sees sessions for courses they actually teach —
-     *  the same "resource ownership, not just role" rule used elsewhere (students, exams, etc.). */
-    public List<SessionView> list(UserPrincipal actor) {
-        Long tenantId = TenantContext.require();
-        var all = actor.getRole() == Role.TEACHER
-                ? sessions.findByTenantIdAndTeacherIdOrderByScheduledStartDesc(tenantId, actor.getId())
-                : sessions.findByTenantIdOrderByScheduledStartDesc(tenantId);
-        return all.stream().map(this::toView).toList();
+    // ---- the roster -----------------------------------------------------------------------------------------
+
+    /** The students studying the course (the session's group only, if it has one), plus anyone already recorded here. */
+    public List<RosterRow> roster(UserPrincipal actor, Long sessionId) {
+        ClassSession s = classSessions.session(actor, sessionId);
+        Long tenantId = s.getTenantId();
+        Map<Long, AttendanceRecord> recorded = recordsOf(s);
+        Set<Long> ids = new LinkedHashSet<>(recorded.keySet());
+        enrollments.findByTenantIdAndCourseId(tenantId, s.getCourseId()).stream()
+                .filter(e -> EnrollmentRepository.STUDYING.contains(e.getStatus()))
+                .filter(e -> s.getGroupId() == null || s.getGroupId().equals(e.getGroupId()))
+                .forEach(e -> ids.add(e.getStudentId()));
+        return students.findAllById(ids).stream().filter(st -> st.getTenantId().equals(tenantId))
+                .sorted(Comparator.comparing(Student::getFullName))
+                .map(st -> {
+                    AttendanceRecord r = recorded.get(st.getId());
+                    return new RosterRow(st.getId(), st.getFullName(), st.getCode(), r == null ? UNMARKED : r.getStatus(),
+                            r == null ? 0 : r.getLateMinutes(), r == null ? null : r.getReason(), r == null ? null : r.getMethod());
+                }).toList();
     }
 
-    public List<SessionView> byCourse(Long courseId) {
-        Long tenantId = TenantContext.require();
-        return sessions.findByTenantIdAndCourseIdOrderByScheduledStartDesc(tenantId, courseId).stream()
-                .map(this::toView).toList();
-    }
-
+    /**
+     * Saves what changed on the roster. A row equal to what is stored is left exactly as it was — its time, its method
+     * and who recorded it — and a parent hears about an absence only when the student actually becomes absent.
+     */
     @Transactional
-    public SessionView createSession(CreateSessionRequest req) {
-        Long tenantId = TenantContext.require();
-        var course = courses.findByTenantIdAndId(tenantId, req.courseId())
-                .orElseThrow(() -> NotFoundException.of("الكورس", req.courseId()));
-        ClassSession s = new ClassSession();
-        s.setTenantId(tenantId);
-        s.setCourseId(req.courseId());
-        s.setGroupId(req.groupId());
-        s.setTeacherId(req.teacherId() != null ? req.teacherId() : course.getTeacherId());
-        s.setRoomId(req.roomId());
-        s.setTitle(req.title() != null ? req.title() : "محاضرة " + course.getTitle());
-        s.setScheduledStart(req.scheduledStart());
-        s.setScheduledEnd(req.scheduledEnd());
-        sessions.save(s);
-        return toView(s);
-    }
-
-    public List<RosterRow> roster(Long sessionId) {
-        Long tenantId = TenantContext.require();
-        ClassSession s = sessions.findByTenantIdAndId(tenantId, sessionId)
-                .orElseThrow(() -> NotFoundException.of("الجلسة", sessionId));
-        List<RosterRow> rows = new ArrayList<>();
-        for (var enr : enrollments.findByTenantIdAndCourseId(tenantId, s.getCourseId())) {
-            var student = students.findByTenantIdAndId(tenantId, enr.getStudentId()).orElse(null);
-            if (student == null) continue;
-            var rec = records.findByTenantIdAndSessionIdAndStudentId(tenantId, sessionId, enr.getStudentId()).orElse(null);
-            rows.add(new RosterRow(student.getId(), student.getFullName(), student.getCode(),
-                    rec == null ? "UNMARKED" : rec.getStatus(),
-                    rec == null ? 0 : rec.getLateMinutes(), rec == null ? null : rec.getReason()));
-        }
-        return rows;
-    }
-
-    @Transactional
-    public void mark(UserPrincipal actor, Long sessionId, MarkRequest req) {
-        Long tenantId = TenantContext.require();
-        ClassSession s = sessions.findByTenantIdAndId(tenantId, sessionId)
-                .orElseThrow(() -> NotFoundException.of("الجلسة", sessionId));
-        String courseTitle = courses.findByTenantIdAndId(tenantId, s.getCourseId()).map(c -> c.getTitle()).orElse("");
+    public MarkResult mark(UserPrincipal actor, Long sessionId, MarkRequest req) {
+        ClassSession s = classSessions.lockedSession(actor, sessionId);
+        requireStarted(s);
+        Long tenantId = s.getTenantId();
+        Map<Long, AttendanceRecord> recorded = recordsOf(s);
+        Set<Long> studying = enrollments.findByTenantIdAndCourseId(tenantId, s.getCourseId()).stream()
+                .filter(e -> EnrollmentRepository.STUDYING.contains(e.getStatus())).map(Enrollment::getStudentId).collect(Collectors.toSet());
+        String courseTitle = titleOf(s);
+        int changed = 0;
         for (MarkRow row : req.rows()) {
-            AttendanceRecord rec = records.findByTenantIdAndSessionIdAndStudentId(tenantId, sessionId, row.studentId())
-                    .orElseGet(() -> {
-                        AttendanceRecord r = new AttendanceRecord();
-                        r.setTenantId(tenantId);
-                        r.setSessionId(sessionId);
-                        r.setStudentId(row.studentId());
-                        return r;
-                    });
+            AttendanceRecord rec = recorded.get(row.studentId());
+            if (rec == null && !studying.contains(row.studentId())) throw new BadRequestException("فيه طالب مش مشترك في الكورس ده");
+            if (UNMARKED.equals(row.status())) {
+                if (rec == null) continue;
+                records.delete(rec);
+                events.publishEvent(new DomainEvents.StudentMetricsDirty(tenantId, row.studentId()));
+                changed++;
+                continue;
+            }
+            if (!STATUSES.contains(row.status())) throw new BadRequestException("حالة الحضور غير معروفة");
+            int late = "LATE".equals(row.status()) && row.lateMinutes() != null ? row.lateMinutes() : 0;
+            if (late < 0 || late > 600) throw new BadRequestException("دقايق التأخير لازم تبقى بين 0 و600");
+            String reason = row.reason() == null || row.reason().isBlank() ? null : row.reason().trim();
+            if (rec != null && rec.getStatus().equals(row.status()) && rec.getLateMinutes() == late && Objects.equals(rec.getReason(), reason)) continue;
+            if (rec == null) recorded.put(row.studentId(), rec = blank(s, row.studentId()));
+            String before = rec.getStatus();
             rec.setStatus(row.status());
-            rec.setLateMinutes(row.lateMinutes() != null ? row.lateMinutes() : 0);
-            rec.setReason(row.reason());
+            rec.setLateMinutes(late);
+            rec.setReason(reason);
             rec.setMethod("MANUAL");
             rec.setRecordedBy(actor.getId());
-            if ("PRESENT".equals(row.status()) || "LATE".equals(row.status())) {
-                rec.setArrivalTime(Instant.now());
-            }
+            if (!CAME.contains(row.status())) rec.setArrivalTime(null);
+            else if (!CAME.contains(before == null ? "" : before)) rec.setArrivalTime(underWay(s) ? Instant.now() : null);
             records.save(rec);
-            emitFor(tenantId, row.studentId(), row.status(), rec.getLateMinutes(), s.getId(), courseTitle);
+            changed++;
+            announce(s, row.studentId(), before, row.status(), late, courseTitle);
         }
+        return new MarkResult(changed);
     }
 
-    /** Rotating token for dynamic QR attendance (§5). */
+    // ---- the QR ---------------------------------------------------------------------------------------------
+
+    /** A fresh code for the screen, opening the session if it was not open yet. The code it replaces lives out its two minutes. */
     @Transactional
-    public QrToken rotateQr(Long sessionId) {
-        Long tenantId = TenantContext.require();
-        ClassSession s = sessions.findByTenantIdAndId(tenantId, sessionId)
-                .orElseThrow(() -> NotFoundException.of("الجلسة", sessionId));
+    public QrToken rotateQr(UserPrincipal actor, Long sessionId) {
+        ClassSession s = classSessions.lockedSession(actor, sessionId);
+        if ("CLOSED".equals(s.getStatus())) throw new ConflictException("الحصة مقفولة. افتحها تاني الأول عشان الطلاب يسجلوا");
+        requireStarted(s);
         String token = sessionId + "." + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         Instant expires = Instant.now().plusSeconds(QR_TTL_SECONDS);
+        s.setQrPrevToken(s.getQrToken());
+        s.setQrPrevExpiresAt(s.getQrExpiresAt());
         s.setQrToken(token);
         s.setQrExpiresAt(expires);
         s.setStatus("OPEN");
@@ -146,11 +138,13 @@ public class AttendanceService {
         return new QrToken(token, expires, QR_TTL_SECONDS);
     }
 
-    /** @param studentId the resolved check-in owner — the controller decides this (a student's own
-     *  id for STUDENT callers, never trusted from the request body for them). */
+    /** Staff checking in a student who has no phone, with the code on the screen. */
     @Transactional
-    public RosterRow checkInByQr(Long studentId, String token) {
-        return checkInByQr(TenantContext.require(), studentId, token);
+    public CheckInResult checkInByStaff(UserPrincipal actor, Long studentId, String token) {
+        ClassSession s = byToken(token);
+        if (!s.getTenantId().equals(actor.getTenantId())) throw new BadRequestException("رمز QR غير صالح");
+        classSessions.session(actor, s.getId());
+        return checkIn(s, studentId, token, actor.getId());
     }
 
     /**
@@ -159,104 +153,134 @@ public class AttendanceService {
      * is, on the student's seat there — never with the teacher they happened to have open.
      */
     @Transactional
-    public RosterRow checkInSelf(UserPrincipal actor, Long ownStudentId, String token) {
-        ClassSession session = sessions.findByQrToken(token).orElseThrow(() -> new BadRequestException("رمز QR غير صالح"));
-        if (session.getTenantId().equals(actor.getTenantId())) return checkInByQr(session.getTenantId(), ownStudentId, token);
-        var seat = linked.seatIn(actor, session.getTenantId())
-                .orElseThrow(() -> new BadRequestException("الحصة دي لمدرس إنت مش مشترك معاه"));
-        return checkInByQr(session.getTenantId(), seat.getId(), token);
+    public CheckInResult checkInSelf(UserPrincipal actor, String token) {
+        ClassSession s = byToken(token);
+        Student me = s.getTenantId().equals(actor.getTenantId())
+                ? students.findByTenantIdAndUserId(actor.getTenantId(), actor.getId()).orElseThrow(() -> new BadRequestException("لا يوجد ملف طالب مرتبط بحسابك"))
+                : linked.seatIn(actor, s.getTenantId()).orElseThrow(() -> new BadRequestException("الحصة دي لمدرس إنت مش مشترك معاه"));
+        return checkIn(s, me.getId(), token, null);
     }
 
-    private RosterRow checkInByQr(Long tenantId, Long studentId, String token) {
-        ClassSession s = sessions.findByQrToken(token)
-                .filter(sess -> sess.getTenantId().equals(tenantId))
-                .orElseThrow(() -> new BadRequestException("رمز QR غير صالح"));
-        if (s.getQrExpiresAt() == null || s.getQrExpiresAt().isBefore(Instant.now())) {
-            throw new BadRequestException("انتهت صلاحية رمز QR، حدّث الرمز وحاول مجدداً");
-        }
-        var student = students.findByTenantIdAndId(tenantId, studentId)
-                .orElseThrow(() -> NotFoundException.of("الطالب", studentId));
-        if (!enrollments.existsByTenantIdAndStudentIdAndCourseId(tenantId, studentId, s.getCourseId())) {
-            throw new BadRequestException("أنت غير مسجَّل في هذا الكورس");
-        }
-        String status = "PRESENT";
-        int lateMinutes = 0;
-        if (s.getScheduledStart() != null) {
-            long mins = ChronoUnit.MINUTES.between(s.getScheduledStart(), Instant.now());
-            if (mins > 10) { status = "LATE"; lateMinutes = (int) mins; }
-        }
-        AttendanceRecord rec = records.findByTenantIdAndSessionIdAndStudentId(tenantId, s.getId(), studentId)
-                .orElseGet(() -> {
-                    AttendanceRecord r = new AttendanceRecord();
-                    r.setTenantId(tenantId);
-                    r.setSessionId(s.getId());
-                    r.setStudentId(studentId);
-                    return r;
-                });
-        rec.setStatus(status);
-        rec.setLateMinutes(lateMinutes);
+    /** The code starts with its session's id, so no lookup by code is needed. */
+    private ClassSession byToken(String raw) {
+        String token = raw == null ? "" : raw.trim();
+        int dot = token.indexOf('.');
+        if (dot < 1 || dot > 18 || !token.substring(0, dot).chars().allMatch(c -> c >= '0' && c <= '9')) throw new BadRequestException("رمز QR غير صالح");
+        return sessions.findById(Long.parseLong(token.substring(0, dot)))
+                .filter(s -> token.equals(s.getQrToken()) || token.equals(s.getQrPrevToken()))
+                .orElseThrow(() -> new BadRequestException("الرمز ده قديم أو مش صحيح. امسح الرمز اللي على الشاشة دلوقتي"));
+    }
+
+    private CheckInResult checkIn(ClassSession s, Long studentId, String rawToken, Long recordedBy) {
+        Long tenantId = s.getTenantId();
+        Instant now = Instant.now();
+        Instant expires = rawToken.trim().equals(s.getQrToken()) ? s.getQrExpiresAt() : s.getQrPrevExpiresAt();
+        if ("CLOSED".equals(s.getStatus())) throw new BadRequestException("الحصة اتقفلت. كلّم المدرس يسجّلك");
+        if (expires == null || expires.isBefore(now)) throw new BadRequestException("انتهت صلاحية الرمز. امسح الرمز اللي على الشاشة دلوقتي");
+        Student student = students.findByTenantIdAndId(tenantId, studentId).orElseThrow(() -> NotFoundException.of("الطالب", studentId));
+        enrollments.findByTenantIdAndStudentIdAndCourseId(tenantId, studentId, s.getCourseId())
+                .filter(e -> EnrollmentRepository.STUDYING.contains(e.getStatus()))
+                .orElseThrow(() -> new BadRequestException("مفيش اشتراك شغّال في الكورس ده"));
+        // Hold the session row so a double tap, or the teacher saving the roster, cannot write the same record twice.
+        sessions.lockByTenantIdAndId(tenantId, s.getId());
+        AttendanceRecord rec = records.findByTenantIdAndSessionIdAndStudentId(tenantId, s.getId(), studentId).orElse(null);
+        if (rec != null && !"ABSENT".equals(rec.getStatus()))
+            return new CheckInResult(studentId, student.getFullName(), student.getCode(), rec.getStatus(), rec.getLateMinutes(), true);
+
+        long minutes = s.getScheduledStart() == null ? 0 : ChronoUnit.MINUTES.between(s.getScheduledStart(), now);
+        boolean late = minutes > LATE_AFTER_MINUTES;
+        if (rec == null) rec = blank(s, studentId);
+        String before = rec.getStatus();
+        rec.setStatus(late ? "LATE" : "PRESENT");
+        rec.setLateMinutes(late ? (int) Math.min(minutes, 600) : 0);
+        rec.setReason(null);
         rec.setMethod("QR");
-        rec.setArrivalTime(Instant.now());
+        rec.setRecordedBy(recordedBy);
+        rec.setArrivalTime(now);
         records.save(rec);
-        String courseTitle = courses.findByTenantIdAndId(tenantId, s.getCourseId()).map(c -> c.getTitle()).orElse("");
-        emitFor(tenantId, studentId, status, lateMinutes, s.getId(), courseTitle);
-        return new RosterRow(student.getId(), student.getFullName(), student.getCode(), status, lateMinutes, null);
+        announce(s, studentId, before, rec.getStatus(), rec.getLateMinutes(), titleOf(s));
+        return new CheckInResult(studentId, student.getFullName(), student.getCode(), rec.getStatus(), rec.getLateMinutes(), false);
     }
 
-    /** The logged-in student's own attendance history — no classmates' records. */
+    // ---- the student's own view -----------------------------------------------------------------------------
+
+    /** The logged-in student's own attendance history, newest first — no classmates' records. */
     public List<MyAttendanceRow> myAttendance(Long studentId) {
         Long tenantId = TenantContext.require();
-        return records.findByTenantIdAndStudentId(tenantId, studentId).stream()
-                .map(r -> {
-                    ClassSession s = sessions.findById(r.getSessionId()).orElse(null);
-                    String courseTitle = s == null ? "—"
-                            : courses.findByTenantIdAndId(tenantId, s.getCourseId()).map(c -> c.getTitle()).orElse("—");
-                    return new MyAttendanceRow(r.getSessionId(), courseTitle, s == null ? "—" : s.getTitle(),
-                            s == null ? null : s.getScheduledStart(), r.getStatus(), r.getLateMinutes(), r.getMethod());
-                })
-                .sorted((a, b) -> {
-                    if (a.scheduledStart() == null) return 1;
-                    if (b.scheduledStart() == null) return -1;
-                    return b.scheduledStart().compareTo(a.scheduledStart());
-                })
-                .toList();
+        List<AttendanceRecord> mine = records.findByTenantIdAndStudentId(tenantId, studentId);
+        Map<Long, ClassSession> byId = index(sessions.findAllById(mine.stream().map(AttendanceRecord::getSessionId).toList()), ClassSession::getId);
+        Map<Long, Course> courseById = index(courses.findAllById(byId.values().stream().map(ClassSession::getCourseId).distinct().toList()), Course::getId);
+        return mine.stream().filter(r -> byId.containsKey(r.getSessionId())).map(r -> {
+            ClassSession s = byId.get(r.getSessionId());
+            Course c = courseById.get(s.getCourseId());
+            return new MyAttendanceRow(r.getSessionId(), c == null ? "—" : c.getTitle(), s.getTitle(),
+                    s.getScheduledStart(), r.getStatus(), r.getLateMinutes(), r.getMethod());
+        }).sorted(Comparator.comparing(MyAttendanceRow::scheduledStart, Comparator.nullsLast(Comparator.reverseOrder()))).toList();
     }
 
-    /** The logged-in student's enrolled courses, each with its sessions — the "pick a course,
-     *  then check in" self-service view (§ student attendance). */
+    /** The courses the student is studying, each with the sessions meant for them: the whole course's and their group's. */
     public List<MyCourseSessions> myCourseSessions(Long studentId) {
         Long tenantId = TenantContext.require();
-        return enrollments.findByTenantIdAndStudentId(tenantId, studentId).stream()
-                .map(e -> courses.findByTenantIdAndId(tenantId, e.getCourseId()).map(c ->
-                        new MyCourseSessions(c.getId(), c.getTitle(), byCourse(c.getId())))
-                        .orElse(null))
-                .filter(java.util.Objects::nonNull)
-                .toList();
-    }
-
-    private void emitFor(Long tenantId, Long studentId, String status, int lateMinutes, Long sessionId, String courseTitle) {
-        Instant now = Instant.now();
-        if ("ABSENT".equals(status)) {
-            events.publishEvent(new DomainEvents.StudentAbsent(tenantId, studentId, sessionId, courseTitle, now));
-        } else if ("LATE".equals(status)) {
-            events.publishEvent(new DomainEvents.StudentLate(tenantId, studentId, sessionId, courseTitle, lateMinutes, now));
+        Map<Long, Enrollment> byCourse = index(enrollments.findByTenantIdAndStudentId(tenantId, studentId).stream()
+                .filter(e -> EnrollmentRepository.STUDYING.contains(e.getStatus())).toList(), Enrollment::getCourseId);
+        if (byCourse.isEmpty()) return List.of();
+        Map<Long, String> myStatus = new HashMap<>();
+        records.findByTenantIdAndStudentId(tenantId, studentId).forEach(r -> myStatus.put(r.getSessionId(), r.getStatus()));
+        Map<Long, List<MySession>> rows = new HashMap<>();
+        for (ClassSession s : sessions.findByTenantIdAndCourseIdInOrderByScheduledStartDesc(tenantId, byCourse.keySet())) {
+            String status = myStatus.get(s.getId());
+            if (status == null && s.getGroupId() != null && !s.getGroupId().equals(byCourse.get(s.getCourseId()).getGroupId())) continue;
+            rows.computeIfAbsent(s.getCourseId(), k -> new ArrayList<>())
+                    .add(new MySession(s.getId(), s.getTitle(), s.getScheduledStart(), s.getScheduledEnd(), s.getStatus(), status));
         }
-        events.publishEvent(new DomainEvents.StudentMetricsDirty(tenantId, studentId));
+        return courses.findAllById(byCourse.keySet()).stream().filter(c -> !Course.DELETED.equals(c.getStatus()))
+                .sorted(Comparator.comparing(Course::getTitle))
+                .map(c -> new MyCourseSessions(c.getId(), c.getTitle(), rows.getOrDefault(c.getId(), List.of()))).toList();
     }
 
-    private SessionView toView(ClassSession s) {
-        Long tenantId = s.getTenantId();
-        var course = courses.findByTenantIdAndId(tenantId, s.getCourseId()).orElse(null);
-        String courseTitle = course == null ? "—" : course.getTitle();
-        String subject = course == null ? null : course.getSubject();
-        String teacherName = s.getTeacherId() == null ? null
-                : users.findById(s.getTeacherId()).map(u -> u.getFullName()).orElse(null);
-        var recs = records.findByTenantIdAndSessionId(tenantId, s.getId());
-        int present = (int) recs.stream().filter(r -> "PRESENT".equals(r.getStatus())).count();
-        int absent = (int) recs.stream().filter(r -> "ABSENT".equals(r.getStatus())).count();
-        int late = (int) recs.stream().filter(r -> "LATE".equals(r.getStatus())).count();
-        return new SessionView(s.getId(), s.getCourseId(), courseTitle, subject, s.getTeacherId(), teacherName,
-                s.getRoomId(), s.getTitle(), s.getScheduledStart(), s.getScheduledEnd(), s.getStatus(),
-                present, absent, late, recs.size());
+    // ---- helpers --------------------------------------------------------------------------------------------
+
+    private static AttendanceRecord blank(ClassSession s, Long studentId) {
+        AttendanceRecord r = new AttendanceRecord();
+        r.setTenantId(s.getTenantId());
+        r.setSessionId(s.getId());
+        r.setStudentId(studentId);
+        return r;
+    }
+
+    private Map<Long, AttendanceRecord> recordsOf(ClassSession s) {
+        return index(records.findByTenantIdAndSessionId(s.getTenantId(), s.getId()), AttendanceRecord::getStudentId);
+    }
+
+    /** No attendance before the day itself: a slip on next week's session would tell parents their child was absent. */
+    private static void requireStarted(ClassSession s) {
+        if (s.getScheduledStart() != null && LocalDate.ofInstant(s.getScheduledStart(), ClassSessionService.ZONE).isAfter(LocalDate.now(ClassSessionService.ZONE)))
+            throw new BadRequestException("الحصة دي لسه ميعادها ما جاش");
+    }
+
+    /** The roster of an old session is often filled in later; "now" is an arrival time only while the class is on. */
+    private static boolean underWay(ClassSession s) {
+        if (s.getScheduledStart() == null) return true;
+        Instant now = Instant.now(), end = s.getScheduledEnd() == null ? s.getScheduledStart().plus(3, ChronoUnit.HOURS) : s.getScheduledEnd();
+        return now.isAfter(s.getScheduledStart().minus(1, ChronoUnit.HOURS)) && now.isBefore(end);
+    }
+
+    private String titleOf(ClassSession s) {
+        return courses.findByTenantIdAndId(s.getTenantId(), s.getCourseId()).map(Course::getTitle).orElse("");
+    }
+
+    private void announce(ClassSession s, Long studentId, String before, String after, int lateMinutes, String courseTitle) {
+        Instant now = Instant.now();
+        if (!after.equals(before)) {
+            if ("ABSENT".equals(after)) events.publishEvent(new DomainEvents.StudentAbsent(s.getTenantId(), studentId, s.getId(), courseTitle, now));
+            else if ("LATE".equals(after)) events.publishEvent(new DomainEvents.StudentLate(s.getTenantId(), studentId, s.getId(), courseTitle, lateMinutes, now));
+        }
+        events.publishEvent(new DomainEvents.StudentMetricsDirty(s.getTenantId(), studentId));
+    }
+
+    private static <T> Map<Long, T> index(List<T> rows, Function<T, Long> key) {
+        Map<Long, T> out = new HashMap<>();
+        rows.forEach(r -> out.put(key.apply(r), r));
+        return out;
     }
 }

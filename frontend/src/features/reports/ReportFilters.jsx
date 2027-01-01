@@ -1,13 +1,14 @@
 import { Download, FileText, Printer } from 'lucide-react'
 import { Field, Spinner } from '../../components/ui'
+import { CourseSelect, StudentPicker } from '../_shared'
 import { TERMS } from './reports.config'
 
 /**
  * Period and scope of the report, then the actions on the result. Presentational: the page owns the
  * values and decides which controls a role sees.
  */
-export default function ReportFilters({ filters, onChange, staff, isParent, courses, students, busy, hasData, exporting, error, onLoad, onPrint, onDownload }) {
-  const { scope, range, month, courseId, studentId } = filters
+export default function ReportFilters({ filters, onChange, staff, isParent, courses, kids, busy, hasData, exporting, progress, error, onLoad, onPrint, onDownload }) {
+  const { scope, range, month, courseId, student } = filters
   const pickStudent = (staff && scope === 'student') || isParent
   const set = (key) => (e) => onChange(key, e.target.value)
 
@@ -35,21 +36,17 @@ export default function ReportFilters({ filters, onChange, staff, isParent, cour
           <Field label="الشهر">{(p) => <input {...p} type="month" className="input" value={month} onChange={set('month')} />}</Field>
         )}
         {staff && scope === 'academy' && (
-          <Field label="الكورس (اختياري)">
-            {(p) => (
-              <select {...p} className="input" value={courseId} onChange={set('courseId')}>
-                <option value="">كل الكورسات</option>
-                {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-              </select>
-            )}
-          </Field>
+          <CourseSelect label="الكورس (اختياري)" allLabel="كل الكورسات" courses={courses} value={courseId} onChange={(id) => onChange('courseId', id)} />
         )}
-        {pickStudent && (
-          <Field label={isParent ? 'الابن/الابنة' : 'الطالب'}>
+        {pickStudent && !isParent && (
+          <StudentPicker className="sm:col-span-2" value={student} onChange={(s) => onChange('student', s)} />
+        )}
+        {isParent && (
+          <Field label="الابن/الابنة">
             {(p) => (
-              <select {...p} className="input" value={studentId} onChange={set('studentId')}>
-                <option value="">{isParent ? 'اختر الابن' : 'اختر الطالب'}</option>
-                {students.map((s) => <option key={s.id} value={s.id}>{s.fullName}{s.code ? ` — ${s.code}` : ''}</option>)}
+              <select {...p} className="input" value={student?.id || ''} onChange={(e) => onChange('student', kids.find((s) => String(s.id) === e.target.value) || null)}>
+                <option value="">اختر الابن</option>
+                {kids.map((s) => <option key={s.id} value={s.id}>{s.fullName}{s.code ? ` — ${s.code}` : ''}</option>)}
               </select>
             )}
           </Field>
@@ -57,14 +54,14 @@ export default function ReportFilters({ filters, onChange, staff, isParent, cour
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={busy || (pickStudent ? !studentId : false)} className="btn-primary">
+        <button type="submit" disabled={busy || (pickStudent && !student)} className="btn-primary">
           {busy ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <FileText size={16} aria-hidden="true" />}اعرض التقرير
         </button>
         {hasData && (
           <>
-            <button type="button" onClick={onPrint} className="btn-ghost"><Printer size={16} aria-hidden="true" />طباعة</button>
-            <button type="button" onClick={onDownload} disabled={exporting} className="btn-ghost">
-              {exporting ? <Spinner className="h-4 w-4" /> : <Download size={16} aria-hidden="true" />}تحميل PDF
+            <button type="button" onClick={onPrint} disabled={Boolean(exporting)} className="btn-ghost"><Printer size={16} aria-hidden="true" />طباعة</button>
+            <button type="button" onClick={onDownload} disabled={Boolean(exporting)} className="btn-ghost">
+              {exporting === 'pdf' ? <Spinner className="h-4 w-4" /> : <Download size={16} aria-hidden="true" />}{progress || 'تحميل PDF'}
             </button>
           </>
         )}

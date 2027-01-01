@@ -3,7 +3,7 @@ import { timeAgo } from '../../lib/format'
 import { TIMELINE_ICONS, TIMELINE_FALLBACK } from './studentProfile.config'
 
 /** The student's activity, newest first, loaded a page at a time. */
-export default function StudentTimeline({ events, hasMore, loadingMore, onLoadMore, className = '' }) {
+export default function StudentTimeline({ events, hasMore, loadingMore, error, onLoadMore, className = '' }) {
   return (
     <Section title="النشاط الزمني" className={className}>
       {events.length === 0 ? <EmptyState topic="generic" title="لا يوجد نشاط بعد" hint="الحضور والواجبات والدرجات والمدفوعات ستظهر هنا بترتيب حدوثها." /> : (
@@ -26,6 +26,7 @@ export default function StudentTimeline({ events, hasMore, loadingMore, onLoadMo
           })}
         </ol>
       )}
+      {error && <p role="alert" className="mt-4 text-sm font-semibold text-rose-700">{error}</p>}
       {hasMore && (
         <button type="button" onClick={onLoadMore} disabled={loadingMore} className="btn-ghost mt-5 w-full">
           {loadingMore ? <Spinner className="h-4 w-4 border-ink-200 border-t-ink-600" /> : 'عرض المزيد'}

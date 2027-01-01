@@ -1,5 +1,6 @@
 package com.manarah.report;
 
+import com.manarah.student.StudentMetricsService;
 import com.manarah.attendance.domain.AttendanceRecord;
 import com.manarah.attendance.repo.AttendanceRecordRepository;
 import com.manarah.attendance.repo.ClassSessionRepository;
@@ -55,10 +56,12 @@ public class ReportService {
     private final StudentGateLogRepository gateLogs;
     private final GradeItemRepository grades;
     private final CourseRepository courses;
+    private final com.manarah.course.LearningService learning;
 
     public ReportService(StudentRepository students, AttendanceRecordRepository attendance,
                          ClassSessionRepository sessions, StudentGateLogRepository gateLogs,
-                         GradeItemRepository grades, CourseRepository courses) {
+                         GradeItemRepository grades, CourseRepository courses, com.manarah.course.LearningService learning) {
+        this.learning = learning;
         this.students = students;
         this.attendance = attendance;
         this.sessions = sessions;
@@ -76,6 +79,7 @@ public class ReportService {
     public Period resolvePeriod(String month, String term, LocalDate from, LocalDate to) {
         if (from != null && to != null) {
             if (to.isBefore(from)) throw new BadRequestException("تاريخ النهاية قبل تاريخ البداية");
+            if (from.plusYears(2).isBefore(to)) throw new BadRequestException("اختار فترة لحد سنتين");
             return new Period(from, to, format(from) + " — " + format(to));
         }
         if (month != null && !month.isBlank()) {
@@ -88,9 +92,11 @@ public class ReportService {
         }
         if (term != null && !term.isBlank()) {
             // Egyptian school year: first term Sep–Jan, second Feb–Jun, and the summer round after.
-            int year = LocalDate.now(ZONE).getYear();
+            // The school year starts in September: through August, "the first term" is the one that began last year.
+            LocalDate today = LocalDate.now(ZONE);
+            int year = today.getYear(), autumn = today.getMonthValue() >= 9 ? year : year - 1;
             return switch (term.trim()) {
-                case "T1" -> new Period(LocalDate.of(year, 9, 1), LocalDate.of(year + 1, 1, 31), "الفصل الدراسي الأول");
+                case "T1" -> new Period(LocalDate.of(autumn, 9, 1), LocalDate.of(autumn + 1, 1, 31), "الفصل الدراسي الأول");
                 case "T2" -> new Period(LocalDate.of(year, 2, 1), LocalDate.of(year, 6, 30), "الفصل الدراسي الثاني");
                 case "T3" -> new Period(LocalDate.of(year, 7, 1), LocalDate.of(year, 8, 31), "الدور الصيفي");
                 default -> throw new BadRequestException("الفصل الدراسي غير معروف — استخدم T1 أو T2 أو T3");
@@ -115,12 +121,13 @@ public class ReportService {
                 .orElseThrow(() -> com.manarah.common.exception.ApiExceptions.NotFoundException.of("الطالب", studentId));
         Instant from = startOf(period), to = endOf(period);
 
+        List<AttendanceRecord> mine = attendance.findByTenantIdAndStudentId(tenantId, studentId);
         Map<Long, com.manarah.attendance.domain.ClassSession> byId = new java.util.HashMap<>();
-        sessions.findByTenantIdOrderByScheduledStartDesc(tenantId).forEach(cs -> byId.put(cs.getId(), cs));
-        List<AttendanceRecord> records = attendance.findByTenantIdAndStudentId(tenantId, studentId).stream()
-                .filter(r -> within(sessionTime(byId, r), from, to)).toList();
+        sessions.findAllById(mine.stream().map(AttendanceRecord::getSessionId).toList()).forEach(cs -> byId.put(cs.getId(), cs));
+        List<AttendanceRecord> records = mine.stream().filter(r -> within(sessionTime(byId, r), from, to)).toList();
         List<GradeItem> items = grades.findByTenantIdAndStudentId(tenantId, studentId).stream()
-                .filter(g -> within(g.getRecordedAt(), from, to)).toList();
+                .filter(g -> within(g.getRecordedAt(), from, to))
+                .sorted(Comparator.comparing(GradeItem::getRecordedAt).reversed()).toList();
         List<StudentGateLog> door = gateLogs.findByTenantIdAndStudentIdOrderByAtDesc(tenantId, studentId).stream()
                 .filter(l -> within(l.getAt(), from, to)).toList();
 
@@ -135,64 +142,66 @@ public class ReportService {
         return out;
     }
 
-    /** Every student in the academy for the period, ranked — the sheet an admin files at term end. */
-    public Map<String, Object> forAcademy(Period period, Long courseId) {
-        Long tenantId = TenantContext.require();
-        Instant from = startOf(period), to = endOf(period);
-        List<Student> roster = students.findByTenantId(tenantId);
-
-        // Every attendance record needs its session's date (and course, when filtering). Looking
-        // those up one at a time is a query per record per student — fine for 25 students, tens of
-        // thousands of queries for a real roster. The tenant's sessions load once instead.
-        Map<Long, com.manarah.attendance.domain.ClassSession> byId = new java.util.HashMap<>();
-        sessions.findByTenantIdOrderByScheduledStartDesc(tenantId).forEach(cs -> byId.put(cs.getId(), cs));
-
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (Student s : roster) {
-            if ("ARCHIVED".equals(s.getStatus())) continue;
-            List<AttendanceRecord> records = attendance.findByTenantIdAndStudentId(tenantId, s.getId()).stream()
-                    .filter(r -> within(sessionTime(byId, r), from, to))
-                    .filter(r -> courseId == null || courseId.equals(sessionCourse(byId, r)))
-                    .toList();
-            List<GradeItem> items = grades.findByTenantIdAndStudentId(tenantId, s.getId()).stream()
-                    .filter(g -> within(g.getRecordedAt(), from, to))
-                    .filter(g -> courseId == null || courseId.equals(g.getCourseId()))
-                    .toList();
-            // A student with nothing at all in the window isn't part of this period's report.
-            if (records.isEmpty() && items.isEmpty()) continue;
-
-            var att = attendanceSummary(records);
-            var grd = gradeSummary(items);
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("studentId", s.getId());
-            row.put("code", nn(s.getCode()));
-            row.put("fullName", nn(s.getFullName()));
-            row.put("grade", nn(s.getGrade()));
-            row.put("sessions", att.get("total"));
-            row.put("attended", att.get("attended"));
-            row.put("absent", att.get("absent"));
-            row.put("late", att.get("late"));
-            row.put("attendanceRate", att.get("rate"));
-            row.put("assessments", grd.get("count"));
-            row.put("averagePercent", grd.get("averagePercent"));
-            rows.add(row);
+    public record AcademyRow(int rank, Long studentId, String code, String fullName, String grade, long sessions, long attended,
+                             long absent, long late, long excused, Double attendanceRate, long assessments, Double averagePercent) {
+        AcademyRow ranked(int place) {
+            return new AcademyRow(place, studentId, code, fullName, grade, sessions, attended, absent, late, excused, attendanceRate, assessments, averagePercent);
         }
-        // Ranked by average, then attendance — the order a "ترتيب الطلاب" sheet is expected in.
-        rows.sort(Comparator
-                .comparingDouble((Map<String, Object> r) -> asDouble(r.get("averagePercent"))).reversed()
-                .thenComparing(r -> -asDouble(r.get("attendanceRate"))));
-        for (int i = 0; i < rows.size(); i++) rows.get(i).put("rank", i + 1);
+    }
+    public record CourseRef(Long id, String title) {}
+    /** Both averages are over the students who have a figure, and null when nobody has one. */
+    public record Totals(int students, Double averagePercent, Double attendanceRate) {}
+    public record AcademyReport(Map<String, Object> period, CourseRef course, List<AcademyRow> rows, Totals totals) {}
 
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("period", periodView(period));
-        out.put("course", courseId == null ? null : courses.findByTenantIdAndId(tenantId, courseId)
-                .map(c -> Map.of("id", c.getId(), "title", nn(c.getTitle()))).orElse(null));
-        out.put("rows", rows);
-        out.put("totals", Map.of(
-                "students", rows.size(),
-                "averagePercent", round1(rows.stream().mapToDouble(r -> asDouble(r.get("averagePercent"))).average().orElse(0)),
-                "attendanceRate", round1(rows.stream().mapToDouble(r -> asDouble(r.get("attendanceRate"))).average().orElse(0))));
-        return out;
+    /**
+     * Every student for the period, ranked — the sheet an admin files at term end. A teacher gets their own courses
+     * only, which in a teacher's own academy is everything.
+     */
+    public AcademyReport forAcademy(com.manarah.security.UserPrincipal actor, Period period, Long courseId) {
+        Long tenantId = actor.getTenantId();
+        Instant from = startOf(period), to = endOf(period);
+        boolean teacher = actor.getRole() == com.manarah.identity.domain.Role.TEACHER;
+        // Deleted courses included: what was attended and graded in them still happened.
+        List<Long> all = courses.findByTenantIdAndStatusNot(tenantId, "").stream().map(c -> c.getId()).toList();
+        List<Long> scope = teacher ? courses.findByTenantIdAndTeacherIdAndStatusNot(tenantId, actor.getId(), "").stream().map(c -> c.getId()).toList() : all;
+        CourseRef course = null;
+        if (courseId != null) {
+            course = new CourseRef(courseId, nn(learning.access(actor, courseId, false).getTitle()));
+            scope = List.of(courseId);
+        }
+        // Marks tied to no course belong to the whole academy, so they only count when the report does too.
+        boolean whole = courseId == null && scope.size() == all.size();
+
+        Map<Long, Map<String, Long>> marks = new java.util.HashMap<>();
+        attendance.countByStudentInPeriod(tenantId, scope, from, to)
+                .forEach(c -> marks.computeIfAbsent(c.getOwnerId(), k -> new java.util.HashMap<>()).put(c.getStatus(), c.getCount()));
+        Map<Long, GradeItemRepository.StudentAverage> scores = new java.util.HashMap<>();
+        grades.averagesInPeriod(tenantId, from, to, whole, scope).forEach(g -> scores.put(g.getStudentId(), g));
+
+        List<AcademyRow> rows = new ArrayList<>();
+        // A student with nothing at all in the window isn't part of this period's report.
+        for (Student s : students.findByTenantId(tenantId)) {
+            var m = marks.get(s.getId());
+            var g = scores.get(s.getId());
+            if ("ARCHIVED".equals(s.getStatus()) || m == null && g == null) continue;
+            Map<String, Long> n = m == null ? Map.of() : m;
+            rows.add(new AcademyRow(0, s.getId(), nn(s.getCode()), nn(s.getFullName()), nn(s.getGrade()),
+                    n.values().stream().mapToLong(Long::longValue).sum(), n.getOrDefault("PRESENT", 0L) + n.getOrDefault("LATE", 0L),
+                    n.getOrDefault("ABSENT", 0L), n.getOrDefault("LATE", 0L), n.getOrDefault("EXCUSED", 0L),
+                    round1(StudentMetricsService.attendanceRate(n)), g == null ? 0 : g.getCount(), g == null ? null : round1(g.getAverage())));
+        }
+        // Ranked by average, then attendance; whoever has no figure comes after those who do.
+        Comparator<Double> best = Comparator.nullsLast(Comparator.reverseOrder());
+        rows.sort(Comparator.comparing(AcademyRow::averagePercent, best).thenComparing(AcademyRow::attendanceRate, best)
+                .thenComparing(AcademyRow::fullName));
+        for (int i = 0; i < rows.size(); i++) rows.set(i, rows.get(i).ranked(i + 1));
+        return new AcademyReport(periodView(period), course, rows,
+                new Totals(rows.size(), mean(rows, AcademyRow::averagePercent), mean(rows, AcademyRow::attendanceRate)));
+    }
+
+    private static Double mean(List<AcademyRow> rows, java.util.function.Function<AcademyRow, Double> figure) {
+        var known = rows.stream().map(figure).filter(Objects::nonNull).mapToDouble(Double::doubleValue).average();
+        return known.isPresent() ? round1(known.getAsDouble()) : null;
     }
 
     // ---- helpers ----
@@ -210,20 +219,19 @@ public class ReportService {
         m.put("late", late);
         m.put("excused", excused);
         m.put("lateMinutes", records.stream().mapToInt(AttendanceRecord::getLateMinutes).sum());
-        m.put("rate", total == 0 ? 0.0 : round1(attended * 100.0 / total));
+        // An excused absence counts neither way; null when there was no session to attend.
+        m.put("rate", round1(StudentMetricsService.attendanceRate(Map.of("PRESENT", attended, "ABSENT", Math.max(0, absent)))));
         return m;
     }
 
     private Map<String, Object> gradeSummary(List<GradeItem> items) {
-        double avg = items.stream().filter(g -> g.getMaxScore() > 0)
-                .mapToDouble(g -> g.getScore() / g.getMaxScore() * 100).average().orElse(0);
+        var percents = items.stream().filter(g -> g.getMaxScore() > 0).mapToDouble(g -> g.getScore() / g.getMaxScore() * 100).summaryStatistics();
+        boolean none = percents.getCount() == 0;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("count", items.size());
-        m.put("averagePercent", round1(avg));
-        m.put("best", items.stream().filter(g -> g.getMaxScore() > 0)
-                .mapToDouble(g -> g.getScore() / g.getMaxScore() * 100).max().stream().map(ReportService::round1).boxed().findFirst().orElse(0.0));
-        m.put("worst", items.stream().filter(g -> g.getMaxScore() > 0)
-                .mapToDouble(g -> g.getScore() / g.getMaxScore() * 100).min().stream().map(ReportService::round1).boxed().findFirst().orElse(0.0));
+        m.put("averagePercent", none ? null : round1(percents.getAverage()));
+        m.put("best", none ? null : round1(percents.getMax()));
+        m.put("worst", none ? null : round1(percents.getMin()));
         return m;
     }
 
@@ -270,11 +278,6 @@ public class ReportService {
         return cs.getScheduledStart();
     }
 
-    private Long sessionCourse(Map<Long, com.manarah.attendance.domain.ClassSession> byId, AttendanceRecord r) {
-        var cs = byId.get(r.getSessionId());
-        return cs == null ? null : cs.getCourseId();
-    }
-
     private Map<String, Object> periodView(Period p) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("from", p.from().toString());
@@ -295,12 +298,8 @@ public class ReportService {
         return at != null && !at.isBefore(from) && at.isBefore(to);
     }
 
-    private static double asDouble(Object v) {
-        return v instanceof Number n ? n.doubleValue() : 0;
-    }
-
-    private static double round1(double v) {
-        return Math.round(v * 10.0) / 10.0;
+    private static Double round1(Double v) {
+        return v == null ? null : Math.round(v * 10.0) / 10.0;
     }
 
     private static String nn(String v) {

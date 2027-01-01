@@ -69,7 +69,8 @@ public class StudentVerificationService {
                 : courses.stream().map(StudentCourseSummaries.Line::year).filter(java.util.Objects::nonNull).findFirst().orElse(null);
         return new PublicStudentProfileDto(PublicStudentProfileDto.VerificationStatus.VERIFIED, institution,
                 student.getFullName(), student.getCode(), grade, student.getGradeLevel(),
-                student.getEducationType(), student.getStatus(), courses, java.time.Instant.now());
+                student.getEducationType(), student.getStatus(),
+                courses.stream().map(c -> new PublicStudentProfileDto.Course(c.title(), c.year(), c.schedule())).toList(), java.time.Instant.now());
     }
 
     /** Short one-way hash so repeated failures can be correlated in logs without ever logging a usable token. */

@@ -4,7 +4,7 @@ import api from '../../lib/api'
 import { fmtDateTime, fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
 import { Tag } from '../../components/ui'
-import { DataTable, Ltr, Notice } from '../_shared'
+import { DataTable, Ltr, Notice, useConfirm } from '../_shared'
 import NewAssistantForm from './NewAssistantForm'
 import ResetPasswordForm from './ResetPasswordForm'
 
@@ -25,13 +25,15 @@ function Accounts({ academyId }) {
   const [resetting, setResetting] = useState(null)
   const change = useAction(async (request, success) => { setMessage(''); await request(); return success }, { onSuccess: setMessage })
 
+  const [confirm, dialog] = useConfirm()
+
   const toggle = (a) => change.run(async () => { await api.put(`${base}/${a.id}`, { active: a.status !== 'ACTIVE' }); await list.reload() },
     a.status === 'ACTIVE' ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب')
   const reset = (a, password) => change.run(async () => { await api.put(`${base}/${a.id}`, { password }); setResetting(null) }, 'تم تغيير كلمة المرور')
-  const remove = (a) => {
-    if (!window.confirm(`حذف حساب ${a.fullName}؟ لن يستطيع الدخول بعد ذلك.`)) return
-    change.run(async () => { await api.delete(`${base}/${a.id}`); await list.reload() }, 'تم حذف الحساب')
-  }
+  const remove = (a) => confirm({
+    title: `تمسح حساب ${a.fullName}؟`, text: 'مش هيقدر يدخل تاني بالحساب ده.', label: 'امسح الحساب',
+    onConfirm: () => change.run(async () => { await api.delete(`${base}/${a.id}`); await list.reload() }, 'تم حذف الحساب'),
+  })
   const created = () => { list.reload(); setMessage('تم إنشاء حساب المساعد. يدخل بالبريد وكلمة المرور دول.') }
   const rowActions = (a) => [
     { label: 'كلمة مرور جديدة', icon: KeyRound, disabled: change.pending, onClick: () => setResetting(resetting?.id === a.id ? null : a) },
@@ -51,6 +53,7 @@ function Accounts({ academyId }) {
           rowActions={rowActions} skeletonRows={3} topic="students"
           empty={{ title: 'لا يوجد مساعدون بعد', hint: 'أنشئ حساباً لمساعدك من النموذج.' }} />
       </div>
+      {dialog}
     </div>
   )
 }

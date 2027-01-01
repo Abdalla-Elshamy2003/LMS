@@ -2,7 +2,7 @@ import { useState } from 'react'
 import api from '../../lib/api'
 import { useAction, useResource } from '../../hooks/useResource'
 import { Field } from '../../components/ui'
-import { Notice, PendingButton } from '../_shared'
+import { CourseSelect, Notice, PendingButton, StudentPicker } from '../_shared'
 import { PRIORITIES } from './labels'
 import { BLANK_TASK } from './desk.config'
 
@@ -12,13 +12,12 @@ const idOrNull = (value) => (value ? Number(value) : null)
 /** The teacher hands a task to an assistant. Student, course and assignee are optional. */
 export default function TaskForm({ onCreated, onCancel }) {
   const [form, setForm] = useState(BLANK_TASK)
-  const students = useResource('/students/all', { initial: [] })
   const courses = useResource('/courses', { initial: [] })
   const academy = useResource('/academy-context')
   const assistants = useResource(academy.data?.id ? `/academies/${academy.data.id}/assistants` : null, { initial: [], select: onlyActive })
   const create = useAction((f) => api.post('/assistant/tasks', {
     title: f.title, details: f.details || null, priority: f.priority, dueDate: f.dueDate || null,
-    studentId: idOrNull(f.studentId), courseId: idOrNull(f.courseId), assignedTo: idOrNull(f.assignedTo),
+    studentId: f.student?.id ?? null, courseId: idOrNull(f.courseId), assignedTo: idOrNull(f.assignedTo),
   }), { onSuccess: () => { setForm(BLANK_TASK); onCreated() } })
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -43,22 +42,9 @@ export default function TaskForm({ onCreated, onCancel }) {
       <Field label="الموعد النهائي (اختياري)">
         {(p) => <input {...p} type="date" className="input" value={form.dueDate} onChange={set('dueDate')} />}
       </Field>
-      <Field label="الطالب (اختياري)">
-        {(p) => (
-          <select {...p} className="input" value={form.studentId} onChange={set('studentId')}>
-            <option value="">—</option>
-            {(students.data || []).map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
-          </select>
-        )}
-      </Field>
-      <Field label="الكورس (اختياري)">
-        {(p) => (
-          <select {...p} className="input" value={form.courseId} onChange={set('courseId')}>
-            <option value="">—</option>
-            {(courses.data || []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-          </select>
-        )}
-      </Field>
+      <StudentPicker label="الطالب (اختياري)" value={form.student} onChange={(student) => setForm((f) => ({ ...f, student }))} />
+      <CourseSelect label="الكورس (اختياري)" courses={courses.data} value={form.courseId} allLabel="من غير كورس"
+        onChange={(courseId) => setForm((f) => ({ ...f, courseId }))} />
       <Field label="تكليف" className="sm:col-span-2">
         {(p) => (
           <select {...p} className="input" value={form.assignedTo} onChange={set('assignedTo')}>

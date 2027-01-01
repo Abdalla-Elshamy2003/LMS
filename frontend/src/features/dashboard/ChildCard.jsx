@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { BookOpen, Download } from 'lucide-react'
 import { Avatar, Card, ProgressBar, Spinner, Tag } from '../../components/ui'
-import { ACADEMIC_STATUS } from '../../lib/format'
+import { ACADEMIC_STATUS, fmtRate } from '../../lib/format'
 import { ACADEMIC_TONE } from './dashboard.config'
 
 const RATES = [
@@ -32,8 +32,8 @@ export default function ChildCard({ child: c, detail, exporting, onOpen, onExpor
         <div className="mt-4 grid grid-cols-3 gap-3 text-center">
           {RATES.map((r) => (
             <div key={r.key}>
-              <p className="tabular font-display text-lg font-bold text-ink-900">{Math.round(c[r.key])}٪</p>
-              <ProgressBar value={c[r.key]} className="mt-1" label={`${r.label}: ${c.fullName}`} />
+              <p className="tabular font-display text-lg font-bold text-ink-900">{fmtRate(c[r.key])}</p>
+              {c[r.key] != null && <ProgressBar value={c[r.key]} className="mt-1" label={`${r.label}: ${c.fullName}`} />}
               <p className="mt-1 text-xs text-ink-500">{r.label}</p>
             </div>
           ))}

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import api from '../../lib/api'
 import { apiErrorMessage } from '../../lib/apiError'
+import { useReaderFocus } from '../../hooks/useReaderFocus'
+import { useScanQueue } from '../../hooks/useScanQueue'
 import { beep } from './centerUtils'
 
 /**
@@ -10,31 +12,17 @@ import { beep } from './centerUtils'
  */
 export function useDeskScan() {
   const inputRef = useRef(null)
-  const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
+  const [actionError, setActionError] = useState('') // about the student on screen, who stays recorded
   const [log, setLog] = useState([])
   const [camera, setCamera] = useState(() => window.matchMedia?.('(pointer: coarse)').matches ?? false)
-  const busyRef = useRef(false)
 
-  // The desk is left open all day: the reader's input takes the focus back whenever nothing else needs it. Not in
-  // camera mode — on a phone that would keep popping the keyboard over the camera.
-  useEffect(() => {
-    if (camera) return undefined
-    const focus = () => {
-      const active = document.activeElement
-      if (active && active !== document.body && active !== inputRef.current && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName)) return
-      inputRef.current?.focus({ preventScroll: true })
-    }
-    focus()
-    const timer = setInterval(focus, 1500)
-    return () => clearInterval(timer)
-  }, [camera])
+  // Not in camera mode: on a phone that would keep popping the keyboard over the camera.
+  useReaderFocus(inputRef, !camera)
 
-  const send = async (raw) => {
-    const code = String(raw || '').trim()
-    if (!code || busyRef.current) return
-    busyRef.current = true; setBusy(true); setError('')
+  const { push: send, busy } = useScanQueue(async (code) => {
+    setError(''); setActionError('')
     try {
       const { data } = await api.post('/center/scan', { code })
       setResult(data)
@@ -44,10 +32,8 @@ export function useDeskScan() {
       setResult(null)
       setError(apiErrorMessage(e, 'تعذّر قراءة الكارت، جرّب تاني'))
       beep(false)
-    } finally {
-      busyRef.current = false; setBusy(false)
     }
-  }
+  })
 
   const submit = (e) => {
     e.preventDefault()
@@ -58,21 +44,22 @@ export function useDeskScan() {
   }
 
   const setPaid = async (paid) => {
+    setActionError('')
     try {
       const { data } = await api.put(`/center/attendance/${result.attendanceId}/paid`, { paid })
       setResult({ ...result, paid: data.paid })
       setLog((l) => l.map((x) => (x.attendanceId === result.attendanceId ? { ...x, paid: data.paid } : x)))
-    } catch (e) { setError(apiErrorMessage(e, 'تعذّر الحفظ')) }
+    } catch (e) { setActionError(apiErrorMessage(e, 'تعذّر الحفظ')) }
   }
 
   const undo = async () => {
-    if (!window.confirm(`إلغاء حضور ${result.student.name}؟`)) return
+    setActionError('')
     try {
       await api.delete(`/center/attendance/${result.attendanceId}`)
       setLog((l) => l.filter((x) => x.attendanceId !== result.attendanceId))
       setResult(null)
-    } catch (e) { setError(apiErrorMessage(e, 'تعذّر الإلغاء')) }
+    } catch (e) { setActionError(apiErrorMessage(e, 'تعذّر الإلغاء')) }
   }
 
-  return { inputRef, busy, result, error, log, camera, setCamera, send, submit, setPaid, undo }
+  return { inputRef, busy, result, error, actionError, log, camera, setCamera, send, submit, setPaid, undo }
 }

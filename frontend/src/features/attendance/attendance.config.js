@@ -12,8 +12,13 @@ export const STATUS = {
 /** The statuses a teacher can set by hand, in the order the roster shows them. */
 export const MARKABLE = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED']
 
-/** A session a student cannot check into: closed, or not opened yet. */
-export const sessionStateLabel = (status) => (status === 'CLOSED' ? 'انتهت' : 'لم تبدأ بعد')
+/** What state a session is in, in words. */
+export const SESSION_STATE = {
+  OPEN: { label: 'شغّالة', tone: 'success' },
+  CLOSED: { label: 'انتهت', tone: 'neutral' },
+  SCHEDULED: { label: 'لم تبدأ بعد', tone: 'brand' },
+}
+export const sessionStateLabel = (status) => (SESSION_STATE[status] || SESSION_STATE.SCHEDULED).label
 
 export const STUDENT_TABS = [
   { key: 'sessions', label: 'اختر الكورس وسجّل حضورك', icon: BookOpen },
@@ -21,14 +26,3 @@ export const STUDENT_TABS = [
 ]
 
 export const TEACHING_ROLES = ['TEACHER', 'ASSISTANT']
-
-/** Sessions filtered by subject, teacher and day (yyyy-MM-dd); an empty filter matches everything. */
-export const filterSessions = (sessions, { subject, teacherName, date }) => sessions.filter((s) =>
-  (!subject || s.subject === subject)
-  && (!teacherName || s.teacherName === teacherName)
-  && (!date || (s.scheduledStart && s.scheduledStart.slice(0, 10) === date)))
-
-export const uniqueOptions = (sessions, key, allLabel) => [
-  { value: '', label: allLabel },
-  ...[...new Set(sessions.map((s) => s[key]).filter(Boolean))].map((value) => ({ value, label: value })),
-]

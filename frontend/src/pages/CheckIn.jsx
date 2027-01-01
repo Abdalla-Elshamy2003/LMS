@@ -5,6 +5,7 @@ import api from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { apiErrorMessage } from '../lib/apiError'
 import { usePageMeta } from '../lib/seo'
+import { checkInText } from '../features/attendance/sessionForm'
 import ScanShell, { ScanOutcome, ScanPending } from '../features/gate/ScanShell'
 
 /**
@@ -40,8 +41,8 @@ export default function CheckIn() {
       footer={<Link to="/app/attendance" className="btn-ghost"><ArrowLeft size={16} aria-hidden="true" /> الذهاب لصفحة الحضور</Link>}>
       {authLoading || submitting ? <ScanPending label="جارٍ تسجيل حضورك…" />
         : result ? (
-          <ScanOutcome icon={late ? Clock : CheckCircle2} tone={late ? 'warning' : 'success'} title="تم تسجيل حضورك بنجاح"
-            message={late ? `تم تسجيلك متأخراً (${result.lateMinutes} دقيقة)` : 'تم تسجيلك حاضراً في هذه الحصة'} />
+          <ScanOutcome icon={late ? Clock : CheckCircle2} tone={late ? 'warning' : 'success'} title={result.already ? 'حضورك متسجل قبل كده' : 'تم تسجيل حضورك بنجاح'}
+            message={checkInText(result)} />
         ) : (
           <ScanOutcome icon={XCircle} tone="danger" title="تعذّر تسجيل الحضور" message={err} />
         )}

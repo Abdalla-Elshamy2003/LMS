@@ -36,4 +36,21 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
         return counts;
     }
     long countByTenantId(Long tenantId);
+
+    List<Enrollment> findByTenantIdAndStatus(Long tenantId, String status);
+    long countByTenantIdAndGroupIdAndStatusIn(Long tenantId, Long groupId, java.util.Collection<String> statuses);
+    boolean existsByTenantIdAndGroupId(Long tenantId, Long groupId);
+
+    interface CourseSize {
+        Long getCourseId();
+        long getCount();
+    }
+
+    /** Students actually studying each of the given courses; a course with none is absent. */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT e.courseId AS courseId, COUNT(e) AS count FROM Enrollment e
+            WHERE e.tenantId = :tenantId AND e.courseId IN :courseIds AND e.status IN ('ACTIVE', 'COMPLETED') GROUP BY e.courseId
+            """)
+    List<CourseSize> studyingByCourse(@org.springframework.data.repository.query.Param("tenantId") Long tenantId,
+                                      @org.springframework.data.repository.query.Param("courseIds") java.util.Collection<Long> courseIds);
 }

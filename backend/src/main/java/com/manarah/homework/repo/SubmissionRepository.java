@@ -24,4 +24,18 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     long countByTenantIdAndStudentId(Long tenantId, Long studentId);
     long countByTenantIdAndStudentIdAndStatus(Long tenantId, Long studentId, String status);
     long countByTenantIdAndStatusIn(Long tenantId, java.util.Collection<String> statuses);
+
+    interface HandIns {
+        Long getStudentId();
+        long getTotal();
+        long getMissing();
+    }
+
+    /** Homework rows per student and how many of them were never handed in. */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT s.studentId AS studentId, COUNT(s) AS total, SUM(CASE WHEN s.status = 'MISSING' THEN 1 ELSE 0 END) AS missing
+            FROM Submission s WHERE s.tenantId = :tenantId AND s.studentId IN :studentIds GROUP BY s.studentId
+            """)
+    java.util.List<HandIns> handIns(@org.springframework.data.repository.query.Param("tenantId") Long tenantId,
+                                    @org.springframework.data.repository.query.Param("studentIds") java.util.Collection<Long> studentIds);
 }

@@ -5,7 +5,9 @@ import com.manarah.certificate.CertificateService.VerifyResult;
 import com.manarah.security.UserPrincipal;
 import com.manarah.student.StudentAccessPolicy;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -24,12 +26,12 @@ public class CertificateController {
         this.accessPolicy = accessPolicy;
     }
 
-    public record IssueRequest(@NotNull Long studentId, Long courseId, String grade) {
+    public record IssueRequest(@NotNull(message = "اختار الطالب") Long studentId, Long courseId, @Size(max = 60, message = "التقدير طويل، خليه 60 حرف بالكتير") String grade) {
     }
 
     @PostMapping("/api/certificates/issue")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
-    public CertificateView issue(@RequestBody IssueRequest req) {
+    public CertificateView issue(@Valid @RequestBody IssueRequest req) {
         return service.issue(req.studentId(), req.courseId(), req.grade());
     }
 
