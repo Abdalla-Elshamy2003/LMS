@@ -37,7 +37,7 @@ export default function ExamAttempt({ exam, onClose }) {
     const snapshot = payload(); setSave({ state: 'saving', text: 'جارٍ الحفظ...' })
     queue.current = queue.current.catch(() => {}).then(() => api.put(`/exams/attempts/${attempt.studentExamId}/draft`, snapshot))
       .then(() => setSave({ state: 'ok', text: 'محفوظ · ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) }))
-      .catch(e => { setSave({ state: 'error', text: e.response?.status === 400 ? 'انتهى وقت التعديل؛ سيُعتمد آخر حفظ' : 'تعذّر الحفظ؛ تحقق من الاتصال' }); throw e })
+      .catch(e => { setSave({ state: 'error', over: e.response?.status === 400, text: e.response?.status === 400 ? 'الامتحان اتقفل أو وقته خلص؛ آخر حفظ هو المعتمد' : 'تعذّر الحفظ؛ تحقق من الاتصال' }); throw e })
     return queue.current
   }
   const saveRef = useRef(null); saveRef.current = persist
@@ -83,7 +83,9 @@ export default function ExamAttempt({ exam, onClose }) {
   useEffect(() => {
     if (!running) return
     const key = e => {
-      if (['TEXTAREA', 'INPUT'].includes(e.target.tagName) || busy) return
+      if (['TEXTAREA', 'INPUT'].includes(e.target.tagName) || busy || e.ctrlKey || e.metaKey || e.altKey) return
+      // Enter on a focused button or link is that control's own.
+      if (e.key === 'Enter' && e.target.closest?.('button, a, label')) return
       const { index: i, question: q, total } = cursor.current
       if (e.key === 'ArrowLeft' || e.key === 'Enter') { e.preventDefault(); if (i < total - 1) { cursor.current = { ...cursor.current, index: i + 1, question: attempt.questions[i + 1] }; go(i + 1) } else setReview(true) }
       else if (e.key === 'ArrowRight') { e.preventDefault(); if (i > 0) { cursor.current = { ...cursor.current, index: i - 1, question: attempt.questions[i - 1] }; go(i - 1) } }
@@ -122,6 +124,7 @@ export default function ExamAttempt({ exam, onClose }) {
         <span className="hidden items-center gap-1 sm:inline-flex"><Keyboard size={14} /> الأسهم للتنقل · الأرقام للاختيار · F للتعليم</span>
         <button className="btn-ghost px-3 py-1.5 lg:hidden" onClick={() => setPaletteOpen(o => !o)}><ListChecks size={15} /> الأسئلة</button>
       </div>
+      {save.over && left > 0 && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 bg-amber-100 px-4 py-3 text-sm text-amber-900"><span className="inline-flex items-center gap-2 font-bold"><AlertTriangle size={17} aria-hidden="true" /> الامتحان مبقاش يقبل إجابات. آخر إجابات اتحفظت هي اللي هتتحسب.</span><button className="btn-primary" disabled={busy} onClick={submit}>{busy ? 'جارٍ التسليم...' : 'اعرض نتيجتي'}</button></div>}
       <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_280px]">
         <main className="min-h-0 overflow-y-auto p-4 sm:p-6">
           <div className="mx-auto max-w-3xl">
@@ -184,13 +187,13 @@ function Lobby({ exam, starting, agreed, setAgreed, onStart }) {
 }
 
 function Result({ result, exam, onClose, onReview }) {
-  const pct = Math.round(result.percent)
+  const waiting = result.needsManualGrade
   return <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-8"><div className="mx-auto max-w-xl rounded-3xl border border-ink-200 bg-white p-8 text-center">
-    {result.needsManualGrade ? <Clock size={56} className="mx-auto text-amber-500" /> : result.passed ? <CheckCircle2 size={56} className="mx-auto text-emerald-600" /> : <XCircle size={56} className="mx-auto text-rose-500" />}
-    <h3 className="mt-4 text-2xl font-extrabold">{result.needsManualGrade ? 'تم التسليم · بانتظار التصحيح' : result.passed ? 'أحسنت! اجتزت الامتحان' : 'تم تسليم الامتحان'}</h3>
-    <p className="mt-4 text-4xl font-extrabold text-brand-700">{result.score} <span className="text-lg text-ink-400">/ {result.maxScore}</span></p>
-    <p className="mt-1 text-sm font-bold text-ink-500">{pct}٪ · نسبة النجاح {exam.passPercent}٪</p>
-    <p className="mt-4 text-sm leading-7 text-ink-500">{result.needsManualGrade ? 'الدرجة الحالية مبدئية للأسئلة الآلية فقط. ستكتمل بعد مراجعة المدرس للأسئلة المقالية.' : result.passed ? 'استمر على نفس المستوى. راجع الأسئلة التي أخطأت فيها لتثبيت المعلومة.' : 'راجع إجاباتك وملاحظات المدرس لتحديد ما يحتاج إلى تحسين.'}</p>
+    {waiting ? <Clock size={56} className="mx-auto text-amber-500" /> : result.passed ? <CheckCircle2 size={56} className="mx-auto text-emerald-600" /> : <XCircle size={56} className="mx-auto text-rose-500" />}
+    <h3 className="mt-4 text-2xl font-extrabold">{waiting ? 'تم التسليم · بانتظار التصحيح' : result.passed ? 'أحسنت! اجتزت الامتحان' : 'تم تسليم الامتحان'}</h3>
+    {!waiting && <><p className="mt-4 text-4xl font-extrabold text-brand-700">{result.score} <span className="text-lg text-ink-400">/ {result.maxScore}</span></p>
+    <p className="mt-1 text-sm font-bold text-ink-500">{Math.round(result.percent)}٪ · نسبة النجاح {exam.passPercent}٪</p></>}
+    <p className="mt-4 text-sm leading-7 text-ink-500">{waiting ? 'إجاباتك وصلت. فيه أسئلة مقالية المدرس لسه هيصحّحها، وأول ما يخلّص هيوصلك إشعار بدرجتك كاملة.' : result.passed ? 'استمر على نفس المستوى.' : result.canReview ? 'راجع إجاباتك لتحديد ما يحتاج إلى تحسين.' : exam.showResults === 'AFTER_CLOSE' ? 'مراجعة الإجابات هتتفتح لما الامتحان يقفل.' : 'ذاكر الدرس تاني واسأل مدرسك في اللي وقف معاك.'}</p>
     <div className="mt-6 flex flex-wrap justify-center gap-2">{result.canReview && <button onClick={onReview} className="btn-primary"><Eye size={16} /> مراجعة إجاباتي</button>}<button onClick={onClose} className="btn-ghost">العودة للامتحانات</button></div>
   </div></div>
 }
