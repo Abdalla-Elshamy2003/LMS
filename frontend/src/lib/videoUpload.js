@@ -1,4 +1,5 @@
 import api from './api'
+import { readAcademy } from './session'
 
 const PARALLEL = 3
 const RETRIES = 3
@@ -51,7 +52,7 @@ function putPart(url, blob, withSession, onLoaded, signal) {
     if (withSession) {
       const token = localStorage.getItem('manarah_token')
       if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
-      const academy = JSON.parse(sessionStorage.getItem('manarah_academy') || 'null')
+      const academy = readAcademy()
       if (academy) xhr.setRequestHeader('X-Academy-Id', academy.id)
       xhr.setRequestHeader('Content-Type', 'application/octet-stream')
     }

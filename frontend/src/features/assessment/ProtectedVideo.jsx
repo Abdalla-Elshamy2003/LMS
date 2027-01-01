@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Maximize, ShieldCheck, RotateCcw, MonitorSmartphone, EyeOff, Pause } from 'lucide-react'
 import api from '../../lib/api'
 import { apiErrorMessage } from '../../lib/apiError'
+import { readAcademy } from '../../lib/session'
 
 function youtube(url) {
   try { const u = new URL(url); const id = u.hostname === 'youtu.be' ? u.pathname.slice(1) : ['youtube.com','www.youtube.com','m.youtube.com'].includes(u.hostname) ? u.searchParams.get('v') || u.pathname.split('/embed/')[1] : null; return /^[\w-]{11}$/.test(id || '') ? `https://www.youtube-nocookie.com/embed/${id}?fs=0` : null } catch { return null }
@@ -29,7 +30,7 @@ export default function ProtectedVideo({ material, videoRef, position = 0, onPro
     try {
       resume.current = videoRef.current?.currentTime || resume.current
       const { data } = await api.post(`/files/playback/${material.id}/session`)
-      const academy = JSON.parse(sessionStorage.getItem('manarah_academy') || 'null')
+      const academy = readAcademy()
       if ((data.mode === 'SESSION' || data.mode === 'HLS') && academy) data.url += `&academy=${encodeURIComponent(academy.id)}`
       setSession(data); sessionRef.current = data
     } catch(e) { setError(apiErrorMessage(e, 'تعذّر بدء المشاهدة؛ أعد المحاولة')) }

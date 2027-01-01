@@ -14,5 +14,8 @@ export const httpStatus = (error) => error?.response?.status ?? null
 export const ACCOUNT_BLOCKED = 'ACCOUNT_BLOCKED'
 export const isAccountBlocked = (error) => error?.response?.data?.details?.code === ACCOUNT_BLOCKED
 
+/** Code for a teacher's space that was removed or is not this admin's. */
+export const isAcademyUnavailable = (error) => error?.response?.data?.details?.code === 'ACADEMY_UNAVAILABLE'
+
 /** Where a block's reason waits for the sign-in page after the app sent the person there. */
 export const BLOCKED_NOTICE_KEY = 'manarah_blocked_notice'

@@ -4,9 +4,12 @@ import { LockKeyhole, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useResource } from '../hooks/useResource'
 import { usePageMeta } from '../lib/seo'
+import { safeReturnTo } from '../lib/returnTo'
+import { ACADEMY_KEY } from '../lib/session'
 import { apiErrorMessage, isAccountBlocked } from '../lib/apiError'
 import { Skeleton } from '../components/ui'
 import EmailCodeEntry from '../components/EmailCodeEntry'
+import JoinWithCourse from '../features/auth/register/JoinWithCourse'
 import AuthShell from '../features/auth/AuthShell'
 import PasswordSignIn from '../features/auth/PasswordSignIn'
 import { FormAlert } from '../features/auth/fields'
@@ -21,7 +24,7 @@ const TAB = { on: 'bg-white text-brand-800 ', off: 'text-ink-600 hover:text-ink-
 
 export default function Login() {
   usePageMeta({ title: 'تسجيل الدخول', path: '/login', noindex: true })
-  const { user, login, loginWithToken, joinTeacher } = useAuth()
+  const { user, login, loginWithToken } = useAuth()
   const [params] = useSearchParams()
   const nav = useNavigate()
   const emailCode = useEmailCodeStatus()
@@ -32,11 +35,11 @@ export default function Login() {
   const academy = params.get('academy')
   // Signing in from a course on a teacher's page: that course is added to the account right after.
   const course = params.get('course')
-  const requested = params.get('returnTo')
-  const destination = requested?.startsWith('/app/') ? requested : '/app'
+  const destination = safeReturnTo(params.get('returnTo'))
   const { data: profile } = useResource(`/public/academies/${encodeURIComponent(academy || 'default')}`, { select: (d) => d.profile })
 
-  // Not while signing in: a student who came from a course is still being added to it (see finishLogin).
+  // A student who came from a course on a teacher's page: it is added to their account first, with its own retry.
+  if (user?.role === 'STUDENT' && course && academy) return <JoinWithCourse slug={academy} courseId={course} />
   if (user && !busy) return <Navigate to={destination} replace />
 
   // Students sign in with an emailed code when it is switched on; everyone else keeps the password.
@@ -44,12 +47,11 @@ export default function Login() {
   const fromTeacher = Boolean(profile && academy)
 
   const finishLogin = async (account) => {
-    if (account.role === 'STUDENT' && course && academy)
-      return joinTeacher(academy, Number(course), `/app/courses?focus=${course}`)
+    if (account.role === 'STUDENT' && course && academy) return undefined
     // An admin signing in from a teacher's own login link (?academy=...) works inside that teacher's space;
     // the plain /login is head office.
     if (fromTeacher && HEAD_OFFICE_ROLES.includes(account.role) && profile.managerTenantId === account.tenantId)
-      sessionStorage.setItem('manarah_academy', JSON.stringify({ id: profile.id, name: profile.name, slug: profile.slug }))
+      sessionStorage.setItem(ACADEMY_KEY, JSON.stringify({ id: profile.id, name: profile.name, slug: profile.slug }))
     return nav(destination)
   }
 

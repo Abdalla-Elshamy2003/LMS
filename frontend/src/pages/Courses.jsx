@@ -48,7 +48,7 @@ function CourseList({ user }) {
   const canManage = CAN_MANAGE.includes(user.role)
   const canEdit = CAN_EDIT.includes(user.role)
   const coursesRes = useResource('/courses')
-  const { data: teachers } = useResource('/users/by-role/TEACHER', { initial: [] })
+  const { data: teachers } = useResource(canManage ? '/users/by-role/TEACHER' : null, { initial: [] })
   const [childrenCourseIds, setChildrenCourseIds] = useState(null)
   const [childrenError, setChildrenError] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
