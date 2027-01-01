@@ -1,9 +1,9 @@
 import { Tag } from '../../../components/ui'
-import { MessageBubble, ReplyBox } from '../thread/Thread'
-import { CATEGORY, PRIORITY, STATUS, statusOf } from './support.config'
+import { FormError, MessageBubble, ReplyBox } from '../thread/Thread'
+import { CATEGORY, MAX_MESSAGE, PRIORITY, STATUS, statusOf } from './support.config'
 
 /** One request: its header, the whole conversation, and the reply box while it is not closed. */
-export default function CaseThread({ item, userId, canHandle, reply, onReplyChange, onSend, onStatus, pending }) {
+export default function CaseThread({ item, userId, canHandle, reply, onReplyChange, onSend, onStatus, pending, error }) {
   const status = statusOf(item.status, canHandle)
   return (
     <section aria-label={`طلب ${item.id}`} className="card flex min-h-[560px] flex-col overflow-hidden">
@@ -12,12 +12,12 @@ export default function CaseThread({ item, userId, canHandle, reply, onReplyChan
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Tag tone={status.tone}>{status.label}</Tag>
-              <Tag>{CATEGORY[item.category] || item.category}</Tag>
+              <Tag>{CATEGORY[item.category] || 'أخرى'}</Tag>
               <Tag tone={item.priority === 'URGENT' ? 'danger' : 'warning'}>{PRIORITY[item.priority] || item.priority}</Tag>
             </div>
             <h3 className="mt-3 font-display text-lg font-bold text-ink-900">{item.subject}</h3>
             <p className="mt-1 text-xs text-ink-500">
-              طلب <bdi dir="ltr">#{item.id}</bdi> · {item.studentName && `${item.studentName} · `}{item.courseTitle || 'طلب عام'} · المسؤول: {item.assignedTeacherName || 'الإدارة'}
+              طلب <bdi dir="ltr">#{item.id}</bdi> · {item.academyName && `مساحة ${item.academyName} · `}{item.studentName && `${item.studentName} · `}{item.courseTitle || 'طلب عام'} · المسؤول: {item.assignedTeacherName || 'الإدارة'}
             </p>
           </div>
           {canHandle && (
@@ -32,11 +32,12 @@ export default function CaseThread({ item, userId, canHandle, reply, onReplyChan
           <MessageBubble key={m.id} mine={m.authorUserId === userId} author={m.authorName} at={m.createdAt}>{m.body}</MessageBubble>
         ))}
       </ul>
-      {item.status !== 'CLOSED' && (
-        <div className="border-t border-ink-200 bg-white p-4">
-          <ReplyBox value={reply} onChange={onReplyChange} onSend={onSend} pending={pending} showLabel />
-        </div>
-      )}
+      <div className="space-y-3 border-t border-ink-200 bg-white p-4">
+        <FormError>{error}</FormError>
+        {item.status === 'CLOSED'
+          ? <p className="text-sm text-ink-600">{canHandle ? 'الطلب مقفول. غيّر حالته لو محتاج ترد تاني.' : 'الطلب ده اتقفل. لو لسه محتاج مساعدة افتح طلب جديد.'}</p>
+          : <ReplyBox value={reply} onChange={onReplyChange} onSend={onSend} pending={pending} maxLength={MAX_MESSAGE} showLabel />}
+      </div>
     </section>
   )
 }
