@@ -1,10 +1,11 @@
 import { Field } from '../../components/ui'
 import ImageUpload from '../../components/ImageUpload'
+import { PriceField } from '../_shared'
 import { TextAreaField, TextField } from './fields'
 import { STAGES, YEARS_LIST_ID } from './studio.model'
 
 /** The editable details of one course. `edit(key)` returns the change handler for that field. */
-export default function CourseFields({ value, edit, setField, teacherSubject }) {
+export default function CourseFields({ value, edit, setField, setPrice, teacherSubject }) {
   return (
     <>
       <TextField wide label="اسم الكورس" required value={value.title} onChange={edit('title')} placeholder="كيمياء — الباب الأول" maxLength={200} />
@@ -20,7 +21,7 @@ export default function CourseFields({ value, edit, setField, teacherSubject }) 
       </Field>
       <TextField label="المادة" hint={`لو سبتها فاضية: ${teacherSubject || 'مادة المدرس'}`} value={value.subject} onChange={edit('subject')} maxLength={100} />
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="السعر (ج.م)" type="number" min="0" dir="ltr" value={value.price} onChange={edit('price')} />
+        <PriceField value={value} onChange={setPrice} className="col-span-2 sm:col-span-1" />
         <TextField label="الخصم %" type="number" min="0" max="100" dir="ltr" value={value.discountPercent} onChange={edit('discountPercent')} />
       </div>
       <TextAreaField wide label="وصف الكورس" rows={3} value={value.description} onChange={edit('description')} maxLength={5000} />

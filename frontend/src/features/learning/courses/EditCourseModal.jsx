@@ -3,6 +3,8 @@ import { Pencil, Save } from 'lucide-react'
 import api from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { GRADES } from '../../../lib/format'
+import { priceForm, priceProblem, priceValue } from '../../../lib/price'
+import { PriceField } from '../../_shared'
 import ImageUpload from '../../../components/ImageUpload'
 import { Field, Modal, Spinner } from '../../../components/ui'
 
@@ -17,7 +19,7 @@ export default function EditCourseModal({ course, onClose, onSaved }) {
     if (!course) { setForm(null); return }
     setError('')
     const s = course
-    setForm({ title: s.title || '', subject: s.subject || '', gradeLevel: s.gradeLevel || '', grade: s.grade || '', price: s.price ?? 0,
+    setForm({ title: s.title || '', subject: s.subject || '', gradeLevel: s.gradeLevel || '', grade: s.grade || '', ...priceForm(s.price),
       discountPercent: s.discountPercent ?? 0, coverUrl: s.coverUrl || '', description: '' })
     // The list has no descriptions; the course itself does.
     api.get(`/courses/${course.id}`).then(r => setForm(f => f && ({ ...f, description: r.data.description || '' }))).catch(() => {})
@@ -26,9 +28,11 @@ export default function EditCourseModal({ course, onClose, onSaved }) {
   const save = async (e) => {
     e.preventDefault()
     if (!form.title.trim()) return setError('اكتب اسم الكورس')
+    const problem = priceProblem(form)
+    if (problem) return setError(problem)
     setBusy(true); setError('')
     try {
-      const { data } = await api.put(`/courses/${course.id}`, { ...form, price: Number(form.price) || 0, discountPercent: Number(form.discountPercent) || 0 })
+      const { data } = await api.put(`/courses/${course.id}`, { ...form, free: undefined, price: priceValue(form), discountPercent: Number(form.discountPercent) || 0 })
       onSaved(data.title)
     } catch (err) { setError(apiErrorMessage(err, 'تعذّر حفظ الكورس')) }
     finally { setBusy(false) }
@@ -60,7 +64,7 @@ export default function EditCourseModal({ course, onClose, onSaved }) {
             <Field label="المادة">{(p) => <input {...p} className="input" value={form.subject} onChange={set('subject')} maxLength={100} />}</Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="السعر (ج.م)">{(p) => <input {...p} type="number" inputMode="decimal" min="0" className="input" value={form.price} onChange={set('price')} />}</Field>
+            <PriceField value={form} onChange={(price) => { setError(''); setForm(f => ({ ...f, ...price })) }} />
             <Field label="الخصم %">{(p) => <input {...p} type="number" inputMode="numeric" min="0" max="100" className="input" value={form.discountPercent} onChange={set('discountPercent')} />}</Field>
           </div>
           <Field label="وصف الكورس">{(p) => <textarea {...p} rows={3} className="input" value={form.description} onChange={set('description')} maxLength={5000} />}</Field>

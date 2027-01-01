@@ -3,28 +3,33 @@ import { useEffect, useState } from 'react'
 import api from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { GRADES } from '../../../lib/format'
+import { priceForm, priceProblem, priceValue } from '../../../lib/price'
+import { PriceField } from '../../_shared'
 import ImageUpload from '../../../components/ImageUpload'
 import WeeklySchedulePicker, { emptySchedule, scheduleProblem, scheduleText } from '../../../components/WeeklySchedulePicker'
 import { Field, Modal } from '../../../components/ui'
 
-const emptyForm = () => ({ title: '', subject: '', gradeLevel: 'ثانوي', grade: '', price: 0, teacherId: '', coverUrl: '' })
+const emptyForm = () => ({ title: '', subject: '', gradeLevel: 'ثانوي', grade: '', ...priceForm(null), teacherId: '', coverUrl: '' })
 
 export default function NewCourseModal({ open, onClose, teachers, onSaved }) {
   const [form, setForm] = useState(emptyForm)
   const [when, setWhen] = useState(emptySchedule)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [priceError, setPriceError] = useState('')
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   // A teacher adding their own course is the only name in the list: pick it for them instead of a blank «اختر».
   const only = teachers?.length === 1 ? String(teachers[0].id) : ''
   useEffect(() => { if (open && only && !form.teacherId) setForm((f) => ({ ...f, teacherId: only })) }, [open, only, form.teacherId])
   // The picked days and hours become the course's schedule line and its weekly slots in «الجدول الدراسي».
   const save = async () => {
+    const unpriced = priceProblem(form)
+    if (unpriced) return setPriceError(unpriced)
     const problem = scheduleProblem(when, { needEnd: true })
     if (problem) return setError(problem)
     setSaving(true); setError('')
     try {
-      const { data } = await api.post('/courses', { ...form, schedule: scheduleText(when), price: Number(form.price), teacherId: form.teacherId || null })
+      const { data } = await api.post('/courses', { ...form, free: undefined, schedule: scheduleText(when), price: priceValue(form), teacherId: form.teacherId || null })
       const failed = []
       for (const day of when.days) {
         try { await api.post('/schedule', { courseId: data.summary.id, dayOfWeek: day, startTime: when.start, endTime: when.end }) }
@@ -61,7 +66,7 @@ export default function NewCourseModal({ open, onClose, teachers, onSaved }) {
               {teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
             </select>
           )}</Field>
-          <Field label="السعر (ج.م)" hint="صفر يعني الكورس مجاني">{(p) => <input {...p} type="number" min="0" step="0.01" inputMode="decimal" className="input" value={form.price} onChange={set('price')} />}</Field>
+          <PriceField value={form} error={priceError} onChange={(price) => { setPriceError(''); setForm((f) => ({ ...f, ...price })) }} />
         </div>
         <WeeklySchedulePicker value={when} onChange={setWhen} needEnd label="مواعيد الحصص (اختياري)" />
         <div><p className="label">صورة الكورس (اختياري)</p><ImageUpload value={form.coverUrl} label="رفع صورة الكورس" onChange={(url) => setForm((f) => ({ ...f, coverUrl: url }))} /></div>

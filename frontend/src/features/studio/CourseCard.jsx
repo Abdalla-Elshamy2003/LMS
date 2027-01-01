@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Eye, EyeOff, Pencil, PlayCircle, Plus, Save, Trash2 } from 'lucide-react'
 import ActionMenu from '../../components/ActionMenu'
 import api from '../../lib/api'
@@ -9,7 +9,7 @@ import VisibilityTag from '../control/VisibilityTag'
 import { useFlashAction } from '../control/useFlash'
 import CourseFields from './CourseFields'
 import DeleteCourseModal from './DeleteCourseModal'
-import { asCourse, coursePayload, finalPrice } from './studio.model'
+import { asCourse, courseProblem, coursePayload, finalPrice } from './studio.model'
 import { enterWorkspace } from './workspace'
 
 const same = (a, b) => JSON.stringify(coursePayload(a)) === JSON.stringify(coursePayload(b))
@@ -23,9 +23,9 @@ export default function CourseCard({ course, creating, academy, teacherSubject, 
   const [open, setOpen] = useState(!saved)
   const [draft, setDraft] = useState(course)
   const [confirm, setConfirm] = useState(false)
-  useEffect(() => { setDraft(course) }, [course])
   const value = creating ? course : draft
-  const setField = (k, v) => { const next = { ...value, [k]: v }; if (creating) onChange(next); else setDraft(next) }
+  const patch = (changes) => { const next = { ...value, ...changes }; if (creating) onChange(next); else setDraft(next) }
+  const setField = (k, v) => patch({ [k]: v })
   const edit = (k) => (e) => setField(k, e.target.value)
   const dirty = !creating && !same(draft, course)
 
@@ -33,13 +33,14 @@ export default function CourseCard({ course, creating, academy, teacherSubject, 
     ? api.put(`/admin/courses/${course.id}`, coursePayload(draft))
     : api.post(`/admin/teachers/${academy.academyId}/courses`, coursePayload(draft))), {
     fail, fallback: 'تعذّر حفظ الكورس',
-    onSuccess: (data) => { onChange(asCourse(data)); setOpen(false); say(saved ? `اتحفظ كورس ${data.title}` : `اتضاف كورس ${data.title}`) },
+    onSuccess: (data) => { onChange(asCourse(data)); setDraft(asCourse(data)); setOpen(false); say(saved ? `اتحفظ كورس ${data.title}` : `اتضاف كورس ${data.title}`) },
   })
-  const submit = () => (draft.title.trim() ? save.run() : fail(null, 'اكتب اسم الكورس'))
+  const submit = () => { const problem = courseProblem(draft); return problem ? fail(null, problem) : save.run() }
 
   const toggle = useFlashAction((status) => api.put(`/admin/courses/${course.id}`, { status }), {
     fail, fallback: 'تعذّر تغيير ظهور الكورس',
-    onSuccess: (data, status) => { onChange(asCourse(data)); say(status === 'ACTIVE' ? `${course.title} بقى ظاهر` : `${course.title} اتخفى`) },
+    // Showing or hiding saves only that: what is being typed in the card stays as it is.
+    onSuccess: (data, status) => { onChange(asCourse(data)); setDraft((d) => ({ ...d, status: data.status })); say(status === 'ACTIVE' ? `${course.title} بقى ظاهر` : `${course.title} اتخفى`) },
   })
 
   // A saved course shows what the site shows now; its visibility changes from the menu, not the edit form.
@@ -61,7 +62,7 @@ export default function CourseCard({ course, creating, academy, teacherSubject, 
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-ink-900">{value.title || 'كورس جديد'}</p>
           <p className="text-xs text-ink-500">
-            {value.grade || 'كل السنين'} · {Number(value.price) === 0 ? 'مجاني' : <Ltr>{fmtMoney(finalPrice(value))}</Ltr>}
+            {value.grade || 'كل السنين'} · {value.free ? 'مجاني' : value.price === '' ? 'من غير سعر لسه' : <Ltr>{fmtMoney(finalPrice(value))}</Ltr>}
             {saved && ` · ${fmtNum(course.students)} طالب`}
           </p>
         </div>
@@ -73,7 +74,7 @@ export default function CourseCard({ course, creating, academy, teacherSubject, 
 
       {open && (
         <div className="grid gap-4 border-t border-ink-100 bg-ink-50/50 p-4 sm:grid-cols-2">
-          <CourseFields value={value} edit={edit} setField={setField} teacherSubject={teacherSubject} />
+          <CourseFields value={value} edit={edit} setField={setField} setPrice={patch} teacherSubject={teacherSubject} />
           {!creating && (
             <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
               {saved && <button type="button" className="btn-ghost" onClick={() => { setDraft(course); setOpen(false) }}>إلغاء</button>}

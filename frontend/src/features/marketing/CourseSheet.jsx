@@ -9,6 +9,7 @@ import { INK_ORDER, INK_TILE } from './inks'
 export default function CourseSheet({ course, index }) {
   const ink = INK_ORDER[index % INK_ORDER.length]
   const discounted = course.discountPercent > 0
+  const free = Number(course.finalPrice ?? course.price) === 0
   return (
     <Pinned as="article" magnet={ink} tilt={index % 2 ? 0.7 : -0.7} className="pinned-lift flex h-full flex-col p-6">
       <div className="flex items-start gap-3">
@@ -29,7 +30,10 @@ export default function CourseSheet({ course, index }) {
           {discounted && <del className="text-sm text-ink-500"><Money value={course.price} /></del>}
           <Money value={discounted ? course.finalPrice : course.price} className="font-display text-2xl font-extrabold text-ink-900" />
         </p>
-        <Link to={`/checkout/${course.id}`} className="btn-primary" aria-label={`اشترك في ${course.title}`}>اشترك الآن <ArrowLeft size={16} aria-hidden="true" /></Link>
+        {/* The checkout asks for a paid code, which a free course never has: an account is all it needs. */}
+        {free
+          ? <Link to="/register" className="btn-primary" aria-label={`سجّل وابدأ ${course.title} مجاناً`}>سجّل وابدأ مجاناً <ArrowLeft size={16} aria-hidden="true" /></Link>
+          : <Link to={`/checkout/${course.id}`} className="btn-primary" aria-label={`اشترك في ${course.title}`}>اشترك الآن <ArrowLeft size={16} aria-hidden="true" /></Link>}
       </div>
     </Pinned>
   )
