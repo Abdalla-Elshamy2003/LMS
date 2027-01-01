@@ -1,5 +1,7 @@
 import { SITE } from '../../../lib/seo'
 
+/** Lessons shown per teacher at first, and at most on this page; the rest are in the teacher's own space. */
+export const FIRST_ITEMS = 3
 export const MAX_ITEMS = 6
 export const count = (n) => Number(n || 0).toLocaleString('ar-EG')
 export const memberName = (m) => m.name || `مدرس ${m.subject}`

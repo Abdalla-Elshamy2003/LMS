@@ -1,9 +1,13 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpLeft, Clock, PlayCircle } from 'lucide-react'
+import { ArrowUpLeft, ChevronDown, Clock, PlayCircle } from 'lucide-react'
 import { TeacherPhoto } from '../../../components/bundles/BundleCard'
 import { tintStyle } from '../../../components/bundles/bundleArt'
 import LessonCard from './LessonCard'
-import { MAX_ITEMS, count, memberItems, memberName, memberVideos } from './bundleModel'
+import { FIRST_ITEMS, MAX_ITEMS, count, memberItems, memberName, memberVideos } from './bundleModel'
+
+/** On a phone the lessons sit in one swipeable row, so a package of several teachers stays short. */
+const SWIPE_ROW = 'max-sm:-mx-5 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-5 max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-3 max-sm:[&>*]:shrink-0 max-sm:[&>*]:basis-[82%] max-sm:[&>*]:snap-start'
 
 /** One teacher of the package: who they are, the way into their own space, and their lessons with previews. */
 export default function MemberSection({ member: m, index: i, onPlay, sectionRef }) {
@@ -12,12 +16,13 @@ export default function MemberSection({ member: m, index: i, onPlay, sectionRef 
   const videos = memberVideos(m)
   const courses = t?.courses || []
   const items = memberItems(m)
+  const [limit, setLimit] = useState(FIRST_ITEMS)
   const flip = i % 2 === 1
   const facts = [videos.length > 0 && `${count(videos.length)} فيديو`, courses.length > 0 && `${count(courses.length)} كورس`].filter(Boolean)
 
   return (
     <section ref={sectionRef} data-index={i} id={`teacher-${i + 1}`} style={tintStyle(i)}
-      className={`scroll-mt-32 border-b border-ink-200 px-5 py-16 sm:py-24 ${flip ? 'bg-ink-50/70' : ''}`}>
+      className={`scroll-mt-32 border-b border-ink-200 px-5 py-12 sm:py-20 ${flip ? 'bg-ink-50/70' : ''}`}>
       <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-12 lg:gap-16">
         <div className={`mx-auto w-full max-w-[17rem] lg:col-span-4 ${flip ? 'lg:order-2' : ''}`} style={{ rotate: flip ? '1.5deg' : '-1.5deg' }}>
           <TeacherPhoto member={m} alt={memberName(m)} />
@@ -36,28 +41,38 @@ export default function MemberSection({ member: m, index: i, onPlay, sectionRef 
         </div>
       </div>
 
-      <div className="mx-auto mt-14 max-w-6xl">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h3 className="text-2xl font-bold text-ink-900">فيديوهات وكورسات {m.name || `مادة ${m.subject}`}</h3>
-          {href && items.length > 0 && <p className="text-sm text-ink-600">زر التشغيل للمعاينة · الكارت يدخّلك مساحة المدرس وكل كورساته</p>}
-        </div>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {items.length > 0
-            ? items.slice(0, MAX_ITEMS).map((item) => <LessonCard key={item.key} item={item} subject={m.subject} href={href} onPlay={() => item.preview && onPlay(item.preview)} />)
-            : (
-              <div className="ghost-cell col-span-full grid place-items-center p-10 text-center">
-                <PlayCircle className="text-ink-400" size={34} aria-hidden="true" />
-                <p className="mt-3 font-display text-lg font-bold text-ink-900">الفيديوهات هتنزل قريباً</p>
-                <p className="mt-1 text-sm">أول ما المدرس يرفع فيديوهاته هتظهر هنا.</p>
-              </div>
+      {/* Without a page or videos the note above already says it is coming. */}
+      {(href || items.length > 0) && (
+        <div className="mx-auto mt-14 max-w-6xl">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h3 className="text-2xl font-bold text-ink-900">فيديوهات وكورسات {m.name || `مادة ${m.subject}`}</h3>
+            {href && items.length > 0 && <p className="text-sm text-ink-600">زر التشغيل للمعاينة · الكارت يدخّلك مساحة المدرس وكل كورساته</p>}
+          </div>
+          <div className={`mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 ${items.length > 1 ? SWIPE_ROW : ''}`}>
+            {items.length > 0
+              ? items.slice(0, limit).map((item) => <LessonCard key={item.key} item={item} subject={m.subject} href={href} onPlay={() => item.preview && onPlay(item.preview)} />)
+              : (
+                <div className="ghost-cell col-span-full grid place-items-center p-10 text-center">
+                  <PlayCircle className="text-ink-400" size={34} aria-hidden="true" />
+                  <p className="mt-3 font-display text-lg font-bold text-ink-900">الفيديوهات هتنزل قريباً</p>
+                  <p className="mt-1 text-sm">أول ما المدرس يرفع فيديوهاته هتظهر هنا.</p>
+                </div>
+              )}
+            {limit === MAX_ITEMS && href && items.length > MAX_ITEMS && (
+              <Link to={href} className="ghost-cell grid min-h-[12rem] place-items-center p-6 text-center transition hover:border-brand-400 hover:bg-brand-50">
+                <span><span className="bx-accent-text font-display text-4xl font-extrabold">+{count(items.length - MAX_ITEMS)}</span><span className="mt-2 block text-sm font-semibold text-ink-700">كمان في مساحة المدرس</span></span>
+              </Link>
             )}
-          {href && items.length > MAX_ITEMS && (
-            <Link to={href} className="ghost-cell grid min-h-[12rem] place-items-center p-6 text-center transition hover:border-brand-400 hover:bg-brand-50">
-              <span><span className="bx-accent-text font-display text-4xl font-extrabold">+{count(items.length - MAX_ITEMS)}</span><span className="mt-2 block text-sm font-semibold text-ink-700">كمان في مساحة المدرس</span></span>
-            </Link>
+          </div>
+          {limit < Math.min(items.length, MAX_ITEMS) && (
+            <div className="mt-6 text-center">
+              <button type="button" onClick={() => setLimit(MAX_ITEMS)} aria-label={`اعرض دروس أكتر لـ${memberName(m)}`} className="btn-outline">
+                اعرض أكتر <ChevronDown size={17} aria-hidden="true" />
+              </button>
+            </div>
           )}
         </div>
-      </div>
+      )}
     </section>
   )
 }
