@@ -146,13 +146,16 @@ class LinkedStudentAccountsTest {
 
         // Class attendance by the session QR: looking at the Arabic teacher, the student scans the physics class
         // QR — it is recorded with the physics teacher, on the student's seat there, and nowhere else.
-        long sessionId = call(post("/api/attendance/sessions"), physics.token(), Map.of("courseId", physicsFree, "title", "حصة الميكانيكا"), 200).path("id").asLong();
+        long sessionId = call(post("/api/attendance/sessions"), physics.token(), Map.of("courseId", physicsFree, "title", "حصة الميكانيكا",
+                "date", java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString(), "startTime", "00:00", "endTime", "23:59"), 200).path("id").asLong();
         String classQr = call(post("/api/attendance/sessions/" + sessionId + "/qr"), physics.token(), null, 200).path("token").asText();
         assertThat(call(post("/api/attendance/check-in"), inArabic, Map.of("token", classQr), 200).path("studentName").asText()).isEqualTo("طالب واحد");
-        assertThat(call(get("/api/attendance/sessions/" + sessionId + "/roster"), physics.token(), null, 200).findValuesAsText("status")).contains("PRESENT");
+        assertThat(call(get("/api/attendance/sessions/" + sessionId + "/roster"), physics.token(), null, 200).findValuesAsText("status"))
+                .as("recorded there; late or not depends on the hour the test runs").containsAnyOf("PRESENT", "LATE").hasSize(1);
         // A class of a teacher the student never joined is refused.
         long mathCourse = course(stranger, "الجبر", 0);
-        long mathSession = call(post("/api/attendance/sessions"), stranger.token(), Map.of("courseId", mathCourse, "title", "حصة الجبر"), 200).path("id").asLong();
+        long mathSession = call(post("/api/attendance/sessions"), stranger.token(), Map.of("courseId", mathCourse, "title", "حصة الجبر",
+                "date", java.time.LocalDate.now(java.time.ZoneId.of("Africa/Cairo")).toString(), "startTime", "00:00", "endTime", "23:59"), 200).path("id").asLong();
         String mathQr = call(post("/api/attendance/sessions/" + mathSession + "/qr"), stranger.token(), null, 200).path("token").asText();
         call(post("/api/attendance/check-in"), inArabic, Map.of("token", mathQr), 400);
 

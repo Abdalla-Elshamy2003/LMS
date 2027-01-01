@@ -35,13 +35,13 @@ export default function ScanResult({ error, pending, last, busy, onPick }) {
   return (
     <div role="status" className={`${PANEL} flex flex-wrap items-center gap-5 ${isIn ? 'border-emerald-300 bg-emerald-50' : 'border-amber-300 bg-amber-50'}`}>
       <Arrow size={44} aria-hidden="true" className={`shrink-0 ${isIn ? 'text-emerald-700' : 'text-amber-700'}`} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[180px] flex-1">
         <p className={`font-display text-2xl font-extrabold ${isIn ? 'text-emerald-800' : 'text-amber-900'}`}>{last.message}</p>
         <p className="mt-1 text-lg font-bold text-ink-900">{last.fullName}</p>
         <p className="text-sm text-ink-700"><Ltr>{last.code}</Ltr>{last.grade ? ` · ${last.grade}` : ''}</p>
       </div>
       <TeacherBadge teacher={last.teacher} className="w-full sm:w-auto" />
-      <span className="tabular font-display text-3xl font-extrabold text-ink-900">{timeOf(last.at)}</span>
+      <span className="tabular w-full font-display text-3xl sm:w-auto font-extrabold text-ink-900">{timeOf(last.at)}</span>
       <Notice tone="warning" className="w-full">{last.warning}</Notice>
       {last.courses?.some((c) => c.unpaid) && <div className="w-full"><EnrolledCourses courses={last.courses.filter((c) => c.unpaid)} title="كورسات لسه ما اتدفعتش" /></div>}
     </div>

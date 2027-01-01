@@ -33,13 +33,13 @@ public class LeadService {
     @Transactional
     public void submit(ContactRequest req) {
         ContactLead l = new ContactLead();
-        l.setTenantId(headOffice.tenantId());
         l.setFullName(required(req.fullName(), 120, "اكتب اسمك", "الاسم أطول من ١٢٠ حرف"));
         l.setEmail(email(req.email()));
         l.setPhone(Phones.optional(req.phone()));
         l.setInstitutionType(optional(req.institutionType(), 60, "نوع الجهة أطول من اللازم"));
         l.setExpectedStudents(optional(req.expectedStudents(), 60, "عدد الطلاب أطول من اللازم"));
         l.setMessage(optional(req.message(), 2000, "الرسالة أطول من ٢٠٠٠ حرف"));
+        l.setTenantId(headOffice.tenantId());
         leads.save(l);
         for (Role role : List.of(Role.SUPER_ADMIN, Role.BRANCH_ADMIN))
             for (var u : users.findByTenantIdAndRole(l.getTenantId(), role))

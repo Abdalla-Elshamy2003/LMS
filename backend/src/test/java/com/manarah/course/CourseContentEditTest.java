@@ -87,7 +87,7 @@ class CourseContentEditTest {
     @Test
     void anotherTeachersCourseContentCannotBeEditedOrDeleted() throws Exception {
         String owner = login("teacher@manarah.io"), other = login("sara@manarah.io");
-        long course = create("/api/courses", owner, Map.of("title", "كورس مدرس آخر")).path("summary").path("id").asLong();
+        long course = create("/api/courses", owner, Map.of("title", "كورس مدرس آخر", "price", 0)).path("summary").path("id").asLong();
         long module = create("/api/courses/" + course + "/modules", owner, Map.of("title", "فصل")).path("id").asLong();
         long lesson = create("/api/courses/modules/" + module + "/lessons", owner, Map.of("title", "درس")).path("id").asLong();
         mvc.perform(put("/api/courses/modules/" + module).header("Authorization", "Bearer " + other).contentType(MediaType.APPLICATION_JSON)
