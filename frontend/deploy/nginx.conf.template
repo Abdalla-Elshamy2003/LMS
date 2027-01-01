@@ -4,6 +4,14 @@
 # Docker Compose needs no configuration; set BACKEND_HOST to override it (e.g. on Railway, where
 # there's no compose network, to the backend service's private domain and port).
 
+# Apps that draw a preview card for a shared link read the HTML without running JavaScript, so for a
+# teacher's page or a package they get a small page of meta tags from the backend instead of the SPA.
+# Search engines are left out on purpose: they render the real page.
+map $http_user_agent $link_preview {
+    default 0;
+    "~*(facebookexternalhit|facebot|whatsapp|twitterbot|telegrambot|linkedinbot|slackbot|discordbot|pinterest|snapchat)" 1;
+}
+
 server {
     listen 80;
     listen [::]:80;
@@ -85,6 +93,36 @@ server {
         client_max_body_size 512M;
         # AI generation from a large PDF (upload to the model + processing) can run past two minutes.
         proxy_read_timeout 300s;
+    }
+
+    # A shared link to a teacher (/t/<slug>) or a package: preview bots go to @link_preview, people to the SPA.
+    location ~ ^/(t|packages)/[A-Za-z0-9_-]+/?$ {
+        error_page 418 = @link_preview;
+        if ($link_preview) { return 418; }
+        try_files $uri /index.html;
+    }
+
+    location @link_preview {
+        resolver RESOLVER_PLACEHOLDER valid=10s ipv6=off;
+        set $manarah_backend BACKEND_HOST_PLACEHOLDER;
+        rewrite ^/(.*?)/?$ /api/public/preview/$1 break;
+        proxy_pass http://$manarah_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # The published teachers and packages, kept current by the backend (robots.txt points here).
+    location = /sitemap-teachers.xml {
+        resolver RESOLVER_PLACEHOLDER valid=10s ipv6=off;
+        set $manarah_backend BACKEND_HOST_PLACEHOLDER;
+        rewrite ^ /api/public/sitemap-teachers.xml break;
+        proxy_pass http://$manarah_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     # React Router client-side routing: any other path falls back to index.html.

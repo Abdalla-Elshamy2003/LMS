@@ -3,8 +3,6 @@ export const fmtNum = (n) => new Intl.NumberFormat('ar-EG').format(n ?? 0)
 export const fmtMoney = (n) =>
   new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 0 }).format(Number(n ?? 0)) + ' ج.م'
 
-export const fmtPct = (n) => `${(Math.round((n ?? 0) * 10) / 10).toLocaleString('ar-EG')}٪`
-
 export function fmtDate(iso) {
   if (!iso) return '—'
   try {

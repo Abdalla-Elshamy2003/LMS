@@ -15,6 +15,8 @@ RUN npm config set fetch-timeout 600000 \
 COPY . .
 # The app calls relative /api/... paths (see src/lib/api.js) — nginx proxies those to the
 # backend container at request time, so no build-time API URL needs baking into the bundle.
+# The contact email printed on the public pages; blank keeps the one in contactChannels.js.
+ARG VITE_CONTACT_EMAIL=
 RUN npm run build
 
 # ---------- Runtime stage ----------

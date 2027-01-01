@@ -1,7 +1,6 @@
 /**
  * Every generated illustration the app uses, in one place. Files live in public/illustrations and were
- * produced with the Koda image tools; each has a `.webp.json` sidecar recording the prompt that made it.
- * They are illustrative only and never presented as photos of real customers.
+ * produced with the Koda image tools. They are illustrative only and never presented as photos of real customers.
  */
 const file = (name) => `/illustrations/${name}.webp`
 
@@ -12,11 +11,8 @@ export const ILLUSTRATIONS = {
   classroom: file('classroom'),
 }
 
-/** Page groups every dashboard screen belongs to (see `group` on the items in navigation/navConfig). */
-export const PAGE_GROUPS = ['home', 'learning', 'assessment', 'people', 'money', 'comms']
-
 /**
- * Page-header art per navigation layout and page group, all in one frame (royal-blue ground, subject on the
+ * Page-header art per navigation layout and page group (the `group` of each item in navigation/navConfig), all in one frame (royal-blue ground, subject on the
  * image's left so the inner edge can fade into the header). Missing pairs fall back in `artFor`.
  */
 const PAGE_ART = {
