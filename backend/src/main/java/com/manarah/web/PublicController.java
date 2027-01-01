@@ -137,9 +137,12 @@ public class PublicController {
 
     @GetMapping("/landing")
     public Map<String, Object> landing(@RequestParam(required = false) String tenant) {
-        var t = (tenant != null ? tenants.findBySlug(tenant) : tenants.findAll().stream().findFirst())
+        var t = (tenant != null ? tenants.findBySlug(tenant) : tenants.findHeadOffice())
+                .filter(x -> publiclyVisible(x.getId()))
                 .orElseThrow(() -> new NotFoundException("لا توجد مؤسسة"));
         Long id = t.getId();
+
+        var listed = courses.findByTenantId(id).stream().filter(c -> "ACTIVE".equals(c.getStatus())).toList();
 
         List<Map<String, Object>> teacherList = users.findByTenantIdAndRole(id, Role.TEACHER).stream().map(u ->
                 Map.<String, Object>of(
@@ -149,9 +152,9 @@ public class PublicController {
                         "subjects", nn(u.getSubjects(), ""),
                         "bio", nn(u.getBio(), "خبرة واسعة في التدريس وشرح مبسّط يوصل المعلومة."),
                         "photoUrl", nn(u.getPhotoUrl(), ""),
-                        "courses", courses.findByTenantIdAndTeacherId(id, u.getId()).size())).toList();
+                        "courses", listed.stream().filter(c -> u.getId().equals(c.getTeacherId())).count())).toList();
 
-        List<Map<String, Object>> courseList = courses.findByTenantId(id).stream().map(c -> {
+        List<Map<String, Object>> courseList = listed.stream().map(c -> {
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("id", c.getId()); item.put("title", c.getTitle()); item.put("subject", nn(c.getSubject(), ""));
                     item.put("gradeLevel", nn(c.getGradeLevel(), "")); item.put("price", c.getPrice());
@@ -166,7 +169,7 @@ public class PublicController {
                 "stats", Map.of(
                         "students", students.countByTenantId(id),
                         "teachers", users.countByTenantIdAndRole(id, Role.TEACHER),
-                        "courses", courses.countByTenantId(id)),
+                        "courses", listed.size()),
                 "teachers", teacherList,
                 "courses", courseList);
     }

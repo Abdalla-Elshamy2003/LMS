@@ -55,6 +55,8 @@ public class SearchController {
 
         exams.findByTenantId(tenantId).stream().filter(e -> access.visible(e.getCourseId()))
                 .filter(e -> contains(e.getTitle(), needle))
+                // A draft is the teaching staff's until it is published.
+                .filter(e -> actor.isStaff() || "PUBLISHED".equals(e.getStatus()) || "CLOSED".equals(e.getStatus()))
                 .limit(6).forEach(e ->
                         results.add(hit("exam", e.getId(), e.getTitle(), "امتحان", "/app/exams")));
 

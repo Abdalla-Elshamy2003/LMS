@@ -71,11 +71,6 @@ public final class DomainEvents {
             implements StudentEvent {
     }
 
-    /** Fired by risk detection when a student crosses a risk threshold — a state transition, not a level. */
-    public record RiskChanged(Long tenantId, Long studentId, String oldLevel, String newLevel, List<String> reasons)
-            implements StudentEvent {
-    }
-
     /** Generic signal that a student's inputs changed and derived metrics should be recomputed. */
     public record StudentMetricsDirty(Long tenantId, Long studentId) implements StudentEvent {
     }
