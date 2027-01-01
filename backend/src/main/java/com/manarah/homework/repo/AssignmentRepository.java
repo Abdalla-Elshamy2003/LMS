@@ -9,6 +9,7 @@ import java.util.Optional;
 public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     List<Assignment> findByTenantId(Long tenantId);
     List<Assignment> findByTenantIdAndCourseId(Long tenantId, Long courseId);
+    List<Assignment> findByTenantIdAndCourseIdIn(Long tenantId, java.util.Collection<Long> courseIds);
     Optional<Assignment> findByTenantIdAndId(Long tenantId, Long id);
     Optional<Assignment> findByTenantIdAndFileKey(Long tenantId, String fileKey);
 }

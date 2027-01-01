@@ -80,6 +80,7 @@ public class StudentCatalogService {
         Map<Long, Enrollment> mine = enrollments.findByTenantIdAndStudentId(tenantId, me.getId()).stream()
                 .collect(Collectors.toMap(Enrollment::getCourseId, Function.identity(), (a, b) -> a));
         List<Course> all = courses.findByTenantId(tenantId);
+        List<com.manarah.subscription.SubscriptionPlan> tenantPlans = plans.findByTenantId(tenantId);
         Instant now = Instant.now(), fresh = now.minus(NEW_FOR);
         // The student's periods and requests, per plan of this teacher.
         Map<Long, List<com.manarah.subscription.PlanSubscription>> myPlans = planSubs.findByStudentIdInOrderByIdDesc(List.of(me.getId())).stream()
@@ -94,7 +95,7 @@ public class StudentCatalogService {
             String raw = CourseRequests.stateOf(mine.get(c.getId()));
             // Only a course the teacher still offers belongs to a plan; a hidden one is shown only if the student has it.
             Long planId = CourseRequests.isFree(c) || !"ACTIVE".equals(c.getStatus()) ? null
-                    : planAccess.findPlanFor(c, me.getGrade()).map(com.manarah.subscription.SubscriptionPlan::getId).orElse(null);
+                    : planAccess.findPlanFor(c, me.getGrade(), tenantPlans).map(com.manarah.subscription.SubscriptionPlan::getId).orElse(null);
             // Asked to subscribe (or renew) and waiting for payment.
             String state = planId != null && waitingPlans.contains(planId) && ("NONE".equals(raw) || "EXPIRED".equals(raw)) ? "PENDING" : raw;
             boolean has = !"NONE".equals(state) && !"CLOSED".equals(state);
@@ -126,7 +127,7 @@ public class StudentCatalogService {
         // A year whose courses are all free still has its plan on sale (the public page and «مدفوعاتي» offer it, and it
         // opens the courses still to come); without its card here a student holding a code has nowhere to type it.
         if (planIds.isEmpty()) all.stream().filter(c -> "ACTIVE".equals(c.getStatus()) && SchoolYears.same(me.getGrade(), c.getGrade()))
-                .map(c -> planAccess.findPlanFor(c, me.getGrade()).orElse(null)).filter(Objects::nonNull)
+                .map(c -> planAccess.findPlanFor(c, me.getGrade(), tenantPlans).orElse(null)).filter(Objects::nonNull)
                 .filter(p -> p.isActive() && p.getPrice() != null && p.getPrice().signum() > 0).findFirst().ifPresent(p -> planIds.add(p.getId()));
         var academyRow = academy.orElse(null);
         List<PlanInfo> planInfos = planIds.stream().map(id -> plans.findById(id).orElse(null)).filter(Objects::nonNull).map(p -> {

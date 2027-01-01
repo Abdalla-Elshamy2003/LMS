@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.List;
 
 @Service
@@ -62,40 +64,37 @@ public class CourseService {
     /** Spans the caller's own tenant plus every academy tenant they manage, so courses created
      *  inside a teacher's own space still appear on the main courses page. */
     public List<CourseSummary> list() {
-        return courses.findByTenantIdIn(academies.visibleTenantIds(TenantContext.require()))
-                .stream().map(c -> toSummary(c.getTenantId(), c)).toList();
+        return summaries(courses.findByTenantIdIn(academies.visibleTenantIds(TenantContext.require())));
     }
 
     public List<CourseSummary> forTeacher(Long teacherId) {
         Long tenantId = TenantContext.require();
-        return courses.findByTenantIdAndTeacherId(tenantId, teacherId).stream().map(c -> toSummary(tenantId, c)).toList();
+        return summaries(courses.findByTenantIdAndTeacherId(tenantId, teacherId));
     }
 
     /** {@code includeUnreleased} lets staff/authoring views see lessons whose {@code releaseAt}
      *  is still in the future; students/parents never do — those lessons are dropped entirely
      *  rather than shown locked, so a scheduled lesson simply doesn't exist yet from their side. */
     public CourseDetail get(Long id, boolean includeUnreleased) {
-        return getForTenant(TenantContext.require(), id, includeUnreleased);
-    }
-
-    // Package-private: callers must first derive tenantId from their authorized course list.
-    CourseDetail getForTenant(Long tenantId, Long id, boolean includeUnreleased) {
+        Long tenantId = TenantContext.require();
         Course c = courses.findByTenantIdAndId(tenantId, id).filter(x -> !Course.DELETED.equals(x.getStatus()))
                 .orElseThrow(() -> NotFoundException.of("الكورس", id));
         Instant now = Instant.now();
-        List<ModuleView> moduleViews = modules.findByTenantIdAndCourseIdOrderByPosition(tenantId, id).stream()
-                .map(m -> {
-                    List<LessonView> lessonViews = lessons.findByTenantIdAndModuleIdOrderByPosition(tenantId, m.getId()).stream()
-                            .filter(l -> includeUnreleased || l.getReleaseAt() == null || !l.getReleaseAt().isAfter(now))
-                            .map(l -> {
-                                List<MaterialView> mats = materials.findByTenantIdAndLessonId(tenantId, l.getId()).stream()
-                                        .map(this::toMaterial).toList();
-                                return new LessonView(l.getId(), l.getTitle(), l.getPosition(), l.getDurationMin(),
-                                        l.getContentText(), mats, l.getCreatedAt(), l.getReleaseAt(), l.getAiSummary());
-                            }).toList();
-                    return new ModuleView(m.getId(), m.getTitle(), m.getPosition(), lessonViews, m.getCreatedAt());
-                }).toList();
-        return new CourseDetail(toSummary(tenantId, c), c.getDescription(), moduleViews);
+        List<CourseModule> units = modules.findByTenantIdAndCourseIdOrderByPosition(tenantId, id);
+        List<Lesson> all = units.isEmpty() ? List.of()
+                : lessons.findByTenantIdAndModuleIdInOrderByPosition(tenantId, units.stream().map(CourseModule::getId).toList());
+        Map<Long, List<MaterialView>> files = new HashMap<>();
+        if (!all.isEmpty()) for (LessonMaterial m : materials.findByTenantIdAndLessonIdIn(tenantId, all.stream().map(Lesson::getId).toList()))
+            files.computeIfAbsent(m.getLessonId(), k -> new java.util.ArrayList<>()).add(toMaterial(m));
+        List<ModuleView> moduleViews = units.stream()
+                .map(m -> new ModuleView(m.getId(), m.getTitle(), m.getPosition(), all.stream()
+                        .filter(l -> l.getModuleId().equals(m.getId()))
+                        .filter(l -> includeUnreleased || l.getReleaseAt() == null || !l.getReleaseAt().isAfter(now))
+                        .map(l -> new LessonView(l.getId(), l.getTitle(), l.getPosition(), l.getDurationMin(), l.getContentText(),
+                                files.getOrDefault(l.getId(), List.of()), l.getCreatedAt(), l.getReleaseAt(), l.getAiSummary()))
+                        .toList(), m.getCreatedAt()))
+                .toList();
+        return new CourseDetail(toSummary(c), c.getDescription(), moduleViews);
     }
 
     @Transactional
@@ -180,7 +179,7 @@ public class CourseService {
     }
 
     public CourseSummary summary(Course c) {
-        return toSummary(c.getTenantId(), c);
+        return toSummary(c);
     }
 
     // ---- Checks every way of making or editing a course shares ----
@@ -253,11 +252,10 @@ public class CourseService {
         l.setDurationMin(req.durationMin() != null ? req.durationMin() : 0);
         l.setContentText(req.contentText());
         l.setReleaseAt(req.releaseAt());
+        // A scheduled lesson isn't news yet: LessonReleaseJob tells its students when it opens.
+        l.setNewsPending(isScheduled(l));
         lessons.save(l);
-        // A scheduled lesson isn't news yet: students only hear about lessons they can open now.
-        if (l.getReleaseAt() == null || !l.getReleaseAt().isAfter(Instant.now()))
-            modules.findById(moduleId).ifPresent(m -> events.publishEvent(
-                    new com.manarah.common.events.DomainEvents.LessonAdded(tenantId, m.getCourseId(), l.getId())));
+        if (!l.isNewsPending()) announce(l);
         return new LessonView(l.getId(), l.getTitle(), l.getPosition(), l.getDurationMin(), l.getContentText(),
                 List.of(), l.getCreatedAt(), l.getReleaseAt(), l.getAiSummary());
     }
@@ -314,10 +312,28 @@ public class CourseService {
         if (req.durationMin() != null) l.setDurationMin(Math.max(0, req.durationMin()));
         l.setContentText(req.contentText());
         l.setReleaseAt(req.releaseAt());
+        boolean openedNow = l.isNewsPending() && !isScheduled(l);
+        l.setNewsPending(isScheduled(l));
         lessons.save(l);
+        if (openedNow) announce(l);
         List<MaterialView> mats = materials.findByTenantIdAndLessonId(tenantId, l.getId()).stream().map(this::toMaterial).toList();
         return new LessonView(l.getId(), l.getTitle(), l.getPosition(), l.getDurationMin(), l.getContentText(), mats,
                 l.getCreatedAt(), l.getReleaseAt(), l.getAiSummary());
+    }
+
+    private static boolean isScheduled(Lesson l) {
+        return l.getReleaseAt() != null && l.getReleaseAt().isAfter(Instant.now());
+    }
+
+    private void announce(Lesson l) {
+        modules.findById(l.getModuleId()).ifPresent(m -> events.publishEvent(
+                new com.manarah.common.events.DomainEvents.LessonAdded(l.getTenantId(), m.getCourseId(), l.getId())));
+    }
+
+    /** Announces a scheduled lesson whose time has come. */
+    @Transactional
+    public void announceReleased(Lesson l) {
+        if (!isScheduled(l) && lessons.claimNews(l.getId()) == 1) announce(l);
     }
 
     /** Removes the lesson together with its materials, checkpoints and every student's progress in it. */
@@ -377,16 +393,25 @@ public class CourseService {
             throw new com.manarah.common.exception.ApiExceptions.BadRequestException("نسبة الخصم يجب أن تكون بين 0 و100");
         c.setDiscountPercent(pct == null || pct == 0 ? null : pct);
         courses.save(c);
-        return toSummary(tenantId, c);
+        return toSummary(c);
     }
 
-    private CourseSummary toSummary(Long tenantId, Course c) {
-        String teacherName = c.getTeacherId() == null ? null
-                : users.findById(c.getTeacherId()).map(u -> u.getFullName()).orElse(null);
-        long count = enrollments.countStudying(tenantId, c.getId());
-        return new CourseSummary(c.getId(), c.getTitle(), c.getSubject(), c.getGradeLevel(), c.getStatus(),
-                c.getPrice(), c.getTeacherId(), teacherName, count, c.getCoverUrl(), c.getSchedule(), c.getGrade(),
-                c.getDiscountPercent(), c.getFinalPrice(), academies.findByTenantId(tenantId).map(a -> a.getId()).orElse(null));
+    private CourseSummary toSummary(Course c) {
+        return summaries(List.of(c)).getFirst();
+    }
+
+    /** One query each for teachers, student counts and academies, however many courses are listed. */
+    List<CourseSummary> summaries(List<Course> list) {
+        Map<Long, String> teachers = new HashMap<>();
+        users.findAllById(list.stream().map(Course::getTeacherId).filter(java.util.Objects::nonNull).distinct().toList())
+                .forEach(u -> teachers.put(u.getId(), u.getFullName()));
+        Map<Long, Long> studying = enrollments.studyingByCourse(list.stream().map(Course::getId).toList());
+        Map<Long, Long> academyByTenant = new HashMap<>();
+        if (!list.isEmpty()) academies.findByTenantIdIn(list.stream().map(Course::getTenantId).distinct().toList())
+                .forEach(a -> academyByTenant.put(a.getTenantId(), a.getId()));
+        return list.stream().map(c -> new CourseSummary(c.getId(), c.getTitle(), c.getSubject(), c.getGradeLevel(), c.getStatus(),
+                c.getPrice(), c.getTeacherId(), teachers.get(c.getTeacherId()), studying.getOrDefault(c.getId(), 0L), c.getCoverUrl(),
+                c.getSchedule(), c.getGrade(), c.getDiscountPercent(), c.getFinalPrice(), academyByTenant.get(c.getTenantId()))).toList();
     }
 
     private MaterialView toMaterial(LessonMaterial m) {

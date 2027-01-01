@@ -3,6 +3,7 @@ import { ArrowRight, MessageSquarePlus } from 'lucide-react'
 import api from '../../../lib/api'
 import { useAction } from '../../../hooks/useResource'
 import { Field, Modal, Spinner } from '../../../components/ui'
+import { CourseSelect } from '../../_shared'
 import { FormError } from '../thread/Thread'
 
 export default function CreateTopicModal({ courses, onClose, onSaved }) {
@@ -22,14 +23,8 @@ export default function CreateTopicModal({ courses, onClose, onSaved }) {
         </>
       )}>
       <form id="create-topic-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!incomplete) save.run() }}>
-        <Field label="المادة (اختياري)">
-          {(p) => (
-            <select {...p} className="input" value={form.courseId} onChange={set('courseId')}>
-              <option value="">موضوع عام لكل المجتمع</option>
-              {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-            </select>
-          )}
-        </Field>
+        <CourseSelect courses={courses} value={form.courseId} onChange={(courseId) => setForm((f) => ({ ...f, courseId }))} label="الكورس (اختياري)" allLabel="موضوع عام لكل المجتمع" />
+        <p className="field-hint">{form.courseId ? 'هيشوفه طلاب الكورس ده ومدرسينه بس.' : 'هيشوفه كل اللي على المنصة.'}</p>
         <Field label="عنوان الموضوع" required>
           {(p) => <input {...p} className="input" maxLength={160} value={form.title} onChange={set('title')} placeholder="مثال: أفضل طريقة لمذاكرة الوحدة الثالثة؟" />}
         </Field>

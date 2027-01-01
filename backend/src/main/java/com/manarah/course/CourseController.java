@@ -57,16 +57,16 @@ public class CourseController {
         List<CourseSummary> visible;
         if (actor.getRole() == com.manarah.identity.domain.Role.TEACHER) visible = service.forTeacher(actor.getId());
         else if (actor.isStaff()) visible = service.list();
-        else visible = service.list().stream().filter(c -> {
-            try { learning.access(actor, c.id(), false); return true; }
-            catch (com.manarah.common.exception.ApiExceptions.ApiException e) { return false; }
-        }).toList();
+        else {
+            var mine = learning.visibleCourseIds(actor);
+            visible = service.list().stream().filter(c -> mine.contains(c.id())).toList();
+        }
         // Pickers that lead to a change (discounts, ...) ask for editable=true: a head office *sees* its academies'
         // courses but may only change its own, so offering the others just ends in "course not found".
-        if (editable) visible = visible.stream().filter(c -> {
-            try { learning.access(actor, c.id(), true); return true; }
-            catch (com.manarah.common.exception.ApiExceptions.ApiException e) { return false; }
-        }).toList();
+        if (editable) {
+            var mine = learning.editableCourseIds(actor);
+            visible = visible.stream().filter(c -> mine.contains(c.id())).toList();
+        }
         if (gradeLevel == null || gradeLevel.isBlank()) return visible;
         return visible.stream().filter(c -> gradeLevel.equals(c.gradeLevel()) || gradeLevel.equals(c.grade())).toList();
     }

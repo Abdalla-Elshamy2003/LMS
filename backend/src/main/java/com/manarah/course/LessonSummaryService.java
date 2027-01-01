@@ -13,7 +13,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
@@ -61,7 +60,7 @@ public class LessonSummaryService {
         this.learning = learning;
     }
 
-    @Transactional
+    /** No transaction around this: the model can take a minute, and a database connection must not wait with it. */
     public SummaryView summarize(UserPrincipal actor, Long lessonId, SummaryRequest req) {
         if (!(enabled && apiKey != null && !apiKey.isBlank()))
             throw new BadRequestException("تلخيص الدروس بالذكاء الاصطناعي غير مُفعّل — يحتاج إعداد مفتاح API أولاً");
@@ -106,9 +105,8 @@ public class LessonSummaryService {
             draft.keyPoints().stream().filter(p -> p != null && !p.isBlank()).limit(8)
                     .forEach(p -> text.append("\n• ").append(p.trim()));
         }
-        lesson.setAiSummary(text.toString());
-        lessons.save(lesson);
-        return new SummaryView(lesson.getId(), lesson.getAiSummary());
+        lessons.saveSummary(lessonId, text.toString());
+        return new SummaryView(lessonId, text.toString());
     }
 
     private String buildPrompt(Lesson lesson, List<LessonMaterial> mats, String notes) {

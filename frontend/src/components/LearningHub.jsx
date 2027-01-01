@@ -4,6 +4,7 @@ import { ArrowLeft, Play, Search, UploadCloud } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, Resource, Skeleton, StatTile } from './ui'
+import { Paged } from '../features/_shared'
 import CourseShelf from '../features/learning/hub/CourseShelf'
 import { HUB_FILTERS, hubCopy, hubTotals } from '../features/learning/hub/hub.config'
 import PageHero from './shell/PageHero'
@@ -87,8 +88,8 @@ export default function LearningHub({ compact = false, resource }) {
                 <EmptyState topic={courses.length ? 'search' : 'courses'} title={courses.length ? 'لا توجد نتائج مطابقة' : copy.emptyTitle} hint={copy.emptyHint}
                   action={<Link to="/app/courses" className="btn-soft">تصفّح الكورسات <ArrowLeft size={15} aria-hidden="true" /></Link>} />
               </div>
-            ) : (
-              <CourseShelf courses={compact ? filtered.slice(0, 3) : filtered} role={user.role} />
+            ) : compact ? <CourseShelf courses={filtered.slice(0, 3)} role={user.role} /> : (
+              <Paged items={filtered} noun="كورس" resetKey={`${query}|${filter}`}>{(rows) => <CourseShelf courses={rows} role={user.role} />}</Paged>
             )}
           </section>
         )

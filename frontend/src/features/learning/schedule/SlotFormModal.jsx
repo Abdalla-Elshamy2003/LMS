@@ -3,6 +3,7 @@ import { CalendarPlus, Trash2 } from 'lucide-react'
 import api from '../../../lib/api'
 import { useAction, useResource } from '../../../hooks/useResource'
 import { Field, Modal } from '../../../components/ui'
+import { CourseSelect } from '../../_shared'
 import { DAYS, EMPTY_SLOT, MODE_OPTIONS, SLOT_COLORS } from './schedule.config'
 
 const toBody = (form) => ({
@@ -42,14 +43,7 @@ export default function SlotFormModal({ slot, onClose, onSaved }) {
       )}>
       <form id="slot-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (form.courseId) save.run(toBody(form)) }}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="الكورس / المادة" required>
-            {(p) => (
-              <select {...p} className="input" value={form.courseId} onChange={set('courseId')}>
-                <option value="">اختر الكورس</option>
-                {(courses.data || []).map((c) => <option key={c.id} value={c.id}>{c.subject} — {c.title}</option>)}
-              </select>
-            )}
-          </Field>
+          <CourseSelect courses={courses.data} value={form.courseId} onChange={(courseId) => setForm((f) => ({ ...f, courseId }))} allLabel="اختر الكورس" required />
           <Field label="المجموعة">
             {(p) => (
               <select {...p} className="input" value={form.groupId || ''} onChange={set('groupId')}>

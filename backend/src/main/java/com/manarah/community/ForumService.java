@@ -1,5 +1,13 @@
 package com.manarah.community;
 
+import com.manarah.common.web.PageResponse;
+import com.manarah.course.LearningService;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.springframework.data.domain.PageRequest;
 import com.manarah.common.exception.ApiExceptions.NotFoundException;
 import com.manarah.common.tenant.TenantContext;
 import com.manarah.community.ForumDtos.*;
@@ -15,7 +23,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 
 @Service
 public class ForumService {
@@ -24,9 +31,11 @@ public class ForumService {
     private final ForumReplyRepository replies;
     private final ForumLikeRepository likes;
     private final CourseRepository courses;
+    private final LearningService learning;
 
     public ForumService(ForumTopicRepository topics, ForumReplyRepository replies, ForumLikeRepository likes,
-                        CourseRepository courses) {
+                        CourseRepository courses, LearningService learning) {
+        this.learning = learning;
         this.topics = topics;
         this.replies = replies;
         this.likes = likes;
@@ -35,15 +44,36 @@ public class ForumService {
 
     public List<TopicView> list(Long courseId, UserPrincipal actor) {
         Long tenantId = TenantContext.require();
+        if (courseId != null) learning.access(actor, courseId, false);
+        var visible = learning.visibleCourseIds(actor);
         var rows = courseId != null
                 ? topics.findByTenantIdAndCourseIdOrderByPinnedDescLastActivityAtDesc(tenantId, courseId)
-                : topics.findByTenantIdOrderByPinnedDescLastActivityAtDesc(tenantId);
-        return rows.stream().map(t -> toView(t, actor)).toList();
+                : topics.findByTenantIdOrderByPinnedDescLastActivityAtDesc(tenantId).stream()
+                        .filter(t -> t.getCourseId() == null || visible.contains(t.getCourseId())).toList();
+        return toViews(tenantId, rows, actor);
+    }
+
+    /** One page of what this person may read: general topics plus those of their courses, newest activity first. */
+    public PageResponse<TopicView> search(UserPrincipal actor, Long courseId, String q, int page, int size) {
+        Long tenantId = TenantContext.require();
+        if (courseId != null) learning.access(actor, courseId, false);
+        var scope = courseId != null ? java.util.Set.of(courseId) : learning.visibleCourseIds(actor);
+        String needle = q == null || q.isBlank() ? null : "%" + q.trim().toLowerCase().replaceAll("([%_\\\\])", "\\\\$1") + "%";
+        var rows = topics.search(tenantId, scope.isEmpty() ? java.util.Set.of(-1L) : scope, courseId == null, needle,
+                PageRequest.of(Math.max(0, page), Math.max(1, Math.min(50, size))));
+        return new PageResponse<>(toViews(tenantId, rows.getContent(), actor), rows.getNumber(), rows.getSize(), rows.getTotalElements(), rows.getTotalPages());
+    }
+
+    /** A topic inside a course is for the people of that course only. */
+    private ForumTopic readable(UserPrincipal actor, Long topicId) {
+        ForumTopic t = topics.findByTenantIdAndId(TenantContext.require(), topicId).orElseThrow(() -> NotFoundException.of("الموضوع", topicId));
+        if (t.getCourseId() != null) learning.access(actor, t.getCourseId(), false);
+        return t;
     }
 
     public TopicDetail get(Long topicId, UserPrincipal actor) {
         Long tenantId = TenantContext.require();
-        ForumTopic t = topics.findByTenantIdAndId(tenantId, topicId).orElseThrow(() -> NotFoundException.of("الموضوع", topicId));
+        ForumTopic t = readable(actor, topicId);
         List<ReplyView> rv = replies.findByTenantIdAndTopicIdOrderByCreatedAtAsc(tenantId, topicId).stream()
                 .map(r -> new ReplyView(r.getId(), r.getAuthorUserId(), r.getAuthorName(), r.getBody(), r.getCreatedAt()))
                 .toList();
@@ -53,10 +83,7 @@ public class ForumService {
     @Transactional
     public TopicView createTopic(UserPrincipal actor, CreateTopicRequest req) {
         Long tenantId = TenantContext.require();
-        if (req.courseId() != null) {
-            courses.findByTenantIdAndId(tenantId, req.courseId())
-                    .orElseThrow(() -> NotFoundException.of("الكورس", req.courseId()));
-        }
+        if (req.courseId() != null) learning.access(actor, req.courseId(), false);
         ForumTopic t = new ForumTopic();
         t.setTenantId(tenantId);
         t.setCourseId(req.courseId());
@@ -71,7 +98,7 @@ public class ForumService {
     @Transactional
     public ReplyView addReply(UserPrincipal actor, Long topicId, CreateReplyRequest req) {
         Long tenantId = TenantContext.require();
-        ForumTopic t = topics.findByTenantIdAndId(tenantId, topicId).orElseThrow(() -> NotFoundException.of("الموضوع", topicId));
+        ForumTopic t = readable(actor, topicId);
         ForumReply r = new ForumReply();
         r.setTenantId(tenantId);
         r.setTopicId(topicId);
@@ -89,7 +116,7 @@ public class ForumService {
     @Transactional
     public TopicView toggleLike(UserPrincipal actor, Long topicId) {
         Long tenantId = TenantContext.require();
-        ForumTopic t = topics.findByTenantIdAndId(tenantId, topicId).orElseThrow(() -> NotFoundException.of("الموضوع", topicId));
+        ForumTopic t = readable(actor, topicId);
         var existing = likes.findByTenantIdAndTopicIdAndUserId(tenantId, topicId, actor.getId());
         if (existing.isPresent()) {
             likes.delete(existing.get());
@@ -110,7 +137,7 @@ public class ForumService {
     @Transactional
     public void deleteTopic(UserPrincipal actor, Long topicId) {
         Long tenantId = TenantContext.require();
-        ForumTopic t = topics.findByTenantIdAndId(tenantId, topicId).orElseThrow(() -> NotFoundException.of("الموضوع", topicId));
+        ForumTopic t = readable(actor, topicId);
         requireOwnerOrModerator(actor, t.getAuthorUserId(), "تقدر تمسح مواضيعك انت بس");
         replies.deleteAll(replies.findByTenantIdAndTopicIdOrderByCreatedAtAsc(tenantId, topicId));
         likes.deleteAll(likes.findByTenantIdAndTopicId(tenantId, topicId));
@@ -121,7 +148,7 @@ public class ForumService {
     @Transactional
     public void deleteReply(UserPrincipal actor, Long topicId, Long replyId) {
         Long tenantId = TenantContext.require();
-        ForumTopic t = topics.findByTenantIdAndId(tenantId, topicId).orElseThrow(() -> NotFoundException.of("الموضوع", topicId));
+        ForumTopic t = readable(actor, topicId);
         ForumReply r = replies.findById(replyId).filter(x -> tenantId.equals(x.getTenantId()) && topicId.equals(x.getTopicId()))
                 .orElseThrow(() -> NotFoundException.of("الرد", replyId));
         requireOwnerOrModerator(actor, r.getAuthorUserId(), "تقدر تمسح ردودك انت بس");
@@ -151,12 +178,19 @@ public class ForumService {
     }
 
     private TopicView toView(ForumTopic t, UserPrincipal actor) {
-        Long tenantId = t.getTenantId();
-        String courseTitle = t.getCourseId() == null ? null
-                : courses.findByTenantIdAndId(tenantId, t.getCourseId()).map(c -> c.getTitle()).orElse(null);
-        boolean likedByMe = actor != null && likes.findByTenantIdAndTopicIdAndUserId(tenantId, t.getId(), actor.getId()).isPresent();
-        return new TopicView(t.getId(), t.getCourseId(), courseTitle, t.getAuthorUserId(), t.getAuthorName(),
-                t.getTitle(), t.getBody(), t.isPinned(), t.getReplyCount(), t.getLikeCount(), likedByMe,
-                t.getCreatedAt(), t.getLastActivityAt());
+        return toViews(t.getTenantId(), List.of(t), actor).getFirst();
+    }
+
+    private List<TopicView> toViews(Long tenantId, List<ForumTopic> rows, UserPrincipal actor) {
+        if (rows.isEmpty()) return List.of();
+        Map<Long, String> titles = new HashMap<>();
+        for (var c : courses.findAllById(rows.stream().map(ForumTopic::getCourseId).filter(Objects::nonNull).distinct().toList()))
+            if (tenantId.equals(c.getTenantId())) titles.put(c.getId(), c.getTitle());
+        var liked = new HashSet<Long>();
+        likes.findByTenantIdAndUserIdAndTopicIdIn(tenantId, actor.getId(), rows.stream().map(ForumTopic::getId).toList())
+                .forEach(l -> liked.add(l.getTopicId()));
+        return rows.stream().map(t -> new TopicView(t.getId(), t.getCourseId(), titles.get(t.getCourseId()), t.getAuthorUserId(), t.getAuthorName(),
+                t.getTitle(), t.getBody(), t.isPinned(), t.getReplyCount(), t.getLikeCount(), liked.contains(t.getId()),
+                t.getCreatedAt(), t.getLastActivityAt())).toList();
     }
 }

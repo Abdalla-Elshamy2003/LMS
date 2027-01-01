@@ -6,7 +6,6 @@ import com.manarah.common.util.JobLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Component
@@ -34,9 +33,7 @@ public class ExamExpiryJob {
         for (var attempt : attempts.findByStatus("IN_PROGRESS")) {
             var exam = exams.findByTenantIdAndId(attempt.getTenantId(),attempt.getExamId()).orElse(null);
             if (exam == null || attempt.getStartedAt() == null) continue;
-            Instant deadline = attempt.getStartedAt().plus(exam.getDurationMinutes(), ChronoUnit.MINUTES);
-            if (exam.getEndAt() != null && exam.getEndAt().isBefore(deadline)) deadline=exam.getEndAt();
-            if (Instant.now().isBefore(deadline)) continue;
+            if (!service.isOver(exam, attempt, Instant.now())) continue;
             try { TenantContext.set(attempt.getTenantId()); service.submit(attempt.getId(),attempt.getStudentId(),new ExamDtos.SubmitRequest(List.of(),attempt.getTabSwitches())); }
             catch (Exception e) { log.warn("Exam expiry retry required for attempt {} ({})",attempt.getId(),e.getClass().getSimpleName()); }
             finally { TenantContext.clear(); }

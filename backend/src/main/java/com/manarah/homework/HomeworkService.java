@@ -79,12 +79,13 @@ public class HomeworkService {
 
     public List<AssignmentView> byCourse(Long courseId) {
         Long tenantId = TenantContext.require();
-        return assignments.findByTenantIdAndCourseId(tenantId, courseId).stream().map(this::toView).toList();
+        return toViews(tenantId, assignments.findByTenantIdAndCourseId(tenantId, courseId));
     }
 
-    public List<AssignmentView> all() {
+    public List<AssignmentView> all(UserPrincipal actor) {
         Long tenantId = TenantContext.require();
-        return assignments.findByTenantId(tenantId).stream().map(this::toView).toList();
+        Set<Long> visible = learning.visibleCourseIds(actor);
+        return toViews(tenantId, assignments.findByTenantId(tenantId).stream().filter(a -> visible.contains(a.getCourseId())).toList());
     }
 
     public AssignmentView get(UserPrincipal actor, Long id) {
@@ -196,6 +197,7 @@ public class HomeworkService {
             uploadOwnership.requireOwned(actor, req.fileKey(), a.getFileKey());
             a.setFileKey(req.fileKey());
         }
+        if (Boolean.TRUE.equals(req.clearStart())) a.setStartAt(null);
         if (Boolean.TRUE.equals(req.clearDeadline())) a.setDeadline(null);
         if (req.startAt() != null) a.setStartAt(req.startAt());
         if (req.deadline() != null) a.setDeadline(req.deadline());
@@ -231,7 +233,7 @@ public class HomeworkService {
         Assignment a = assignments.findByTenantIdAndId(tenantId, assignmentId)
                 .orElseThrow(() -> NotFoundException.of("الواجب", assignmentId));
         learning.access(actor, a.getCourseId(), true);
-        return submissions.findByTenantIdAndAssignmentId(tenantId, assignmentId).stream().map(s -> toSubmissionView(s, a)).toList();
+        return toSubmissionViews(submissions.findByTenantIdAndAssignmentId(tenantId, assignmentId), a);
     }
 
     /** The logged-in student's own assignments (scoped to their enrolled courses) with their submission state. */
@@ -240,12 +242,15 @@ public class HomeworkService {
         Set<Long> courseIds = enrollments.findByTenantIdAndStudentId(tenantId, studentId).stream()
                 .filter(e -> ACTIVE.contains(e.getStatus())).map(e -> e.getCourseId()).collect(Collectors.toSet());
         Instant now = Instant.now();
-        return assignments.findByTenantId(tenantId).stream()
-                .filter(a -> courseIds.contains(a.getCourseId()))
+        Map<Long, Submission> mine = new HashMap<>();
+        for (Submission s : submissions.findByTenantIdAndStudentId(tenantId, studentId)) mine.put(s.getAssignmentId(), s);
+        Map<Long, List<AttachmentView>> files = filesOf(tenantId, mine.values());
+        Map<Long, String> titles = courseTitles(tenantId, courseIds);
+        return assignments.findByTenantIdAndCourseIdIn(tenantId, courseIds).stream()
                 .filter(a -> a.getStartAt() == null || !now.isBefore(a.getStartAt()))
                 .map(a -> {
-                    Submission sub = submissions.findByTenantIdAndAssignmentIdAndStudentId(tenantId, a.getId(), studentId).orElse(null);
-                    String courseTitle = courses.findByTenantIdAndId(tenantId, a.getCourseId()).map(c -> c.getTitle()).orElse("—");
+                    Submission sub = mine.get(a.getId());
+                    String courseTitle = titles.getOrDefault(a.getCourseId(), "—");
                     return new MyAssignmentView(a.getId(), a.getCourseId(), courseTitle, a.getTitle(), a.getDescription(),
                             a.getFileKey(), a.getStartAt(), a.getDeadline(), a.getMaxScore(),
                             sub == null ? "PENDING" : sub.getStatus(),
@@ -254,7 +259,7 @@ public class HomeworkService {
                             sub == null ? null : sub.getText(),
                             sub == null ? null : sub.getFileKey(),
                             sub == null ? null : sub.getSubmittedAt(),
-                            sub == null ? List.of() : files(sub),
+                            sub == null ? List.of() : files.getOrDefault(sub.getId(), List.of()),
                             a.isAllowLate(), a.getLatePenaltyPercent(), parseRubric(a.getRubric()),
                             sub == null ? null : parseScores(sub.getRubricScores()),
                             sub == null ? null : sub.getRawScore(), sub == null ? 0 : sub.getPenaltyPercent(),
@@ -289,8 +294,11 @@ public class HomeworkService {
             throw new BadRequestException("لم يفتح الواجب بعد");
         if ("GRADED".equals(s.getStatus()))
             throw new BadRequestException("تم تصحيح الواجب ولا يمكن تغيير التسليم");
-        boolean late = a.getDeadline() != null && now.isAfter(a.getDeadline());
-        if (late && !a.isAllowLate() && actor.getRole() == com.manarah.identity.domain.Role.STUDENT)
+        // A revision the teacher asked for is the same work handed in again: it is never too late, and no later than it was.
+        boolean revision = "RETURNED".equals(s.getStatus()) && s.getSubmittedAt() != null;
+        Instant counted = revision ? countedAt(s) : now;
+        boolean late = a.getDeadline() != null && counted.isAfter(a.getDeadline());
+        if (late && !revision && !a.isAllowLate() && actor.getRole() == com.manarah.identity.domain.Role.STUDENT)
             throw new BadRequestException("انتهى موعد التسليم ولا يقبل هذا الواجب التسليم المتأخر");
 
         // Merge legacy single fileKey with the attachment list; keep existing attachments the client re-sent.
@@ -320,6 +328,7 @@ public class HomeworkService {
         s.setFileKey(wanted.isEmpty() ? null : wanted.get(0).fileKey());
         s.setStatus(late ? "LATE" : "SUBMITTED");
         s.setSubmittedAt(now);
+        s.setCountedAt(counted);
         if (resubmission) s.setResubmissions(s.getResubmissions() + 1);
         submissions.save(s);
         // Hibernate queues inserts before deletes; flush so a kept file key does not collide with itself.
@@ -334,7 +343,8 @@ public class HomeworkService {
             sf.setSizeBytes(f.size() == null || f.size() < 0 ? 0 : f.size());
             submissionFiles.save(sf);
         }
-        events.publishEvent(new DomainEvents.HomeworkSubmitted(tenantId, studentId, a.getId(), a.getTitle(), late));
+        // Handing in earns points once; editing the answer afterwards is not handing in again.
+        if (!resubmission) events.publishEvent(new DomainEvents.HomeworkSubmitted(tenantId, studentId, a.getId(), a.getTitle(), late));
         events.publishEvent(new DomainEvents.StudentMetricsDirty(tenantId, studentId));
         return toSubmissionView(s, a);
     }
@@ -346,10 +356,15 @@ public class HomeworkService {
 
     // ================= Grading =================
 
+    private static Instant countedAt(Submission s) {
+        return s.getCountedAt() != null ? s.getCountedAt() : s.getSubmittedAt();
+    }
+
     /** Days late rounded up (Canvas-style): 1 second after the deadline is one day late. */
     static long daysLate(Assignment a, Submission s) {
-        if (a.getDeadline() == null || s.getSubmittedAt() == null || !s.getSubmittedAt().isAfter(a.getDeadline())) return 0;
-        long seconds = Duration.between(a.getDeadline(), s.getSubmittedAt()).getSeconds();
+        Instant counted = countedAt(s);
+        if (a.getDeadline() == null || counted == null || !counted.isAfter(a.getDeadline())) return 0;
+        long seconds = Duration.between(a.getDeadline(), counted).getSeconds();
         return (seconds + 86399) / 86400;
     }
 
@@ -388,6 +403,8 @@ public class HomeworkService {
             penalty = Math.min(100, a.getLatePenaltyPercent() * daysLate(a, s));
         }
         double finalScore = round1(raw - raw * penalty / 100);
+        boolean regraded = "GRADED".equals(s.getStatus());
+        boolean changed = !regraded || s.getScore() == null || round1(s.getScore()) != finalScore;
         s.setRawScore(round1(raw));
         s.setPenaltyPercent(penalty);
         s.setRubricScores(rubricScores == null ? null : Json.write(rubricScores));
@@ -398,9 +415,11 @@ public class HomeworkService {
         s.setGradedAt(Instant.now());
         submissions.save(s);
         // ScoreRecorded drives the gradebook + metrics + risk chain (ScoreListener), in that order.
-        events.publishEvent(new DomainEvents.ScoreRecorded(tenantId, s.getStudentId(), a.getCourseId(),
-                a.getTitle(), "HOMEWORK", finalScore, a.getMaxScore(), "HOMEWORK", a.getId()));
-        tellStudent(tenantId, s.getStudentId(), a.getId(), "اتصحّح واجبك: " + a.getTitle(),
+        var score = new DomainEvents.ScoreRecorded(tenantId, s.getStudentId(), a.getCourseId(),
+                a.getTitle(), "HOMEWORK", finalScore, a.getMaxScore(), "HOMEWORK", a.getId());
+        if (!regraded) events.publishEvent(score);
+        else if (changed) events.publishEvent(new DomainEvents.ScoreCorrected(score));
+        if (changed) tellStudent(tenantId, s.getStudentId(), a.getId(), (regraded ? "درجتك اتعدّلت في واجب: " : "اتصحّح واجبك: ") + a.getTitle(),
                 "درجتك " + num(finalScore) + " من " + num(a.getMaxScore()) + (blankText(req.feedback()) ? "." : ". ملاحظة المدرس: " + req.feedback().trim()));
         return toSubmissionView(s, a);
     }
@@ -488,35 +507,67 @@ public class HomeworkService {
 
     // ================= Views =================
 
-    private List<AttachmentView> files(Submission s) {
-        return submissionFiles.findByTenantIdAndSubmissionIdOrderByUploadedAt(s.getTenantId(), s.getId()).stream()
-                .map(f -> new AttachmentView(f.getFileKey(), f.getName(), f.getSizeBytes())).toList();
+    private Map<Long, List<AttachmentView>> filesOf(Long tenantId, Collection<Submission> subs) {
+        Map<Long, List<AttachmentView>> files = new HashMap<>();
+        if (!subs.isEmpty()) for (SubmissionFile f : submissionFiles.findByTenantIdAndSubmissionIdInOrderByUploadedAt(tenantId, subs.stream().map(Submission::getId).toList()))
+            files.computeIfAbsent(f.getSubmissionId(), k -> new ArrayList<>()).add(new AttachmentView(f.getFileKey(), f.getName(), f.getSizeBytes()));
+        return files;
+    }
+
+    private Map<Long, String> courseTitles(Long tenantId, Collection<Long> ids) {
+        Map<Long, String> titles = new HashMap<>();
+        for (var c : courses.findAllById(ids)) if (tenantId.equals(c.getTenantId())) titles.put(c.getId(), c.getTitle());
+        return titles;
     }
 
     private AssignmentView toView(Assignment a) {
-        Long tenantId = a.getTenantId();
-        var subs = submissions.findByTenantIdAndAssignmentId(tenantId, a.getId());
-        long submitted = subs.stream().filter(s -> Set.of("SUBMITTED", "LATE", "GRADED").contains(s.getStatus())).count();
-        long graded = subs.stream().filter(s -> "GRADED".equals(s.getStatus())).count();
-        long missing = subs.stream().filter(s -> "MISSING".equals(s.getStatus())).count();
-        long returned = subs.stream().filter(s -> "RETURNED".equals(s.getStatus())).count();
-        long enrolled = enrollments.findByTenantIdAndCourseId(tenantId, a.getCourseId()).stream().filter(e -> ACTIVE.contains(e.getStatus())).count();
-        var gradedScores = subs.stream().filter(s -> "GRADED".equals(s.getStatus()) && s.getScore() != null).mapToDouble(Submission::getScore);
-        Double avgPercent = graded == 0 || a.getMaxScore() <= 0 ? null : round1(gradedScores.average().orElse(0) / a.getMaxScore() * 100);
-        String courseTitle = courses.findByTenantIdAndId(tenantId, a.getCourseId()).map(c -> c.getTitle()).orElse("—");
-        return new AssignmentView(a.getId(), a.getCourseId(), courseTitle, a.getTitle(), a.getDescription(),
-                a.getFileKey(), a.getStartAt(), a.getDeadline(), a.getMaxScore(), submitted, graded, missing, returned, enrolled,
-                a.isAllowLate(), a.getLatePenaltyPercent(), parseRubric(a.getRubric()), avgPercent, a.getCreatedAt(), a.getUpdatedAt());
+        return toViews(a.getTenantId(), List.of(a)).getFirst();
+    }
+
+    /** One query each for submissions, students and titles, however many assignments are listed. */
+    private List<AssignmentView> toViews(Long tenantId, List<Assignment> list) {
+        if (list.isEmpty()) return List.of();
+        Map<Long, Map<String, SubmissionRepository.StatusCount>> counts = new HashMap<>();
+        for (var c : submissions.countByStatus(tenantId, list.stream().map(Assignment::getId).toList()))
+            counts.computeIfAbsent(c.getAssignmentId(), k -> new HashMap<>()).put(c.getStatus(), c);
+        Set<Long> courseIds = list.stream().map(Assignment::getCourseId).collect(Collectors.toSet());
+        Map<Long, Long> enrolled = enrollments.studyingByCourse(courseIds);
+        Map<Long, String> titles = courseTitles(tenantId, courseIds);
+        return list.stream().map(a -> {
+            var byStatus = counts.getOrDefault(a.getId(), Map.of());
+            var graded = byStatus.get("GRADED");
+            Double avgPercent = graded == null || graded.getAverageScore() == null || a.getMaxScore() <= 0 ? null
+                    : round1(graded.getAverageScore() / a.getMaxScore() * 100);
+            return new AssignmentView(a.getId(), a.getCourseId(), titles.getOrDefault(a.getCourseId(), "—"), a.getTitle(), a.getDescription(),
+                    a.getFileKey(), a.getStartAt(), a.getDeadline(), a.getMaxScore(),
+                    total(byStatus, "SUBMITTED") + total(byStatus, "LATE") + total(byStatus, "GRADED"), total(byStatus, "GRADED"),
+                    total(byStatus, "MISSING"), total(byStatus, "RETURNED"), enrolled.getOrDefault(a.getCourseId(), 0L),
+                    a.isAllowLate(), a.getLatePenaltyPercent(), parseRubric(a.getRubric()), avgPercent, a.getCreatedAt(), a.getUpdatedAt());
+        }).toList();
+    }
+
+    private static long total(Map<String, SubmissionRepository.StatusCount> byStatus, String status) {
+        var c = byStatus.get(status);
+        return c == null ? 0 : c.getTotal();
     }
 
     private SubmissionView toSubmissionView(Submission s, Assignment a) {
-        String name = students.findByTenantIdAndId(s.getTenantId(), s.getStudentId()).map(x -> x.getFullName()).orElse("—");
-        Long lateSeconds = a.getDeadline() != null && s.getSubmittedAt() != null && s.getSubmittedAt().isAfter(a.getDeadline())
-                ? Duration.between(a.getDeadline(), s.getSubmittedAt()).getSeconds() : null;
-        return new SubmissionView(s.getId(), s.getAssignmentId(), s.getStudentId(), name, s.getText(),
-                s.getFileKey(), s.getStatus(), s.getSubmittedAt(), s.getScore(), s.getFeedback(),
-                s.getId() == null ? List.of() : files(s), s.getRawScore(), s.getPenaltyPercent(), parseScores(s.getRubricScores()),
-                s.getResubmissions(), s.getGradedAt(), s.getReturnedAt(), lateSeconds);
+        return toSubmissionViews(List.of(s), a).getFirst();
+    }
+
+    private List<SubmissionView> toSubmissionViews(List<Submission> list, Assignment a) {
+        Map<Long, String> names = new HashMap<>();
+        students.findAllById(list.stream().map(Submission::getStudentId).toList()).forEach(x -> names.put(x.getId(), x.getFullName()));
+        Map<Long, List<AttachmentView>> files = filesOf(a.getTenantId(), list);
+        return list.stream().map(s -> {
+            Instant counted = countedAt(s);
+            Long lateSeconds = a.getDeadline() != null && counted != null && counted.isAfter(a.getDeadline())
+                    ? Duration.between(a.getDeadline(), counted).getSeconds() : null;
+            return new SubmissionView(s.getId(), s.getAssignmentId(), s.getStudentId(), names.getOrDefault(s.getStudentId(), "—"), s.getText(),
+                    s.getFileKey(), s.getStatus(), s.getSubmittedAt(), s.getScore(), s.getFeedback(),
+                    files.getOrDefault(s.getId(), List.of()), s.getRawScore(), s.getPenaltyPercent(), parseScores(s.getRubricScores()),
+                    s.getResubmissions(), s.getGradedAt(), s.getReturnedAt(), lateSeconds);
+        }).toList();
     }
 
     private static double round1(double v) { return Math.round(v * 10.0) / 10.0; }

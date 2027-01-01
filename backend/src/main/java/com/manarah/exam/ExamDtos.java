@@ -18,7 +18,8 @@ public class ExamDtos {
     public record QuestionView(Long id, String subject, String chapter, String lesson, String difficulty,
                                String type, String stem, double points, String correctAnswer,
                                String learningObjective, String tags, List<OptionView> options,
-                               String explanation, long usedInExams, String imageKey) {
+                               String explanation, long usedInExams, String imageKey,
+                               boolean editable) {
     }
 
     public record CreateQuestionRequest(
@@ -36,7 +37,8 @@ public class ExamDtos {
     // ---- Exams ----
     public record ExamSummary(Long id, Long courseId, String courseTitle, String title, int durationMinutes,
                               double totalPoints, double passPercent, String status, long questionCount, String pdfKey,
-                              Instant startAt, Instant endAt, long attempts, long pendingManual, String showResults) {
+                              Instant startAt, Instant endAt, long attempts, long pendingManual, String showResults,
+                              long inProgress) {
     }
 
     public record ExamResultRow(Long studentExamId, Long studentId, String studentName, String status,
@@ -76,11 +78,13 @@ public class ExamDtos {
         }
     }
 
-    /** Partial update of an exam; null fields are left untouched. */
+    /** Partial update of an exam; null fields are left untouched, so emptying one needs its clear flag.
+     *  {@code clearSchedule} empties both dates. */
     public record UpdateExamRequest(String title, String description, Integer durationMinutes, Double passPercent,
                                     Boolean shuffleQuestions, Boolean shuffleOptions, Boolean fullscreen,
                                     Boolean disableCopy, Boolean detectTabSwitch, Instant startAt, Instant endAt,
-                                    String showResults, Boolean showCorrectAnswers, Boolean clearSchedule) {
+                                    String showResults, Boolean showCorrectAnswers, Boolean clearSchedule,
+                                    Boolean clearStart, Boolean clearEnd, String pdfKey, Boolean clearPdf, Long courseId) {
     }
 
     public record AddQuestionRequest(@NotNull Long questionId, Double pointsOverride) {
@@ -89,11 +93,12 @@ public class ExamDtos {
     public record ReorderRequest(@NotNull List<Long> questionIds) {
     }
 
+    /** {@code examId}: a draft made earlier in the same wizard, whose settings and questions this replaces. */
     public record AutoGenerateRequest(Long courseId, @NotBlank String title, String subject,
                                       int easy, int medium, int hard, Integer durationMinutes,
                                       Double passPercent, Boolean shuffleQuestions, Boolean shuffleOptions, Boolean detectTabSwitch,
                                       Boolean fullscreen, Boolean disableCopy, Instant startAt, Instant endAt,
-                                      String showResults, Boolean showCorrectAnswers, String description) {
+                                      String showResults, Boolean showCorrectAnswers, String description, Long examId) {
     }
 
     public record AiGenerateQuestionsRequest(String subject, String topic, String difficulty,
@@ -136,13 +141,11 @@ public class ExamDtos {
     public record QuestionResult(Long questionId, Boolean correct, double awarded, double points) {
     }
 
-    public record AttemptResult(double score, double maxScore, double percent, boolean passed,
+    /** Score, percent and passed are null while an essay waits for the teacher; {@code results} is empty unless the
+     *  exam's review policy lets the student see how each answer did. */
+    public record AttemptResult(Double score, double maxScore, Double percent, Boolean passed,
                                 boolean needsManualGrade, int tabSwitches, List<QuestionResult> results,
                                 boolean canReview) {
-        public AttemptResult(double score, double maxScore, double percent, boolean passed,
-                             boolean needsManualGrade, int tabSwitches, List<QuestionResult> results) {
-            this(score, maxScore, percent, passed, needsManualGrade, tabSwitches, results, false);
-        }
     }
 
     public record ManualGradeRequest(@NotNull Long questionId, @NotNull Double points, String feedback) {
@@ -174,7 +177,7 @@ public class ExamDtos {
                                       String correctAnswer, String explanation, String feedback, String imageKey) {
     }
 
-    public record StudentReview(Long examId, String title, double score, double maxScore, double percent, boolean passed,
+    public record StudentReview(Long examId, String title, Double score, double maxScore, Double percent, Boolean passed,
                                 boolean needsManualGrade, boolean showCorrectAnswers, Instant submittedAt,
                                 List<StudentReviewAnswer> answers) {
     }

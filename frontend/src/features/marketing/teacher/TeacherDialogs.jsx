@@ -13,7 +13,7 @@ export function LessonDialog({ lesson, onClose }) {
           {lesson.url ? (
             <div className="relative mt-4 aspect-video overflow-hidden rounded-2xl bg-ink-950">
               {embed
-                ? <iframe src={embed} title={lesson.title} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
+                ? <iframe src={embed} referrerPolicy="strict-origin-when-cross-origin" title={lesson.title} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="absolute inset-0 h-full w-full border-0" />
                 : <video src={lesson.url} controls playsInline poster={lesson.poster || undefined} className="absolute inset-0 h-full w-full" />}
             </div>
           ) : (

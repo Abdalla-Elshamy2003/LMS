@@ -3,6 +3,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.*;
 public interface TeacherAcademyRepository extends JpaRepository<TeacherAcademy, Long> {
     Optional<TeacherAcademy> findByTenantId(Long tenantId);
+    List<TeacherAcademy> findByTenantIdIn(java.util.Collection<Long> tenantIds);
     Optional<TeacherAcademy> findBySlug(String slug);
     Optional<TeacherAcademy> findByDefaultHomeTrue();
     /** Every space this head office ever made, deleted ones included — for money and history, not for listings. */

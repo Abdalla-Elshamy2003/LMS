@@ -24,6 +24,16 @@ public class ForumController {
         return service.list(courseId, actor);
     }
 
+    /** The same topics a page at a time, with search in title and text. */
+    @GetMapping("/topics/search")
+    public com.manarah.common.web.PageResponse<TopicView> search(@AuthenticationPrincipal UserPrincipal actor,
+                                                                 @RequestParam(required = false) Long courseId,
+                                                                 @RequestParam(required = false) String q,
+                                                                 @RequestParam(defaultValue = "0") int page,
+                                                                 @RequestParam(defaultValue = "15") int size) {
+        return service.search(actor, courseId, q, page, size);
+    }
+
     @GetMapping("/topics/{id}")
     public TopicDetail get(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
         return service.get(id, actor);

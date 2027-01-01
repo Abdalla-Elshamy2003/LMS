@@ -18,14 +18,15 @@ export default function AttachmentPicker({ files = [], onChange, kept = [], onRe
   const add = list => {
     if (disabled) return
     const next = [...files]
+    let problem = ''
     for (const candidate of Array.from(list || [])) {
       const ext = '.' + candidate.name.split('.').pop().toLowerCase()
-      if (!accept.includes(ext) || candidate.size > 25 * 1024 * 1024 || candidate.size === 0) { setError('اختر ملفاً مدعوماً غير فارغ، بحجم لا يزيد على 25 ميجابايت.'); continue }
-      if (next.length + kept.length >= limit) { setError(`الحد الأقصى ${limit} ${limit === 1 ? 'ملف' : 'ملفات'} لكل تسليم.`); break }
+      if (!accept.includes(ext) || candidate.size > 25 * 1024 * 1024 || candidate.size === 0) { problem = `«${candidate.name}» ما اترفعش: اختر ملفاً مدعوماً غير فارغ، بحجم لا يزيد على 25 ميجابايت.`; continue }
+      if (next.length + kept.length >= limit) { problem = `الحد الأقصى ${limit} ${limit === 1 ? 'ملف' : 'ملفات'} لكل تسليم.`; break }
       if (next.some(f => f.name === candidate.name && f.size === candidate.size)) continue
       next.push(candidate)
     }
-    setError(''); onChange(limit === 1 ? next.slice(-1) : next)
+    setError(problem); onChange(limit === 1 ? next.slice(-1) : next)
   }
   const remove = i => onChange(files.filter((_, idx) => idx !== i))
   const full = files.length + kept.length >= limit

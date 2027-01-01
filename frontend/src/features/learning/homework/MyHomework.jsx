@@ -7,9 +7,10 @@ import { EmptyState, ErrorState, SkeletonList } from '../../../components/ui'
 import AssessmentHeader from '../../assessment/AssessmentHeader'
 import PillTab from '../PillTab'
 import SubmitHomeworkModal from './SubmitHomeworkModal'
-import { STATUS_CFG, needsAction } from './homework.config'
+import { Paged } from '../../_shared'
+import { STATUS_CFG, awaitsMarking, needsAction } from './homework.config'
 
-const FILTERS = [['all', 'الكل'], ['todo', 'مطلوب مني'], ['SUBMITTED', 'بانتظار التصحيح'], ['GRADED', 'تم التصحيح']]
+const FILTERS = [['all', 'الكل'], ['todo', 'مطلوب مني'], ['waiting', 'بانتظار التصحيح'], ['GRADED', 'تم التصحيح']]
 
 /** A student's homework: what is due first, then what waits for marking and what has been marked. */
 
@@ -19,13 +20,15 @@ export default function MyHomework() {
   useEffect(() => { load(); const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t) }, [])
   if (!items) return <div className="space-y-5"><AssessmentHeader title="واجباتي، خطوة بخطوة" description="راجع المطلوب ومعايير التصحيح، صوّر كراستك أو ارفع ملفك، وتابع تأكيد الاستلام وملاحظات مدرسك ودرجتك هنا." />{error ? <div className="card"><ErrorState message={error} onRetry={load} /></div> : <SkeletonList rows={3} className="h-40" />}</div>
   const todo = needsAction
-  const visible = items.filter(a => (filter === 'all' || (filter === 'todo' ? todo(a) : a.myStatus === filter)) && `${a.title} ${a.courseTitle}`.includes(query)).sort((a, b) => (todo(a) === todo(b) ? 0 : todo(a) ? -1 : 1) || ((Date.parse(a.deadline) || Infinity) - (Date.parse(b.deadline) || Infinity)))
+  const visible = items.filter(a => (filter === 'all' || (filter === 'todo' ? todo(a) : filter === 'waiting' ? awaitsMarking(a) : a.myStatus === filter)) && `${a.title} ${a.courseTitle}`.includes(query)).sort((a, b) => (todo(a) === todo(b) ? 0 : todo(a) ? -1 : 1) || ((Date.parse(a.deadline) || Infinity) - (Date.parse(b.deadline) || Infinity)))
   return (
     <div className="space-y-5">
       <AssessmentHeader title="واجباتي، خطوة بخطوة" description="راجع المطلوب ومعايير التصحيح، صوّر كراستك أو ارفع ملفك، وتابع تأكيد الاستلام وملاحظات مدرسك ودرجتك هنا." stats={[['كل الواجبات', items.length], ['مطلوب تسليمها', items.filter(a => ['PENDING', 'MISSING'].includes(a.myStatus)).length], ['مطلوب تعديلها', items.filter(a => a.myStatus === 'RETURNED').length], ['تم تصحيحها', items.filter(a => a.myStatus === 'GRADED').length]]} />
       <div className="flex flex-wrap gap-2"><label className="relative w-full sm:w-auto"><Search size={15} className="absolute start-3 top-3 text-ink-500" /><input aria-label="ابحث في واجباتك" className="input w-full ps-9 sm:w-56" placeholder="اسم الواجب أو الكورس" value={query} onChange={e => setQuery(e.target.value)} /></label>{FILTERS.map(([k, v]) => <PillTab key={k} active={filter === k} onClick={() => setFilter(k)}>{v}</PillTab>)}</div>
       {items.length === 0 ? <div className="card"><EmptyState topic="exams" title="لا توجد واجبات بعد" hint="هتلاقي هنا كل واجب ينشره مدرسك في كورساتك." /></div> : visible.length === 0 ? <div className="card"><EmptyState topic="search" title="لا توجد واجبات تطابق بحثك" action={<button type="button" className="btn-soft" onClick={() => { setFilter('all'); setQuery('') }}>إلغاء التصفية</button>} /></div> : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{visible.map((a) => <StudentCard key={a.id} a={a} now={now} onOpen={() => setActive(a)} />)}</div>
+        <Paged items={visible} size={9} noun="واجب" resetKey={`${filter}|${query}`}>
+          {(rows) => <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rows.map((a) => <StudentCard key={a.id} a={a} now={now} onOpen={() => setActive(a)} />)}</div>}
+        </Paged>
       )}
       {active && <SubmitHomeworkModal assignment={active} onClose={() => { setActive(null); load() }} />}
     </div>
@@ -36,7 +39,8 @@ function StudentCard({ a, now, onOpen }) {
   const cfg = STATUS_CFG[a.myStatus] || STATUS_CFG.PENDING
   const canSubmit = needsAction(a)
   const left = a.deadline && !a.mySubmittedAt ? timeLeft(a.deadline, now) : null
-  const closed = left?.late && !a.allowLate
+  // Work the teacher sent back is taken whenever it comes, as the server does.
+  const closed = left?.late && !a.allowLate && a.myStatus !== 'RETURNED'
   const steps = [['استلام', !!a.mySubmittedAt || a.myStatus === 'GRADED'], ['تصحيح', a.myStatus === 'GRADED' || a.myStatus === 'RETURNED'], ['الدرجة', a.myStatus === 'GRADED']]
   const files = a.myFiles?.length ? a.myFiles : a.myFileKey ? [{ fileKey: a.myFileKey, name: 'الملف المُسلَّم' }] : []
   return <div className={`card flex flex-col p-5 ${a.myStatus === 'RETURNED' ? 'border-grape-200' : left && !left.late && left.ms < 86400e3 ? 'border-amber-200' : ''}`}>

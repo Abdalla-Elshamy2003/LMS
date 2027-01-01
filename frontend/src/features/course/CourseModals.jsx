@@ -3,6 +3,7 @@ import api from '../../lib/api'
 import { apiErrorMessage } from '../../lib/apiError'
 import { FolderPlus, FilePlus2, Trash2 } from 'lucide-react'
 import { Field, Modal } from '../../components/ui'
+import { toLocalInput } from '../../lib/csv'
 
 /** Runs one save at a time and keeps its error message; `fallback` is shown when the server gives none. */
 function useSave(fallback) {
@@ -55,13 +56,16 @@ function LessonForm({ heading, initial, placeholder, fallback, canSave, onSubmit
   const [form, setForm] = useState(initial)
   const { saving, error, run } = useSave(fallback)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
-  const body = () => ({ ...form, title: form.title.trim(), durationMin: Math.max(0, Number(form.durationMin)) })
+  const body = () => ({ ...form, releaseAt: form.releaseAt ? new Date(form.releaseAt).toISOString() : null, title: form.title.trim(), durationMin: Math.max(0, Number(form.durationMin)) })
   return (
     <Modal open onClose={onClose} title={heading} icon={FilePlus2}
       footer={<FormActions onClose={onClose} saving={saving} disabled={!canSave(form.title)} onSave={() => run(() => onSubmit(body()))} />}>
       <div className="space-y-4">
         <Field label="عنوان الدرس">{(p) => <input {...p} className="input" value={form.title} onChange={set('title')} placeholder={placeholder} />}</Field>
         <Field label="المدة (دقيقة)">{(p) => <input {...p} type="number" inputMode="numeric" className="input" value={form.durationMin} onChange={set('durationMin')} />}</Field>
+        <Field label="يتفتح للطلاب في (اختياري)" hint={form.releaseAt && new Date(form.releaseAt) > new Date()
+          ? 'الدرس هيفضل مخفي لحد الميعاد ده، والطلاب هيوصلهم إشعار لما يتفتح.' : 'سيبه فاضي والدرس يظهر للطلاب على طول. بتوقيت جهازك.'}>
+          {(p) => <input {...p} type="datetime-local" className="input" value={form.releaseAt} onChange={set('releaseAt')} />}</Field>
         <Field label="شرح الدرس">{(p) => <textarea {...p} className="input" rows={4} value={form.contentText} onChange={set('contentText')} />}</Field>
         <FormError>{error}</FormError>
       </div>
@@ -70,16 +74,15 @@ function LessonForm({ heading, initial, placeholder, fallback, canSave, onSubmit
 }
 
 export function AddLesson({ moduleId, onClose, onSaved }) {
-  return <LessonForm heading="درس جديد" placeholder="الدرس الأول: المعادلات" fallback="تعذّر حفظ الدرس" canSave={(t) => !!t} onClose={onClose}
-    initial={{ title: '', durationMin: 60, contentText: '' }}
+  return <LessonForm heading="درس جديد" placeholder="الدرس الأول: المعادلات" fallback="تعذّر حفظ الدرس" canSave={(t) => !!t.trim()} onClose={onClose}
+    initial={{ title: '', durationMin: 60, contentText: '', releaseAt: '' }}
     onSubmit={async (body) => { await api.post(`/courses/modules/${moduleId}/lessons`, body); onSaved() }} />
 }
 
 export function EditLesson({ lesson, onClose, onSaved }) {
   return <LessonForm heading="تعديل الدرس" fallback="تعذّر حفظ التعديل" canSave={(t) => !!t.trim()} onClose={onClose}
-    initial={{ title: lesson.title, durationMin: lesson.durationMin ?? 0, contentText: lesson.contentText || '' }}
-    // releaseAt is sent back unchanged so editing the text never cancels a scheduled release.
-    onSubmit={async (body) => { await api.put(`/courses/lessons/${lesson.id}`, { ...body, releaseAt: lesson.releaseAt || null }); onSaved() }} />
+    initial={{ title: lesson.title, durationMin: lesson.durationMin ?? 0, contentText: lesson.contentText || '', releaseAt: toLocalInput(lesson.releaseAt) }}
+    onSubmit={async (body) => { await api.put(`/courses/lessons/${lesson.id}`, body); onSaved() }} />
 }
 
 /** Asks before deleting a unit or lesson; `warning` says what else goes with it. */

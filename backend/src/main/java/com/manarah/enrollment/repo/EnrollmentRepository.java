@@ -20,5 +20,20 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     default long countStudying(Long tenantId, Long courseId) {
         return countByTenantIdAndCourseIdAndStatusIn(tenantId, courseId, STUDYING);
     }
+    interface CourseCount {
+        Long getCourseId();
+        long getTotal();
+    }
+
+    @org.springframework.data.jpa.repository.Query("SELECT e.courseId AS courseId, COUNT(e) AS total FROM Enrollment e WHERE e.courseId IN :courseIds AND e.status IN :statuses GROUP BY e.courseId")
+    List<CourseCount> countByCourse(@org.springframework.data.repository.query.Param("courseIds") java.util.Collection<Long> courseIds,
+                                    @org.springframework.data.repository.query.Param("statuses") java.util.Collection<String> statuses);
+
+    /** {@link #countStudying} for many courses in one query; a course nobody studies has no entry. */
+    default java.util.Map<Long, Long> studyingByCourse(java.util.Collection<Long> courseIds) {
+        java.util.Map<Long, Long> counts = new java.util.HashMap<>();
+        if (!courseIds.isEmpty()) countByCourse(courseIds, STUDYING).forEach(c -> counts.put(c.getCourseId(), c.getTotal()));
+        return counts;
+    }
     long countByTenantId(Long tenantId);
 }

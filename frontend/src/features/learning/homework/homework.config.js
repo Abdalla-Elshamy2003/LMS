@@ -10,4 +10,5 @@ export const STATUS_CFG = {
 }
 
 export const HOMEWORK_STAFF = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'ASSISTANT']
+export const awaitsMarking = (a) => ['SUBMITTED', 'LATE'].includes(a.myStatus)
 export const needsAction = (a) => ['PENDING', 'MISSING', 'RETURNED'].includes(a.myStatus)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { fmtMoney } from '../lib/format'
+import { useAuth } from '../lib/auth'
 import { useResource } from '../hooks/useResource'
 import { Notice } from '../features/_shared'
 import CampaignForm from '../features/campaigns/CampaignForm'
@@ -9,8 +10,11 @@ import { blankCampaign } from '../features/campaigns/campaigns.config'
 import PageHero from '../components/shell/PageHero'
 
 export default function Campaigns() {
+  const { user } = useAuth()
+  // Support sends announcements but may not change a price (the server refuses it).
+  const discounts = user.role !== 'SUPPORT'
   const campaigns = useResource('/communication/announcements')
-  const courses = useResource('/courses?editable=true', { initial: [] })
+  const courses = useResource(discounts ? '/courses?editable=true' : null, { initial: [] })
   const [form, setForm] = useState(blankCampaign)
 
   const replaceCourse = (course) => courses.setData((list) => list.map((c) => (c.id === course.id ? course : c)))
@@ -27,7 +31,7 @@ export default function Campaigns() {
       <PageHero />
       <div className="grid items-start gap-6 lg:grid-cols-5">
         <Notice tone="warning" className="lg:col-span-5">{courses.error && 'تعذّر تحميل الكورسات، فالخصومات مش متاحة دلوقتي.'}</Notice>
-        <CourseDiscount courses={courses.data} onChanged={replaceCourse} onApplied={draftDiscount} />
+        {discounts && <CourseDiscount courses={courses.data} onChanged={replaceCourse} onApplied={draftDiscount} />}
         <CampaignForm form={form} setForm={setForm} onSent={campaigns.reload} />
         <CampaignHistory campaigns={campaigns} />
       </div>

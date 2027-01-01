@@ -25,11 +25,12 @@ const TONES = {
  *
  *   <Modal open onClose title="إضافة طالب" icon={UserPlus} footer={<><button form="f" className="btn-primary">حفظ</button>…</>}>
  *
+ * `container` draws it inside another element: a full-screen player hides everything outside itself.
  * `dismissable={false}` hides the close button and ignores Escape/backdrop (for steps the user must answer).
  */
 export function Modal({
   open, onClose, title, description, icon: Icon, tone = 'brand', children, footer,
-  wide = false, size, dismissable = true, bodyClassName = '',
+  wide = false, size, dismissable = true, bodyClassName = '', container,
 }) {
   const close = dismissable ? onClose : undefined
   const dialogRef = useDialog(open, close)
@@ -78,6 +79,6 @@ export function Modal({
         </motion.div>
       )}
     </AnimatePresence>,
-    document.body,
+    container || document.body,
   )
 }
