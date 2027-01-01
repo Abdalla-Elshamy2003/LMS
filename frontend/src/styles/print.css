@@ -2,6 +2,9 @@
 video::-internal-media-controls-download-button { display: none; }
 video::-webkit-media-controls-enclosure { overflow: hidden; }
 
+/* A report exists as paper only while it is being made; on screen it waits beside the page, out of sight. */
+@media screen { .report-document { position: fixed; top: 0; left: -10000px; z-index: -1; } }
+
 @media print {
   video, iframe[allow*="encrypted-media"] { visibility: hidden !important; }
   @page { size: A4; margin: 8mm; }
@@ -13,4 +16,9 @@ video::-webkit-media-controls-enclosure { overflow: hidden; }
   body.printing-cards .app-main, body.printing-invoice .app-main { padding-inline-start: 0 !important; }
   body.printing-cards .center-card { break-inside: avoid; box-shadow: none; }
   body.printing-invoice .invoice-sheet { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  body.printing-report { background: #fff; }
+  body.printing-report > *:not(.report-document) { display: none !important; }
+  body.printing-report .report-page { width: 100%; min-height: 0; padding: 0; break-after: page; }
+  body.printing-report .report-page:last-child { break-after: auto; }
 }
