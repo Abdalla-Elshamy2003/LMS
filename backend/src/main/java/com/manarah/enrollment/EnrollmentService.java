@@ -1,6 +1,5 @@
 package com.manarah.enrollment;
 
-import com.manarah.common.exception.ApiExceptions.BadRequestException;
 import com.manarah.common.events.DomainEvents;
 import com.manarah.common.exception.ApiExceptions.BadRequestException;
 import com.manarah.common.exception.ApiExceptions.ConflictException;
@@ -71,8 +70,7 @@ public class EnrollmentService {
         academyAccess.rejectManagedAcademySelfService(tenantId);
         Course course = courses.findByTenantIdAndId(tenantId, courseId)
                 .orElseThrow(() -> NotFoundException.of("الكورس", courseId));
-        // A hidden or draft course isn't on offer to anyone, free or not.
-        if (!"ACTIVE".equals(course.getStatus())) throw NotFoundException.of("الكورس", courseId);
+        if (!"ACTIVE".equals(course.getStatus())) throw new BadRequestException("الكورس ده مش متاح للاشتراك دلوقتي");
         if (!CourseRequests.isFree(course)) {
             throw new ForbiddenException("هذا الكورس مدفوع — أكمل عملية الدفع أولاً للالتحاق به");
         }

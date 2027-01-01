@@ -46,7 +46,7 @@ const STAT_TONES = {
 export function StatBox({ label, value, tone = 'brand' }) {
   return (
     <div className="flex-1 rounded-2xl border border-ink-100 p-4 text-center">
-      <p className={`text-3xl font-black ${STAT_TONES[tone] || STAT_TONES.brand}`}>{value}</p>
+      <p className={`whitespace-nowrap text-2xl font-black ${STAT_TONES[tone] || STAT_TONES.brand}`}>{value}</p>
       <p className="mt-1 text-xs font-semibold text-ink-500">{label}</p>
     </div>
   )
