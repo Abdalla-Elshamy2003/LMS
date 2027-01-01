@@ -19,6 +19,8 @@ import { artFor } from '../lib/illustrations'
 import { OwnerSubscriptionProvider } from '../features/platform-subscriptions/PlatformSubscriptionContext'
 
 const ACADEMY_KEY = 'manarah_academy'
+/** The notifications page says so when something was read, so the bell does not wait for its next refresh. */
+const INBOX_READ = 'droos:inbox-read'
 const RAIL = 'bg-ink-900'
 const ICON_BUTTON = 'relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-200 bg-white text-ink-700 transition hover:border-brand-300 hover:text-brand-700'
 
@@ -35,7 +37,8 @@ function useUnreadCount(enabled) {
     const load = () => api.get('/notifications/unread-count').then((r) => alive && setCount(r.data.count)).catch(() => {})
     load()
     const id = setInterval(load, 20000)
-    return () => { alive = false; clearInterval(id) }
+    window.addEventListener(INBOX_READ, load)
+    return () => { alive = false; clearInterval(id); window.removeEventListener(INBOX_READ, load) }
   }, [enabled])
   return count
 }
