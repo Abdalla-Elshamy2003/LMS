@@ -47,6 +47,11 @@ public final class DomainEvents {
         }
     }
 
+    /** A mark the student already received was changed. Only the gradebook and what is computed from it follow:
+     *  points, alerts and the timeline belong to the first {@link ScoreRecorded}. */
+    public record ScoreCorrected(ScoreRecorded score) {
+    }
+
     public record HomeworkMissed(Long tenantId, Long studentId, Long assignmentId, String title, int missedCount)
             implements StudentEvent {
     }

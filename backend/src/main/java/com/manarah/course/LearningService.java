@@ -19,6 +19,7 @@ public class LearningService {
     private final CourseRepository courses;
     private final CourseModuleRepository modules;
     private final LessonRepository lessons;
+    private final LessonMaterialRepository materials;
     private final LessonProgressRepository progress;
     private final EnrollmentRepository enrollments;
     private final StudentRepository students;
@@ -31,7 +32,9 @@ public class LearningService {
     public LearningService(CourseRepository courses, CourseModuleRepository modules, LessonRepository lessons,
             LessonProgressRepository progress, EnrollmentRepository enrollments, StudentRepository students, CourseService content,
             GuardianRepository guardians, StudentGuardianRepository studentGuardians,
-            com.manarah.academy.TeacherAcademyRepository academies, com.manarah.academy.TeacherScope teacherScope) {
+            com.manarah.academy.TeacherAcademyRepository academies, com.manarah.academy.TeacherScope teacherScope,
+            LessonMaterialRepository materials) {
+        this.materials = materials;
         this.teacherScope = teacherScope;
         this.courses = courses; this.modules = modules; this.lessons = lessons; this.progress = progress;
         this.enrollments = enrollments; this.students = students; this.content = content;
@@ -59,6 +62,43 @@ public class LearningService {
             if (enrollment.isPresent() && Set.of("ACTIVE", "COMPLETED").contains(enrollment.get().getStatus())) return c;
         }
         throw new ForbiddenException("هذا المحتوى متاح للطلاب المسجلين ومدرس الكورس والإدارة فقط");
+    }
+
+    /** The courses {@link #access} lets this person open, worked out once for a whole list. */
+    public Set<Long> visibleCourseIds(UserPrincipal actor) {
+        Long tenantId = actor.getTenantId();
+        return switch (actor.getRole()) {
+            case SUPER_ADMIN, BRANCH_ADMIN, ACADEMIC_MANAGER, CONTENT_MANAGER, ASSISTANT -> ids(courses.findByTenantId(tenantId));
+            case TEACHER -> ids(courses.findByTenantIdAndTeacherId(tenantId, actor.getId()));
+            case STUDENT -> studied(tenantId, List.of(studentId(actor)));
+            case PARENT -> studied(tenantId, guardians.findByTenantIdAndUserId(tenantId, actor.getId())
+                    .map(g -> studentGuardians.findByTenantIdAndGuardianId(tenantId, g.getId()).stream().map(link -> link.getStudentId()).toList())
+                    .orElse(List.of()));
+            default -> Set.of();
+        };
+    }
+
+    /** The same for changing a course rather than opening it. */
+    public Set<Long> editableCourseIds(UserPrincipal actor) {
+        return switch (actor.getRole()) {
+            case STUDENT, PARENT -> Set.of();
+            case ASSISTANT -> teacherScope.actsForTeacher(actor) ? visibleCourseIds(actor) : Set.of();
+            default -> visibleCourseIds(actor);
+        };
+    }
+
+    private Set<Long> studied(Long tenantId, List<Long> studentIds) {
+        Set<Long> ids = ids(courses.findByTenantId(tenantId)), mine = new HashSet<>();
+        for (Long id : studentIds) for (var e : enrollments.findByTenantIdAndStudentId(tenantId, id))
+            if (EnrollmentRepository.STUDYING.contains(e.getStatus())) mine.add(e.getCourseId());
+        mine.retainAll(ids);
+        return mine;
+    }
+
+    private static Set<Long> ids(List<Course> list) {
+        Set<Long> ids = new HashSet<>();
+        for (Course c : list) ids.add(c.getId());
+        return ids;
     }
 
     public Long moduleCourse(UserPrincipal actor, Long moduleId) {
@@ -109,13 +149,22 @@ public class LearningService {
         } else throw new ForbiddenException("غير مسموح");
         Set<Long> done = new HashSet<>();
         own.stream().filter(LessonProgress::isCompleted).forEach(p -> done.add(p.getLessonId()));
-        return available.stream().map(c -> {
-            var detail = content.getForTenant(c.getTenantId(), c.getId(), actor.getRole() != Role.STUDENT);
-            var ls = detail.modules().stream().flatMap(m -> m.lessons().stream()).toList();
-            var mats = ls.stream().flatMap(l -> l.materials().stream()).toList();
+        List<Long> courseIds = available.stream().map(Course::getId).toList();
+        Map<Long, List<LessonRepository.LessonLine>> byCourse = new HashMap<>();
+        Map<Long, LessonMaterialRepository.MaterialCount> files = new HashMap<>();
+        if (!courseIds.isEmpty()) {
+            Instant now = Instant.now();
+            boolean student = actor.getRole() == Role.STUDENT;
+            for (var l : lessons.linesOf(courseIds))
+                if (!student || l.releaseAt() == null || !l.releaseAt().isAfter(now)) byCourse.computeIfAbsent(l.courseId(), k -> new ArrayList<>()).add(l);
+            materials.countByLesson(courseIds).forEach(m -> files.put(m.getLessonId(), m));
+        }
+        return content.summaries(available).stream().map(summary -> {
+            var ls = byCourse.getOrDefault(summary.id(), List.of());
+            long videos = 0, total = 0;
+            for (var l : ls) { var m = files.get(l.id()); if (m != null) { videos += m.getVideos(); total += m.getTotal(); } }
             var next = ls.stream().filter(l -> !done.contains(l.id())).findFirst().orElse(null);
-            return new LearningCourse(detail.summary(), ls.size(), mats.stream().filter(m -> "VIDEO".equals(m.type())).count(),
-                    mats.stream().filter(m -> !"VIDEO".equals(m.type())).count(), ls.stream().filter(l -> done.contains(l.id())).count(),
+            return new LearningCourse(summary, ls.size(), videos, total - videos, ls.stream().filter(l -> done.contains(l.id())).count(),
                     next == null ? null : next.id(), next == null ? null : next.title());
         }).toList();
     }
@@ -129,13 +178,14 @@ public class LearningService {
 
     private Set<Long> lessonIds(Long courseId) {
         Set<Long> ids = new HashSet<>();
-        content.get(courseId, true).modules().forEach(m -> m.lessons().forEach(l -> ids.add(l.id())));
+        lessons.linesOf(List.of(courseId)).forEach(l -> ids.add(l.id()));
         return ids;
     }
 
     @Transactional
     public ProgressView save(UserPrincipal actor, Long lessonId, int position, boolean completed) {
         access(actor, lessonCourse(actor, lessonId), false);
+        requireReleasedLesson(actor, lessonId);
         Long sid = studentId(actor);
         var p = progress.findByTenantIdAndLessonIdAndStudentId(actor.getTenantId(), lessonId, sid).orElseGet(() -> {
             var fresh = new LessonProgress(); fresh.setTenantId(actor.getTenantId()); fresh.setLessonId(lessonId);
@@ -151,12 +201,16 @@ public class LearningService {
     public List<LearnerView> learners(UserPrincipal actor, Long courseId) {
         access(actor, courseId, true);
         var ids = lessonIds(courseId);
-        return enrollments.findByTenantIdAndCourseId(actor.getTenantId(), courseId).stream().map(e -> {
-            var rows = progress.findByTenantIdAndStudentId(actor.getTenantId(), e.getStudentId()).stream()
-                    .filter(p -> ids.contains(p.getLessonId())).toList();
-            String name = students.findById(e.getStudentId()).filter(s -> s.getTenantId().equals(actor.getTenantId()))
-                    .map(s -> s.getFullName()).orElse("طالب");
-            return new LearnerView(e.getStudentId(), name, rows.stream().filter(LessonProgress::isCompleted).count(), rows.size(),
+        Map<Long, List<LessonProgress>> byStudent = new HashMap<>();
+        if (!ids.isEmpty()) for (var p : progress.findByTenantIdAndLessonIdIn(actor.getTenantId(), ids))
+            byStudent.computeIfAbsent(p.getStudentId(), k -> new ArrayList<>()).add(p);
+        var enrolled = enrollments.findByTenantIdAndCourseId(actor.getTenantId(), courseId);
+        Map<Long, String> names = new HashMap<>();
+        students.findAllById(enrolled.stream().map(e -> e.getStudentId()).toList()).forEach(s -> names.put(s.getId(), s.getFullName()));
+        return enrolled.stream().map(e -> {
+            var rows = byStudent.getOrDefault(e.getStudentId(), List.of());
+            return new LearnerView(e.getStudentId(), names.getOrDefault(e.getStudentId(), "طالب"),
+                    rows.stream().filter(LessonProgress::isCompleted).count(), rows.size(),
                     rows.stream().map(LessonProgress::getUpdatedAt).max(Comparator.naturalOrder()).orElse(null));
         }).toList();
     }

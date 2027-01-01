@@ -143,11 +143,11 @@ public class FileController {
     }
 
     private void authorizeDownload(UserPrincipal actor, Long tenantId, String key) {
-        var material = materials.findByTenantIdAndFileKey(tenantId, key);
-        if (material.isPresent()) {
-            if ("VIDEO".equals(material.get().getType())) throw new ForbiddenException("استخدم مشغّل الدرس لمشاهدة الفيديو");
-            learning.access(actor, learning.lessonCourse(actor, material.get().getLessonId()), false);
-            learning.requireReleasedLesson(actor, material.get().getLessonId());
+        // A file attached to several lessons opens for whoever can open one of them.
+        var attached = materials.findByTenantIdAndFileKey(tenantId, key);
+        if (!attached.isEmpty()) {
+            if (attached.stream().anyMatch(m -> "VIDEO".equals(m.getType()))) throw new ForbiddenException("استخدم مشغّل الدرس لمشاهدة الفيديو");
+            if (attached.stream().noneMatch(m -> canOpenLesson(actor, m.getLessonId()))) throw new ForbiddenException("الملف ده لسه مش متاح ليك");
             return;
         }
         var assignment = assignments.findByTenantIdAndFileKey(tenantId, key);
@@ -157,36 +157,17 @@ public class FileController {
             learning.access(actor, assignment.get().getCourseId(), false);
             return;
         }
-        var exam = exams.findByTenantIdAndPdfKey(tenantId, key);
-        if (exam.isPresent()) {
-            var e = exam.get();
-            if (!actor.isStaff()) {
-                Instant now = Instant.now();
-                if (!"PUBLISHED".equals(e.getStatus()) || (e.getStartAt() != null && now.isBefore(e.getStartAt()))
-                        || (e.getEndAt() != null && now.isAfter(e.getEndAt()))) {
-                    throw new ForbiddenException("الامتحان غير متاح الآن");
-                }
-            }
-            if (e.getCourseId() == null) {
-                if (!actor.isStaff()) throw new ForbiddenException("لا يمكن الوصول إلى هذا الملف");
-            } else learning.access(actor, e.getCourseId(), false);
+        var papers = exams.findByTenantIdAndPdfKey(tenantId, key);
+        if (!papers.isEmpty()) {
+            if (papers.stream().noneMatch(e -> canOpenPaper(actor, e))) throw new ForbiddenException("الامتحان غير متاح الآن");
             return;
         }
-        var questionImage = questions.findByTenantIdAndImageKey(tenantId, key);
-        if (questionImage.isPresent()) {
+        var illustrated = questions.findByTenantIdAndImageKey(tenantId, key);
+        if (!illustrated.isEmpty()) {
             if (actor.isStaff()) return;
             // A student may load the picture only for a question actually put in front of them —
             // in an exam or a lesson checkpoint whose course they can open.
-            Long questionId = questionImage.get().getId();
-            boolean reachable = examQuestions.findByTenantIdAndQuestionId(tenantId, questionId).stream()
-                    .map(eq -> exams.findByTenantIdAndId(tenantId, eq.getExamId()).map(e -> e.getCourseId()).orElse(null))
-                    .anyMatch(courseId -> courseId != null && canOpen(actor, courseId));
-            if (!reachable) reachable = checkpoints.findByTenantIdAndQuestionId(tenantId, questionId).stream()
-                    .anyMatch(c -> {
-                        try { return canOpen(actor, learning.lessonCourse(actor, c.getLessonId())); }
-                        catch (com.manarah.common.exception.ApiExceptions.ApiException e) { return false; }
-                    });
-            if (!reachable) throw new ForbiddenException("لا يمكن الوصول إلى هذا الملف");
+            if (illustrated.stream().noneMatch(q -> wasAsked(actor, tenantId, q.getId()))) throw new ForbiddenException("لا يمكن الوصول إلى هذا الملف");
             return;
         }
         var submission = submissions.findByTenantIdAndFileKey(tenantId, key)
@@ -205,6 +186,26 @@ public class FileController {
         }
         // Orphaned/unlinked uploads must never become public merely because someone guessed a key.
         throw new ForbiddenException("لا يمكن الوصول إلى هذا الملف");
+    }
+
+    private boolean canOpenLesson(UserPrincipal actor, Long lessonId) {
+        try { learning.requireReleasedLesson(actor, lessonId); return canOpen(actor, learning.lessonCourse(actor, lessonId)); }
+        catch (com.manarah.common.exception.ApiExceptions.ApiException e) { return false; }
+    }
+
+    private boolean canOpenPaper(UserPrincipal actor, com.manarah.exam.domain.Exam e) {
+        if (actor.isStaff()) return e.getCourseId() == null || canOpen(actor, e.getCourseId());
+        Instant now = Instant.now();
+        boolean open = "PUBLISHED".equals(e.getStatus()) && (e.getStartAt() == null || !now.isBefore(e.getStartAt()))
+                && (e.getEndAt() == null || !now.isAfter(e.getEndAt()));
+        return open && e.getCourseId() != null && canOpen(actor, e.getCourseId());
+    }
+
+    private boolean wasAsked(UserPrincipal actor, Long tenantId, Long questionId) {
+        return examQuestions.findByTenantIdAndQuestionId(tenantId, questionId).stream()
+                .map(eq -> exams.findByTenantIdAndId(tenantId, eq.getExamId()).map(e -> e.getCourseId()).orElse(null))
+                .anyMatch(courseId -> courseId != null && canOpen(actor, courseId))
+                || checkpoints.findByTenantIdAndQuestionId(tenantId, questionId).stream().anyMatch(c -> canOpenLesson(actor, c.getLessonId()));
     }
 
     private boolean canOpen(UserPrincipal actor, Long courseId) {
