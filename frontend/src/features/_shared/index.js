@@ -2,6 +2,8 @@
 export { default as DataTable } from './DataTable'
 export { default as FilterBar, FilterSelect, FilterChips } from './FilterBar'
 export { default as Pagination } from './Pagination'
+export { default as Paged } from './Paged'
+export { default as CourseSelect } from './CourseSelect'
 export { Notice, PendingButton, Ltr } from './Feedback'
 export { Money, StatusTag } from './status'
 export { useDebounced } from '../../hooks/useDebounced'

@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo } from 'react'
 import { useResource } from '../../hooks/useResource'
-import { canViewSubscription, subscriptionLoadError, toSubscription } from './subscription'
+import { subscriptionLoadError, toSubscription } from './subscription'
 import { usePlatformPlans } from './usePlatformPlans'
 
 /**
@@ -17,9 +17,9 @@ export function PlatformSubscriptionProvider({ value = SUBSCRIPTION_UNAVAILABLE,
   return <PlatformSubscriptionContext.Provider value={value}>{children}</PlatformSubscriptionContext.Provider>
 }
 
-/** Loads the signed-in owner's subscription and the catalogue its plan is read from; other roles load nothing. */
-export function OwnerSubscriptionProvider({ role, children }) {
-  const enabled = canViewSubscription(role)
+/** Loads the owner's subscription and the catalogue its plan is read from. `owner` null = not known yet; false loads nothing. */
+export function OwnerSubscriptionProvider({ owner, children }) {
+  const enabled = owner === true
   const mine = useResource(enabled ? '/platform/subscriptions/me' : null)
   const plans = usePlatformPlans({ signedIn: true, enabled })
   const value = useMemo(() => (enabled ? {
@@ -31,7 +31,7 @@ export function OwnerSubscriptionProvider({ role, children }) {
     loaded: mine.data != null,
     error: mine.error && subscriptionLoadError(mine.status),
     reload: mine.reload,
-  } : SUBSCRIPTION_UNAVAILABLE), [enabled, mine, plans])
+  } : { ...SUBSCRIPTION_UNAVAILABLE, loading: owner === null, notOwner: owner === false }), [enabled, owner, mine, plans])
   return <PlatformSubscriptionProvider value={value}>{children}</PlatformSubscriptionProvider>
 }
 

@@ -46,6 +46,16 @@ export default function TourProgress({ tour, collapsed }) {
     )
   }
 
+  // Finished: one quiet line, so the menu gets the room back.
+  if (done) {
+    return (
+      <button type="button" data-tour="tour-card" onClick={start}
+        className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-brand-100 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white">
+        <RotateCcw size={16} aria-hidden="true" /> {action}
+      </button>
+    )
+  }
+
   return (
     <div data-tour="tour-card" className="rounded-2xl bg-white/[0.06] p-3">
       <div className="flex items-center gap-3">
@@ -59,12 +69,11 @@ export default function TourProgress({ tour, collapsed }) {
       <div className="mt-3">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-brand-100">{count}</span>
-          {done && <Check size={14} aria-hidden="true" className="text-mint-400" />}
         </div>
         <div role="progressbar" aria-label="تقدّم الجولة" aria-valuemin={0} aria-valuemax={stops} aria-valuenow={completed} aria-valuetext={count}
           className="mt-1.5 flex gap-1">
           {Array.from({ length: stops }, (_, i) => (
-            <span key={i} aria-hidden="true" className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${i < completed ? (done ? 'bg-mint-400' : 'bg-sun-400') : 'bg-white/15'}`} />
+            <span key={i} aria-hidden="true" className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${i < completed ? 'bg-sun-400' : 'bg-white/15'}`} />
           ))}
         </div>
       </div>
@@ -72,10 +81,10 @@ export default function TourProgress({ tour, collapsed }) {
       <div className="mt-3 flex items-center gap-2">
         <button type="button" onClick={start}
           className="flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl bg-mint-400 px-3 text-sm font-bold text-ink-950 outline-none transition hover:bg-mint-300 focus-visible:ring-2 focus-visible:ring-white">
-          {done ? <RotateCcw size={16} aria-hidden="true" /> : <Compass size={16} aria-hidden="true" />}
+          <Compass size={16} aria-hidden="true" />
           {action}
         </button>
-        {started && !done && completed > 0 && (
+        {started && completed > 0 && (
           <button type="button" onClick={restart} aria-label="ابدأ الجولة من الأول" title="من الأول"
             className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-brand-100 outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white">
             <RotateCcw size={16} aria-hidden="true" />

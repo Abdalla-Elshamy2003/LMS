@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import ActionMenu from '../../components/ActionMenu'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui'
@@ -64,14 +64,14 @@ function MobileRecords({ columns, rows, rowKey, rowActions, actionsLabel }) {
  * States: `loading` shows skeleton rows shaped like the table, `error` an ErrorState with retry, no rows the empty state —
  * `topic` (students, courses, exams, payments, attendance, messages, search, generic) picks its illustration, `empty`
  * sets its title, hint and action.
- * `pageSize` pages long client-side lists. `maxHeight={null}` lets a table inside a modal use the modal's own scroll.
+ * Lists longer than `pageSize` rows are paged (pass `null` for a list that must print or show whole). `maxHeight={null}` lets a table inside a modal use the modal's own scroll.
  * On phones (below `sm`) rows render as stacked records unless `stackOnMobile={false}`.
  */
 export default function DataTable({
   caption, columns, rows, rowKey = (row) => row.id, loading = false, error = null, onRetry, empty, topic = 'generic',
   rowActions, actionsLabel = (row) => `خيارات ${row.fullName || row.name || row.title || ''}`.trim(),
   skeletonRows = 6, maxHeight = 'max-h-[70vh]', footer, dense = false, minWidth = 'min-w-[640px]', className = '',
-  pageSize, stackOnMobile = true,
+  pageSize = 25, stackOnMobile = true,
 }) {
   const [sort, setSort] = useState({ key: null, direction: 'none' })
   const [page, setPage] = useState(0)
@@ -81,11 +81,17 @@ export default function DataTable({
   )
   const totalPages = pageSize ? Math.max(1, Math.ceil(sorted.length / pageSize)) : 1
   useEffect(() => { if (page >= totalPages) setPage(0) }, [page, totalPages])
+  // A new filter starts from the first page; adding or removing one row does not move the reader.
+  const count = useRef(sorted.length)
+  useEffect(() => {
+    if (Math.abs(sorted.length - count.current) > 1) setPage(0)
+    count.current = sorted.length
+  }, [sorted.length])
   const visible = pageSize ? sorted.slice(page * pageSize, (page + 1) * pageSize) : sorted
 
-  const toggleSort = (key) => setSort((s) => (s.key !== key
+  const toggleSort = (key) => { setPage(0); setSort((s) => (s.key !== key
     ? { key, direction: 'ascending' }
-    : s.direction === 'ascending' ? { key, direction: 'descending' } : { key: null, direction: 'none' }))
+    : s.direction === 'ascending' ? { key, direction: 'descending' } : { key: null, direction: 'none' })) }
 
   if (error && !rows?.length) return <div className={`card ${className}`}><ErrorState message={error} onRetry={onRetry} /></div>
   if (!loading && !sorted.length) {
