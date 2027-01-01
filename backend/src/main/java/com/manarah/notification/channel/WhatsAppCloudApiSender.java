@@ -45,7 +45,7 @@ public class WhatsAppCloudApiSender implements ExternalMessageSender {
     private final String apiVersion;
     private final String baseUrl;
     private final String defaultCountryCode;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder().requestFactory(ChannelHttp.withTimeouts()).build();
     private final ObjectMapper mapper = new ObjectMapper();
 
     public WhatsAppCloudApiSender(
@@ -70,14 +70,15 @@ public class WhatsAppCloudApiSender implements ExternalMessageSender {
         return "WHATSAPP";
     }
 
-    private boolean isConfigured() {
+    @Override
+    public boolean isDeliverable() {
         return enabled && accessToken != null && !accessToken.isBlank()
                 && phoneNumberId != null && !phoneNumberId.isBlank();
     }
 
     @Override
     public boolean send(String recipient, String title, String body) {
-        if (!isConfigured()) {
+        if (!isDeliverable()) {
             log.info("[WHATSAPP STUB] outbound message skipped because the channel is not configured");
             return false;
         }
@@ -112,7 +113,7 @@ public class WhatsAppCloudApiSender implements ExternalMessageSender {
             }
             return ok;
         } catch (Exception e) {
-            log.error("[WHATSAPP] delivery failed for recipient ending in {}: {}", maskedSuffix(to), e.getClass().getSimpleName());
+            log.error("[WHATSAPP] delivery failed for recipient ending in {}: {}", Mask.phone(to), e.getClass().getSimpleName());
             return false;
         }
     }
@@ -130,9 +131,5 @@ public class WhatsAppCloudApiSender implements ExternalMessageSender {
 
     private static String safe(String s) {
         return s == null ? "" : s;
-    }
-
-    private static String maskedSuffix(String raw) {
-        return raw == null || raw.length() < 4 ? "****" : "****" + raw.substring(raw.length() - 4);
     }
 }
