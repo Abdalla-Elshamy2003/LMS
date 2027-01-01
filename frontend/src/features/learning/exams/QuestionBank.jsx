@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FileQuestion, Plus, FileUp, Sparkles, Pencil, Trash2, Search, CheckCircle2 } from 'lucide-react'
 import api from '../../../lib/api'
+import { fmtNum } from '../../../lib/format'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { Modal, EmptyState, ErrorState, SkeletonList } from '../../../components/ui'
 import QuestionEditor, { TYPES } from '../../assessment/QuestionEditor'
@@ -41,7 +42,7 @@ export default function QuestionBank({ canAuthor }) {
           <div className="mt-2 flex flex-wrap gap-2 text-xs">{qn.subject && <span className="chip bg-ink-100 text-ink-600">{qn.subject}</span>}{qn.chapter && <span className="chip bg-ink-100 text-ink-500">{qn.chapter}</span>}<span className={`chip ${DIFF[qn.difficulty]?.c}`}>{DIFF[qn.difficulty]?.label}</span><span className="chip bg-grape-50 text-grape-700">{TYPE[qn.type] || qn.type}</span><span className="chip bg-ink-100 text-ink-500">{qn.points} درجة</span>{qn.usedInExams > 0 && <span className="chip bg-brand-50 text-brand-700">في {qn.usedInExams} امتحان</span>}{qn.explanation && <span className="chip bg-amber-50 text-amber-700">مع شرح</span>}</div></div>
         {canAuthor && !qn.editable && <span className="chip shrink-0 bg-ink-100 text-ink-500">لمدرس تاني</span>}
         {canAuthor && qn.editable && <div className="flex shrink-0 gap-1"><button aria-label="تعديل" onClick={() => setEditor({ question: qn })} className="grid h-11 w-11 place-items-center rounded-full text-ink-500 transition hover:bg-ink-100"><Pencil size={15} /></button><button aria-label="حذف" disabled={qn.usedInExams > 0} onClick={() => setConfirm(qn)} className="grid h-11 w-11 place-items-center rounded-full text-ink-500 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-30"><Trash2 size={15} /></button></div>}</div></div>)}
-      <div className="flex items-center justify-between text-sm text-ink-500"><button className="btn-ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>السابق</button><span>صفحة {page + 1} من {Math.max(1, data.totalPages)} · {data.totalElements} سؤال</span><button className="btn-ghost" disabled={page >= data.totalPages - 1} onClick={() => setPage(page + 1)}>التالي</button></div>
+      <div className="flex items-center justify-between text-sm text-ink-500"><button className="btn-ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>السابق</button><span>صفحة {fmtNum(page + 1)} من {fmtNum(Math.max(1, data.totalPages))} · {fmtNum(data.totalElements)} سؤال</span><button className="btn-ghost" disabled={page >= data.totalPages - 1} onClick={() => setPage(page + 1)}>التالي</button></div>
     </div>}
   </div>
 }

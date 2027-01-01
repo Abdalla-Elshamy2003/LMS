@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Database, FileQuestion, Lock, Plus, Search, Trash2 } from 'lucide-react'
 import api from '../../../lib/api'
+import { fmtNum } from '../../../lib/format'
 import { useAuth } from '../../../lib/auth'
 import { useAction, useResource } from '../../../hooks/useResource'
 import { Modal, EmptyState, ErrorState, SkeletonList } from '../../../components/ui'
@@ -54,7 +55,7 @@ export default function StaffExams({ canAuthor }) {
           <label className="relative w-full sm:w-56"><Search size={15} className="absolute start-3 top-3 text-ink-500" aria-hidden="true" /><input type="search" aria-label="ابحث عن امتحان" className="input w-full ps-9" placeholder="ابحث عن امتحان أو كورس" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
           <CourseSelect courses={(courses.data || []).filter((c) => inUse.has(c.id))} value={courseFilter} onChange={setCourseFilter} allLabel="كل الكورسات" hideLabel className="w-full sm:w-60" />
           <select aria-label="الحالة" className="input w-full sm:w-40" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">كل الحالات</option>{Object.entries(EXAM_STATE).map(([k, [v]]) => <option key={k} value={k}>{v}</option>)}</select>
-          <p className="text-sm text-ink-500" aria-live="polite">{filtered.length} امتحان</p>
+          <p className="text-sm text-ink-500" aria-live="polite">{fmtNum(filtered.length)} امتحان</p>
         </div>
       )}
       <Notice tone="success">{done}</Notice>

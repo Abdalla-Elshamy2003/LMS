@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fmtNum } from '../../../lib/format'
 import { FileQuestion, Clock, ShieldCheck, Play, CheckCircle2, FileUp, Download, Lock, CalendarClock, Eye, AlertTriangle, XCircle, Hourglass } from 'lucide-react'
 import api, { fileUrl } from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
@@ -29,8 +30,8 @@ export default function StudentExams() {
   const rank = c => c.myStatus === 'IN_PROGRESS' ? 0 : DONE.includes(c.myStatus) ? 2 : 1
   const visible = [...groups[tab]].sort((a, b) => rank(a) - rank(b))
   return <div className="space-y-5">
-    <AssessmentHeader title="مساحة امتحاناتي" description="قاعة امتحان هادئة بحفظ تلقائي، ونتيجة فورية مع مراجعة لإجاباتك حين يتيحها المدرس." stats={[['متاح الآن', groups.OPEN.filter(c => !DONE.includes(c.myStatus)).length], ['قادم', groups.UPCOMING.length], ['أنجزتها', done.length], ['متوسط درجاتي', done.length ? Math.round(avg) + '٪' : '—']]} />
-    <div className="flex flex-wrap gap-2" role="group" aria-label="نافذة الامتحان">{WINDOWS.map(([k, v, Icon]) => <PillTab key={k} active={tab === k} onClick={() => setTab(k)} icon={Icon}>{v} ({groups[k].length})</PillTab>)}</div>
+    <AssessmentHeader title="مساحة امتحاناتي" description="قاعة امتحان هادئة بحفظ تلقائي، ونتيجة فورية مع مراجعة لإجاباتك حين يتيحها المدرس." stats={[['متاح الآن', groups.OPEN.filter(c => !DONE.includes(c.myStatus)).length], ['قادم', groups.UPCOMING.length], ['أنجزتها', done.length], ['متوسط درجاتي', done.length ? fmtNum(Math.round(avg)) + '٪' : '—']]} />
+    <div className="flex flex-wrap gap-2" role="group" aria-label="نافذة الامتحان">{WINDOWS.map(([k, v, Icon]) => <PillTab key={k} active={tab === k} onClick={() => setTab(k)} icon={Icon}>{v} ({fmtNum(groups[k].length)})</PillTab>)}</div>
     {visible.length === 0 ? <div className="card"><EmptyState topic="exams" title={EMPTY_TITLE[tab]} hint={tab === 'OPEN' ? 'هتلاقي هنا كل امتحان ينشره مدرسك في كورساتك.' : undefined} /></div>
     : <Paged items={visible} noun="امتحان" resetKey={tab}>{rows => <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rows.map(c => <StudentCard key={c.id} c={c} now={now} onStart={() => setTake(c)} onReview={() => setReview(c)} />)}</div>}</Paged>}
     {take && <ExamAttempt exam={take} onClose={() => { setTake(null); load() }} />}

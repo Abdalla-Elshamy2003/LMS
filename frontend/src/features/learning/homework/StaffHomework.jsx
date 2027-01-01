@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { FileCheck, Clock, Plus, Paperclip, Pencil, Trash2, ListChecks, Search, Users } from 'lucide-react'
 import api, { fileUrl } from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
-import { fmtDate } from '../../../lib/format'
+import { fmtDate, fmtNum } from '../../../lib/format'
 import { Modal, EmptyState, ErrorState, SkeletonList, ProgressBar } from '../../../components/ui'
 import AssessmentHeader from '../../assessment/AssessmentHeader'
 import SubmissionReview from '../../assessment/SubmissionReview'
@@ -28,7 +28,7 @@ export default function StaffHomework({ isStaff }) {
       <div className="flex flex-wrap items-center gap-2"><label className="relative w-full sm:w-auto"><Search size={15} className="absolute start-3 top-3 text-ink-500" /><input aria-label="بحث الواجبات" className="input w-full ps-9 sm:w-56" value={query} onChange={e => setQuery(e.target.value)} placeholder="ابحث عن واجب أو كورس" /></label>
         <CourseSelect courses={courses.filter((c) => items.some((a) => a.courseId === c.id))} value={courseFilter} onChange={setCourseFilter} allLabel="كل الكورسات" hideLabel className="w-full sm:w-60" />
         <select aria-label="الحالة" className="input w-full sm:w-44" value={status} onChange={e => setStatus(e.target.value)}><option value="">كل الحالات</option><option value="PENDING">فيها تصحيح معلّق</option><option value="OPEN">مفتوحة للتسليم</option><option value="SCHEDULED">مجدولة</option><option value="CLOSED">انتهى موعدها</option></select>
-        <p className="text-sm text-ink-500">{filtered.length} واجب</p>
+        <p className="text-sm text-ink-500">{fmtNum(filtered.length)} واجب</p>
       </div>
       <Notice tone="success">{notice}</Notice><Notice tone="danger">{failed}</Notice>
       {filtered.length === 0 ? <div className="card"><EmptyState topic={items.length === 0 ? 'exams' : 'search'} title={items.length ? 'مفيش واجبات بالتصفية دي' : 'لا توجد واجبات'} action={items.length ? <button type="button" className="btn-soft" onClick={() => { setQuery(''); setCourseFilter(''); setStatus('') }}>إلغاء التصفية</button> : undefined} hint={isStaff && !items.length ? 'أنشئ واجباً بملف أو تعليمات، وحدّد معايير التصحيح ليعرف الطالب المطلوب بالضبط.' : undefined} /></div> : (
