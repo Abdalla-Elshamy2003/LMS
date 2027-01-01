@@ -6,6 +6,7 @@ import { METHOD_META } from '../components/payments/PaymentIcon'
 import { INVOICE_STATE } from '../features/payments/invoices'
 import { useInvoice, printInvoice } from '../features/reports/invoice/useInvoice'
 import InvoiceSheet from '../features/reports/invoice/InvoiceSheet'
+import { useConfirm } from '../features/_shared'
 import ChangeMethod from '../features/reports/invoice/ChangeMethod'
 
 const UNKNOWN_STATE_TONE = 'bg-ink-100 text-ink-600 ring-ink-200'
@@ -19,6 +20,8 @@ export default function InvoicePage() {
   const { id } = useParams()
   const invoice = useInvoice(id)
   const { inv, error, busy, flash } = invoice
+  const [ask, dialog] = useConfirm()
+  const cancel = () => ask({ title: 'تلغي الفاتورة؟', text: 'تقدر تعمل واحدة جديدة في أي وقت.', label: 'الغي الفاتورة', onConfirm: invoice.cancel })
 
   const back = <Link to="/app/my-payments" className="btn-soft"><ArrowRight size={16} aria-hidden="true" />مدفوعاتي</Link>
   if (!inv) {
@@ -36,6 +39,7 @@ export default function InvoicePage() {
 
   return (
     <div className="space-y-5">
+      {dialog}
       <div className="print:hidden">
         <PageHero title={`فاتورة ${inv.number}`} description={inv.description} group="money"
           actions={<><button type="button" onClick={printInvoice} className="btn-primary"><Printer size={16} aria-hidden="true" />اطبع الفاتورة</button>{back}</>} />
@@ -52,7 +56,7 @@ export default function InvoicePage() {
 
       {inv.status === 'UNPAID' && (
         <div className="text-center print:hidden">
-          <button type="button" disabled={!!busy} onClick={invoice.cancel} className="min-h-[44px] px-4 text-sm font-bold text-ink-600 underline hover:text-rose-700">
+          <button type="button" disabled={!!busy} onClick={cancel} className="min-h-[44px] px-4 text-sm font-bold text-ink-600 underline hover:text-rose-700">
             {busy === 'cancel' ? 'بيتلغي…' : 'إلغاء الفاتورة'}
           </button>
         </div>

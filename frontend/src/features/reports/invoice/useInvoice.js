@@ -40,7 +40,7 @@ export function useInvoice(id) {
   const check = () => act('check', () => api.post(`/me/invoices/${id}/check`),
     (d) => (d.status === 'PAID' ? '' : 'لسه الدفع ما وصلناش من فوري. لو دفعت من شوية استنى — ساعات بياخد من نص ساعة لساعة.'))
   const renew = () => act('renew', () => api.post(`/me/invoices/${id}/renew`), () => 'طلعنالك كود جديد.')
-  const cancel = () => { if (window.confirm('تلغي الفاتورة دي؟ تقدر تعمل واحدة جديدة في أي وقت.')) act('cancel', () => api.post(`/me/invoices/${id}/cancel`)) }
+  const cancel = () => act('cancel', () => api.post(`/me/invoices/${id}/cancel`))
 
   return { inv, setInv, error, busy, flash, setFlash, now, open, reload, check, renew, cancel }
 }

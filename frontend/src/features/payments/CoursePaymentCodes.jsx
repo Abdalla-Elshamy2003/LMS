@@ -4,7 +4,7 @@ import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
 import { EmptyState, Field, Tag } from '../../components/ui'
-import { DataTable, Ltr, Notice, PendingButton } from '../_shared'
+import { CourseSelect, DataTable, Ltr, Notice, PendingButton } from '../_shared'
 
 const STATUS = {
   UNUSED: { label: 'متاح', tone: 'brand', icon: Clock },
@@ -63,13 +63,7 @@ export default function CoursePaymentCodes({ courses }) {
       </div>
 
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <Field label="الكورس" className="min-w-[220px] flex-1 sm:max-w-xs">
-          {(p) => (
-            <select {...p} className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-              {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-            </select>
-          )}
-        </Field>
+        <CourseSelect courses={courses} value={courseId} onChange={setCourseId} className="min-w-[220px] flex-1 sm:max-w-xs" />
         <Field label="العدد" className="w-24">
           {(p) => <input {...p} type="number" min="1" max="100" className="input" value={count} onChange={(e) => setCount(e.target.value)} />}
         </Field>

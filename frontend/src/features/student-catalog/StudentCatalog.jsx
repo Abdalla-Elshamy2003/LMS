@@ -37,7 +37,7 @@ export default function StudentCatalog({ compact = false }) {
   // How to pay: through the platform once head office set it up, otherwise the teacher's own numbers.
   const platform = usePlatformMethods()
 
-  const load = () => api.get('/me/catalog').then((r) => { setData(r.data); return r.data }).catch((e) => setError(apiErrorMessage(e, 'تعذّر تحميل كورساتك')))
+  const load = () => api.get('/me/catalog').then((r) => { setData(r.data); setError(''); return r.data }).catch((e) => setError(apiErrorMessage(e, 'تعذّر تحميل كورساتك')))
   useEffect(() => { load() }, [])
 
   // Arriving from a course picked on the teacher's page: bring that course into view, and if it waits for payment,
@@ -64,7 +64,7 @@ export default function StudentCatalog({ compact = false }) {
 
   // A free course opens now; a paid one asks for its year's subscription and shows how to pay.
   const request = async (c) => {
-    setBusyId(c.id)
+    setBusyId(c.id); setError('')
     try {
       const { data: r } = await api.post(`/me/catalog/${c.id}/request`)
       const fresh = await load()
@@ -82,7 +82,7 @@ export default function StudentCatalog({ compact = false }) {
 
   // Subscribe to (or renew) a year's plan straight from its card.
   const subscribe = async (plan) => {
-    setBusyId(`plan-${plan.id}`)
+    setBusyId(`plan-${plan.id}`); setError('')
     try {
       await api.post(`/me/plans/${plan.id}/request`)
       const fresh = await load()
@@ -95,7 +95,7 @@ export default function StudentCatalog({ compact = false }) {
   }
 
   const redeemed = async (result) => {
-    setCodeFor(null); setPayFor(null)
+    setCodeFor(null); setPayFor(null); setError('')
     // A code from another teacher opened the course with them (the same account joined them); a package code
     // opens a whole package.
     if (result?.switchTo) return switchTeacher(result.switchTo, '/app/courses')

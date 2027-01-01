@@ -4,7 +4,7 @@ import { Plus, ShieldCheck } from 'lucide-react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { apiErrorMessage } from '../lib/apiError'
-import { SkeletonList } from '../components/ui'
+import { ErrorState, SkeletonList } from '../components/ui'
 import NewPayment from '../features/payments/NewPayment'
 import { isOpen } from '../features/payments/invoices'
 import InvoiceTable from '../features/reports/InvoiceTable'
@@ -22,19 +22,26 @@ export default function MyPayments() {
   const [invoices, setInvoices] = useState(null)
   const [subs, setSubs] = useState([])
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [busy, setBusy] = useState(null)
   const [showNew, setShowNew] = useState(Boolean(planParam) || params.get('new') === '1')
 
-  useEffect(() => {
-    api.get('/me/invoices').then((r) => {
+  // A failed load says so and offers a retry; it never reads as "no payments yet".
+  const loadInvoices = () => {
+    setLoadError('')
+    return api.get('/me/invoices').then((r) => {
       setInvoices(r.data)
       if (r.data.length === 0) setShowNew(true)
-    }).catch((e) => { setInvoices([]); setError(apiErrorMessage(e, 'تعذّر تحميل مدفوعاتك')) })
+    }).catch((e) => setLoadError(apiErrorMessage(e, 'تعذّر تحميل مدفوعاتك')))
+  }
+  useEffect(() => {
+    loadInvoices()
     api.get('/me/subscriptions').then((r) => setSubs(r.data)).catch(() => setSubs([]))
   }, [])
   useEffect(() => { if (planParam) setShowNew(true) }, [planParam])
 
   const renew = async (s) => {
+    setError('')
     if (s.current || !s.seatUserId) {
       setParams({ plan: String(s.planId) })
       setShowNew(true)
@@ -45,6 +52,8 @@ export default function MyPayments() {
     try { await switchTeacher(s.seatUserId, `/app/my-payments?plan=${s.planId}`) }
     catch (e) { setError(apiErrorMessage(e, 'تعذّر فتح حساب المدرس')); setBusy(null) }
   }
+
+  if (loadError && !invoices) return <div className="space-y-6"><PageHero title="ادفع اشتراكك وتابع فواتيرك" /><div className="card"><ErrorState message={loadError} onRetry={loadInvoices} /></div></div>
 
   const hero = (
     <PageHero title="ادفع اشتراكك وتابع فواتيرك"
