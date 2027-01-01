@@ -22,7 +22,7 @@ import { ownsSubscription } from '../features/platform-subscriptions/subscriptio
 
 const ACADEMY_KEY = 'manarah_academy'
 const RAIL = 'bg-ink-900'
-const ICON_BUTTON = 'relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-200 bg-white text-ink-700 transition hover:border-brand-300 hover:text-brand-700'
+const ICON_BUTTON = 'relative h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-200 bg-white text-ink-700 transition hover:border-brand-300 hover:text-brand-700'
 
 const readScopedAcademy = () => {
   try { return JSON.parse(sessionStorage.getItem(ACADEMY_KEY) || 'null') } catch { return null }
@@ -46,12 +46,12 @@ function NotificationBell() {
   const count = useUnreadCount(true)
   const nav = useNavigate()
   return (
-    <button type="button" data-tour="notifications" onClick={() => nav('/app/notifications')} className={ICON_BUTTON}
+    <button type="button" data-tour="notifications" onClick={() => nav('/app/notifications')} className={`${ICON_BUTTON} grid`}
       aria-label={count > 0 ? `الإشعارات، ${count} غير مقروءة` : 'الإشعارات'}>
       <Bell size={20} aria-hidden="true" />
       {count > 0 && (
         <span aria-hidden="true" className="absolute -start-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white">
-          {count > 9 ? '9+' : count}
+          <bdi dir="ltr">{count > 9 ? '9+' : count}</bdi>
         </span>
       )}
     </button>
@@ -153,7 +153,7 @@ export default function Layout() {
       <div className={`app-main transition-[padding] duration-200 ${collapsed ? 'lg:ps-20' : 'lg:ps-64'}`}>
         <header className="sticky top-0 z-20 border-b border-ink-200 bg-white">
           <div className="flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6">
-            <button type="button" onClick={() => setMobileOpen(true)} aria-label="فتح القائمة" className={`${ICON_BUTTON} lg:hidden`}>
+            <button type="button" onClick={() => setMobileOpen(true)} aria-label="فتح القائمة" className={`${ICON_BUTTON} grid lg:hidden`}>
               <Menu size={20} aria-hidden="true" />
             </button>
             <div className="min-w-0 flex-1">
@@ -163,7 +163,8 @@ export default function Layout() {
             </div>
             {!isCenter && <span data-tour="search"><GlobalSearch /></span>}
             {!isCenter && <NotificationBell />}
-            <button type="button" data-tour="tour-button" onClick={tour.start} aria-label="جولة تعريفية" title="جولة تعريفية" className={ICON_BUTTON}>
+            <button type="button" data-tour="tour-button" onClick={tour.start} aria-label="جولة تعريفية" title="جولة تعريفية" className={`${ICON_BUTTON} hidden sm:grid`}>
+              {/* On phones the tour is in the menu; here it would cut the page title short. */}
               <CircleHelp size={20} aria-hidden="true" />
             </button>
             <NavLink to="/app/profile" aria-label="فتح الملف الشخصي"

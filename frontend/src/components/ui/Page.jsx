@@ -33,12 +33,12 @@ const TILE_TONES = {
 export function StatTile({ label, value, suffix = '', decimals = 0, icon: Icon, tone = 'brand', hint, to, format }) {
   const figure = format ? format(value) : typeof value === 'number' ? <CountUp value={value} decimals={decimals} suffix={suffix} /> : value
   return (
-    <Card as={to ? Link : 'div'} to={to} interactive={Boolean(to)} mark ink={tone} padding="p-4 sm:p-5" className="block min-h-[8.5rem]">
+    <Card as={to ? Link : 'div'} to={to} interactive={Boolean(to)} mark ink={tone} padding="p-4 sm:p-5" className="stat-tile block sm:min-h-[8.5rem]">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-semibold text-ink-600">{label}</p>
-        {Icon && <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${TILE_TONES[tone] || TILE_TONES.brand}`}><Icon size={19} aria-hidden="true" /></span>}
+        {Icon && <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl sm:h-10 sm:w-10 sm:rounded-2xl ${TILE_TONES[tone] || TILE_TONES.brand}`}><Icon size={19} aria-hidden="true" /></span>}
       </div>
-      <p className="mt-3 font-display text-[2rem] font-extrabold leading-none text-ink-900">{figure}</p>
+      <p className="mt-2 break-words font-display text-xl font-extrabold leading-tight text-ink-900 sm:mt-3 sm:text-[2rem] sm:leading-none">{figure}</p>
       {hint && <p className="mt-2 text-xs text-ink-500">{hint}</p>}
     </Card>
   )
