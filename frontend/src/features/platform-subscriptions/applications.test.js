@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  FIRST_PAGE, PAYMENT_REVIEW_CAPABILITIES, REJECT_REASONS, REVIEW_CAPABILITIES, UNAVAILABLE, adminReadError, applicationStatus,
+  FIRST_PAGE, REJECT_REASONS, UNAVAILABLE, accountProblems, adminReadError, applicationStatus,
+  canApprove, canConfirmPayment, canReject,
   financialStatus, invoiceStatus, listParams, nextPage, previousPage, rejectFormComplete, rejectReasonByCode, withFilter,
 } from './applications.js'
 
@@ -25,16 +26,11 @@ test('pages walk forwards and back, and a filter change drops the cursors', () =
   assert.equal(nextPage(third, null), third)
   assert.deepEqual(previousPage(third).cursors, [null, 'c1'])
   assert.equal(previousPage(FIRST_PAGE), FIRST_PAGE)
-  assert.deepEqual(withFilter(third, { accountType: 'TEACHER' }), { q: '', accountType: 'TEACHER', cursors: [null] })
+  assert.deepEqual(withFilter(third, { accountType: 'TEACHER' }), { ...FIRST_PAGE, accountType: 'TEACHER' })
 })
 
 test('a refusal, a missing application and an outage are worded apart', () => {
   assert.equal(new Set([403, 404, 503, 500].map(adminReadError)).size, 4)
-})
-
-test('review and payment actions stay off until the backend has them', () => {
-  assert.deepEqual([REVIEW_CAPABILITIES.canApprove, REVIEW_CAPABILITIES.canReject], [false, false])
-  assert.deepEqual([PAYMENT_REVIEW_CAPABILITIES.canConfirm, PAYMENT_REVIEW_CAPABILITIES.canRejectReceipt], [false, false])
 })
 
 test('rejection reasons use the backend reason codes, and OTHER needs a customer message', () => {
@@ -45,4 +41,20 @@ test('rejection reasons use the backend reason codes, and OTHER needs a customer
   assert.equal(rejectFormComplete('OTHER', '   '), false)
   assert.equal(rejectFormComplete('OTHER', 'سبب آخر'), true)
   assert.equal(rejectFormComplete('UNKNOWN', 'x'), false)
+})
+
+test('money is confirmed before the account is opened, and a decided application takes no more decisions', () => {
+  const allowed = (state) => [canConfirmPayment(state), canApprove(state), canReject(state)]
+  assert.deepEqual(allowed('SUBMITTED'), [true, false, true])
+  assert.deepEqual(allowed('PAYMENT_CONFIRMED'), [false, true, true])
+  for (const state of ['APPROVED', 'REJECTED', undefined]) assert.deepEqual(allowed(state), [false, false, false])
+})
+
+test('a new account needs a sign-in name, a strong password and, for a teacher, a page address', () => {
+  const good = { username: 'mr.ahmed', password: 'longenough1', slug: 'mr-ahmed' }
+  assert.deepEqual(accountProblems(good, 'TEACHER'), {})
+  assert.deepEqual(accountProblems({ ...good, slug: '' }, 'CENTER'), {})
+  assert.deepEqual(Object.keys(accountProblems({ username: '.a', password: 'onlyletters', slug: 'Mr Ahmed' }, 'TEACHER')), ['username', 'password', 'slug'])
+  assert.ok(accountProblems({ ...good, username: 'x'.repeat(51) }, 'TEACHER').username)
+  assert.ok(accountProblems({ ...good, password: `1${'x'.repeat(72)}` }, 'TEACHER').password)
 })

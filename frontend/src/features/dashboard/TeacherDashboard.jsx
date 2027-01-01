@@ -19,8 +19,8 @@ export default function TeacherDashboard({ user, data }) {
   const today = useToday()
   const courses = data.myCourses || []
   const [openRequests, setOpenRequests] = useState(null)
-  // Designs 19 and 24, for the teacher themself (assistants share this dashboard but not these). Both read server data
-  // with no endpoint yet: the banner renders nothing, and the center requests appear only once a data source is mounted.
+  // Designs 19 and 24, for the teacher themself (assistants share this dashboard but not these). The banner shows only
+  // when the subscription needs something; the center requests appear only once a data source is mounted.
   const { subscription } = usePlatformSubscription()
   const { invitations, memberships } = useCenterMemberships()
   const isTeacher = user.role === 'TEACHER'

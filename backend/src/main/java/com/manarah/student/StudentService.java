@@ -39,6 +39,8 @@ import java.util.List;
 public class StudentService {
     private static final int MAX_PAGE = 100;
     private static final Set<String> STATUSES = Set.of("ACTIVE", "INACTIVE", "SUSPENDED", "GRADUATED", "DROPPED", "TRIAL", "PENDING_PAYMENT");
+    /** An identity number is for the people who run the school's records. Teachers and assistants teach without it. */
+    private static final Set<Role> SEES_NATIONAL_ID = Set.of(Role.SUPER_ADMIN, Role.BRANCH_ADMIN, Role.ACADEMIC_MANAGER);
     private static final Set<Role> SEES_STAFF_FIELDS = Set.of(Role.SUPER_ADMIN, Role.BRANCH_ADMIN, Role.ACADEMIC_MANAGER, Role.TEACHER, Role.ASSISTANT);
 
     private final StudentRepository students;
@@ -122,7 +124,7 @@ public class StudentService {
                 .map(this::toRiskView).orElse(null);
 
         boolean staff = SEES_STAFF_FIELDS.contains(actor.getRole());
-        return new StudentDetail(summaries(List.of(s)).get(0), staff ? s.getNationalId() : null, s.getBirthDate(), s.getGender(),
+        return new StudentDetail(summaries(List.of(s)).get(0), SEES_NATIONAL_ID.contains(actor.getRole()) ? s.getNationalId() : null, s.getBirthDate(), s.getGender(),
                 s.getSchool(), staff ? s.getNotes() : null, gv, ev, rv);
     }
 
@@ -179,7 +181,11 @@ public class StudentService {
         if (req.phone() != null) s.setPhone(Phones.optional(req.phone()));
         if (req.notes() != null) s.setNotes(notes(req.notes()));
         if (req.branchId() != null) s.setBranchId(branch(tenantId, req.branchId()));
-        if (req.nationalId() != null && !req.nationalId().trim().equals(s.getNationalId())) s.setNationalId(nationalId(req.nationalId()));
+        if (req.nationalId() != null && !req.nationalId().trim().equals(s.getNationalId() == null ? "" : s.getNationalId())) {
+            // Someone who cannot see the number must not replace or wipe it without knowing.
+            if (!SEES_NATIONAL_ID.contains(actor.getRole())) throw new com.manarah.common.exception.ApiExceptions.ForbiddenException("الرقم القومي بيعدّله مدير النظام أو مدير الفرع بس");
+            s.setNationalId(nationalId(req.nationalId()));
+        }
         if (req.birthDate() != null) s.setBirthDate(birthDate(req.birthDate()));
         if (req.gender() != null) s.setGender(trimToNull(req.gender()));
         students.save(s);

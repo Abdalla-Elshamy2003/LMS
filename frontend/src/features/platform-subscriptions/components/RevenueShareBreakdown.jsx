@@ -8,7 +8,8 @@ import { DateOrUnavailable, Money } from './PlatformInvoicesTable'
 /** A deduction the server reports as a positive amount, shown with a minus sign (none for zero). */
 function Deduction({ value }) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return <Unavailable />
-  return value === 0 ? <span dir="ltr">{fmtPlanMoney(0)}</span> : <span dir="ltr" className="text-rose-700">−{fmtPlanMoney(value)}</span>
+  if (value < 0) return <bdi className="text-emerald-700">+{fmtPlanMoney(-value)}</bdi>
+  return value === 0 ? <bdi>{fmtPlanMoney(0)}</bdi> : <bdi className="text-rose-700">−{fmtPlanMoney(value)}</bdi>
 }
 
 /**
@@ -46,7 +47,7 @@ export default function RevenueShareBreakdown({ summary = null, check = null, li
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-ink-500">النسب {REVENUE_SHARE.ownerPercent}/{REVENUE_SHARE.platformPercent} للتوضيح فقط؛ المبالغ بتتحسب من الصافي المؤهل بعد رسوم الدفع والضرائب.</p>
+      <p className="mt-2 text-xs text-ink-500">النسب بتتحسب من الصافي بعد رسوم الدفع والضرائب، مش من الإجمالي.</p>
 
       <div className="mt-5 border-t border-ink-200 pt-4">
         <h4 className="flex items-center gap-2 font-display text-sm font-bold text-ink-900"><Receipt size={16} className="text-brand-700" aria-hidden="true" /> الاستردادات والتسويات</h4>

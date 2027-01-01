@@ -15,7 +15,7 @@ public class PaymentDtos {
     public record InstallmentView(Long id, int seq, BigDecimal amount, LocalDate dueDate, String status, Instant paidAt) {
     }
 
-    public record PaymentView(Long id, BigDecimal amount, String method, String reference, Instant paidAt) {
+    public record PaymentView(Long id, BigDecimal amount, String method, String reference, Instant paidAt, Instant voidedAt, String voidReason) {
     }
 
     public record InvoiceView(Long id, Long studentId, String studentName, Long courseId, String title,
@@ -33,6 +33,9 @@ public class PaymentDtos {
 
     /** {@code skipped}: reminded in the last few days; {@code ruleActive}: false when the school has no active reminder rule, so nothing can be sent. */
     public record ReminderRun(int sent, int skipped, boolean ruleActive) {
+    }
+
+    public record VoidPaymentRequest(String reason) {
     }
 
     public record RecordPaymentRequest(@NotNull Long invoiceId, Long installmentId, @NotNull BigDecimal amount,

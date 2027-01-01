@@ -1,25 +1,21 @@
-import { findPlan } from './plans.js'
+import { findPlan, plansFor } from './plans.js'
 
 /**
  * My Platform Subscription ("اشتراكي"): the monthly rental a TEACHER or CENTER_ADMIN pays Droos.
- * Pure helpers only. The server sends the plan code, status and dates; usage, invoices and renewal have no endpoint
- * yet, so every helper returns null when any input is missing and the UI shows "غير متاح" instead of a guess.
+ * Pure helpers only. The server sends the plan, status, dates and amounts; every helper returns null when an input is
+ * missing and the UI shows "غير متاح" instead of a guess.
  */
 
 /**
- * GET /api/platform/subscriptions/me as the UI's subscription, with its plan looked up in the catalogue by code
- * (null when the plan is not published; the code is still shown). Null when no subscription is recorded.
- * `expiresAt` is the end of the period and is never presented as a renewal date.
+ * GET /api/me/platform-subscription as the UI's subscription, with its plan looked up in the published catalogue (null
+ * when it is not published; the code is still shown). Null while nothing was read. LEGACY is an owner with no
+ * subscription recorded: a state of its own, never restricted.
  */
 export function toSubscription(mine, plans) {
-  const s = mine?.subscription
-  if (!s) return null
-  const plan = plans?.find((p) => p.code === s.planCode) || null
-  return {
-    id: s.id, status: s.status, planCode: s.planCode, plan, planKey: plan?.key || null,
-    startsAt: s.startsAt || null, expiresAt: s.expiresAt || null, graceEndsAt: s.graceEndsAt || null,
-  }
+  if (!mine?.status) return null
+  return { ...mine, plan: plans?.find((p) => p.key === mine.planKey) || null, planKey: mine.planKey || null }
 }
+export const isLegacy = (subscription) => subscription?.status === 'LEGACY'
 
 /** Why the subscription could not be read. None of these says anything about the subscription itself. */
 export function subscriptionLoadError(status) {
@@ -44,17 +40,10 @@ export function ownsSubscription(user, academy) {
   return academy.unknown === true || academy.teacherId === user.id
 }
 
-/** Renewal and plan change stay disabled until the backend endpoints exist (see MY_SUBSCRIPTION_REQUIREMENTS.md). */
-export const SUBSCRIPTION_CAPABILITIES = {
-  canRenew: false,
-  canRequestPlanChange: false,
-  reason: 'لسه مش متاح على المنصة',
-}
-
 /** Usage at or above this share of a limit is flagged, as in the approved references. */
 export const WARNING_PERCENT = 90
 
-/** Subscription status as the backend will send it (proposed enum). */
+/** Subscription status as the server sends it. */
 export const SUBSCRIPTION_STATUS = {
   NONE: { label: 'لا يوجد اشتراك', tone: 'ink' },
   PENDING_ACTIVATION: { label: 'بانتظار التفعيل', tone: 'sky' },
@@ -67,12 +56,12 @@ export const SUBSCRIPTION_STATUS = {
   LEGACY: { label: 'عميل حالي قبل الباقات', tone: 'sky' },
 }
 
-/** Payment state of one platform invoice (proposed enum), kept apart from the subscription status. */
+/** Payment state of one platform invoice as the server sends it, kept apart from the subscription status. */
 export const INVOICE_STATES = {
   NOT_SUBMITTED: { label: 'لم يتم الدفع', tone: 'ink' },
   PENDING_REVIEW: { label: 'بانتظار مراجعة الدفع', tone: 'sky' },
   VERIFIED: { label: 'دفع مؤكد', tone: 'emerald' },
-  REJECTED: { label: 'إيصال مرفوض', tone: 'rose' },
+  REJECTED: { label: 'دفعة مرفوضة', tone: 'rose' },
 }
 
 export const subscriptionStatus = (key) => SUBSCRIPTION_STATUS[key] || null
@@ -82,13 +71,13 @@ export const invoiceState = (key) => INVOICE_STATES[key] || null
 export const ROLE_COPY = {
   TEACHER: {
     seatsLabel: 'المدرسين',
-    seatsHint: 'حسابك كمدرس هو المقعد الوحيد في خطتك.',
+    seatsHint: 'حسابك كمدرس بيتحسب مقعد واحد.',
     storageHint: 'مساحة مكتبتك من الفيديوهات والملفات.',
     separationNote: 'نسبة المبيعات (30% للمنصة و70% لك من صافي التحصيل) منفصلة تماماً عن إيجار المنصة الشهري.',
   },
   CENTER_ADMIN: {
     seatsLabel: 'مدرسو السنتر',
-    seatsHint: 'إضافة مدرس بعد الوصول للحد تحتاج ترقية الخطة.',
+    seatsHint: 'لو وصلت لحد خطتك هتحتاج خطة أكبر عشان تضيف مدرس.',
     storageHint: 'مساحة مشتركة بين كل مدرسي السنتر.',
     separationNote: 'اشتراك المنصة منفصل عن صفحة «الحسابات» الخاصة بإيرادات ومصروفات السنتر.',
   },
@@ -112,24 +101,6 @@ export function meterLevel(used, limit) {
   return percent >= WARNING_PERCENT ? 'warning' : 'ok'
 }
 
-/** Active students above the plan's limit (0 when within it). Null for an unknown plan, Enterprise or count. */
-export function extraStudents(plan, activeStudents) {
-  if (!plan || plan.custom || plan.studentLimit == null || !isCount(activeStudents)) return null
-  return Math.max(0, activeStudents - plan.studentLimit)
-}
-
-export function extraStudentsCharge(plan, activeStudents) {
-  const extra = extraStudents(plan, activeStudents)
-  return extra == null || plan.extraStudentPrice == null ? null : extra * plan.extraStudentPrice
-}
-
-/** Base fee plus extra-student charge for the next cycle. Null unless both the plan and the count are known. */
-export function nextInvoiceEstimate(plan, activeStudents) {
-  const charge = extraStudentsCharge(plan, activeStudents)
-  if (charge == null || plan.monthlyPrice == null) return null
-  return { base: plan.monthlyPrice, extra: extraStudents(plan, activeStudents), charge, total: plan.monthlyPrice + charge }
-}
-
 /**
  * A center's teacher seats against its plan, read only from the server's limits response (never from a count the
  * page makes itself). Null when either figure is unknown, so nothing is shown. Levels: ok, near (one seat left or
@@ -143,15 +114,6 @@ export function teacherLimitState(seats) {
   const remaining = Math.max(0, limit - used)
   const near = level === 'warning' || (level === 'ok' && limit > 1 && remaining === 1)
   return { used, limit, remaining, level: near ? 'near' : level }
-}
-
-/** The current billing period and next renewal as the server sent them; each part is null when missing. */
-export function billingPeriod(subscription) {
-  return {
-    start: subscription?.currentPeriodStart || null,
-    end: subscription?.currentPeriodEnd || null,
-    nextRenewal: subscription?.nextRenewalDate || null,
-  }
 }
 
 /**
@@ -180,10 +142,7 @@ export function fmtBytes(bytes) {
  */
 export function planChangeOptions(role, plans, currentPlanKey = null) {
   if (!canViewSubscription(role)) return []
-  const kind = role === 'TEACHER' ? 'TEACHER' : 'CENTER'
-  return plans
-    .filter((p) => p.accountTypes?.includes(kind))
-    .map((plan) => ({ plan, current: plan.key === currentPlanKey }))
+  return plansFor(plans, role).map((plan) => ({ plan, current: plan.key === currentPlanKey }))
 }
 
 /* ------------------------------------------------------------------------------------------------------------------
@@ -219,7 +178,7 @@ export function graceState(subscription, now = Date.now()) {
 
 /**
  * Whether course-management actions are shown locked. A status alone never locks anything here: what an owner may do
- * after a period ends is the server's decision, and it does not send one yet, so nothing is locked until it does.
+ * after a period ends is the server's decision.
  */
 export const courseActionsLocked = (subscription) => subscription?.courseManagementLocked === true
 
@@ -234,17 +193,18 @@ export function lockCourseActions(actions, locked) {
   return [...actions.map((a) => (a ? { ...a, disabled: true } : a)), { label: COURSE_LOCK_NOTE, disabled: true, onClick: () => {} }]
 }
 
-/** Plan-change request states as the server will send them (proposed enum, see AGREED_RULES_REQUIREMENTS.md). */
+/** Plan-change request states as the server sends them . */
 export const PLAN_CHANGE_STATES = {
-  PENDING: { label: 'بانتظار مراجعة الدفع', tone: 'sky' },
+  PENDING: { label: 'بانتظار رد دروس', tone: 'sky' },
   SCHEDULED: { label: 'مجدول', tone: 'brand' },
   APPROVED: { label: 'تم التطبيق', tone: 'emerald' },
   REJECTED: { label: 'مرفوض', tone: 'rose' },
+  CANCELLED: { label: 'ملغي', tone: 'ink' },
 }
 export const planChangeState = (key) => PLAN_CHANGE_STATES[key] || null
 
 /**
- * The owner's pending plan change (designs 21, 22) with both plans resolved from the catalogue. Null when the server
+ * The owner's open plan change (designs 21, 22) with both plans resolved from the catalogue. Null when the server
  * sent none. The effective date and the amount are the server's; nothing is computed from "first of next month".
  */
 export function pendingPlanChange(subscription, plans = []) {
@@ -278,7 +238,7 @@ const amountOrNull = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : n
 
 /**
  * The server's own preview of the next invoice (design 22), or null until it is sent. Every figure is taken as
- * issued; nothing is added up here, and the catalogue estimate in nextInvoiceEstimate stays separate.
+ * issued; nothing is added up here.
  */
 export function upcomingInvoice(subscription, plans = []) {
   const inv = subscription?.upcomingInvoice
@@ -291,6 +251,7 @@ export function upcomingInvoice(subscription, plans = []) {
     activeStudents: amountOrNull(inv.activeStudents),
     studentLimit: amountOrNull(inv.studentLimit),
     extraStudents: amountOrNull(inv.extraStudents),
+    extraStudentPrice: amountOrNull(inv.extraStudentPrice),
     extraStudentsCharge: amountOrNull(inv.extraStudentsCharge),
     total: amountOrNull(inv.total),
   }

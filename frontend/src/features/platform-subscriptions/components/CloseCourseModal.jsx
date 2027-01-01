@@ -7,7 +7,7 @@ import { fmtPlanMoney } from '../plans'
 import { CLOSURE_OPEN_QUESTIONS, COURSE_CLOSURE_CAPABILITIES, REFUND_WINDOW_LABEL, closurePreview, refundEligibility } from '../courseClosure'
 import { StatusChip, Unavailable } from './ApplicationPrimitives'
 
-const money = (n) => (n == null ? <Unavailable /> : <span dir="ltr">{fmtPlanMoney(n)}</span>)
+const money = (n) => (n == null ? <Unavailable /> : <bdi>{fmtPlanMoney(n)}</bdi>)
 
 function Stat({ label, value, tone = 'ink' }) {
   const look = tone === 'rose' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-ink-200 bg-ink-50 text-ink-900'

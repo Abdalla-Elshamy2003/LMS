@@ -51,7 +51,13 @@ class PeopleRulesTest extends PeopleTestBase {
     void staffNotesAndNationalIdStayWithStaff() throws Exception {
         String teacher = login("teacher@manarah.io"), student = login("student@manarah.io"), parent = login("parent@manarah.io");
         long me = get("/api/students/me", student).path("summary").path("id").asLong();
-        ok(PUT, "/api/students/" + me, teacher, Map.of("notes", "ملاحظة للمدرسين", "nationalId", "30801010112345"));
+        String admin = login("admin@manarah.io");
+        ok(PUT, "/api/students/" + me, teacher, Map.of("notes", "ملاحظة للمدرسين"));
+        ok(PUT, "/api/students/" + me, admin, Map.of("nationalId", "30801010112345"));
+        assertThat(get("/api/students/" + me, admin).path("nationalId").asText()).isEqualTo("30801010112345");
+        // A teacher teaches without the identity number: it is neither shown nor changed from their side.
+        assertThat(get("/api/students/" + me, teacher).hasNonNull("nationalId")).isFalse();
+        assertThat(code(PUT, "/api/students/" + me, teacher, Map.of("nationalId", "30801010199999"))).isEqualTo(403);
         assertThat(get("/api/students/" + me, teacher).path("notes").asText()).isEqualTo("ملاحظة للمدرسين");
         for (JsonNode seen : List.of(get("/api/students/me", student), get("/api/students/" + me, student), get("/api/students/" + me, parent))) {
             assertThat(seen.hasNonNull("notes")).isFalse();
@@ -64,8 +70,9 @@ class PeopleRulesTest extends PeopleTestBase {
         String teacher = login("teacher@manarah.io");
         long id = student(teacher, "طالب للتعديل");
         for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("status", "WHATEVER"), Map.of("status", "ARCHIVED"), Map.of("fullName", " "),
-                Map.of("phone", "abc"), Map.of("nationalId", "123"), Map.of("branchId", 999999)))
+                Map.of("phone", "abc"), Map.of("branchId", 999999)))
             assertThat(code(PUT, "/api/students/" + id, teacher, bad)).as(bad.toString()).isEqualTo(400);
+        assertThat(code(PUT, "/api/students/" + id, login("admin@manarah.io"), Map.of("nationalId", "123"))).isEqualTo(400);
         JsonNode saved = ok(PUT, "/api/students/" + id, teacher, Map.of("status", "SUSPENDED", "phone", "٠١٠١٢٣٤٥٦٧٨", "school", ""));
         assertThat(saved.path("summary").path("phone").asText()).isEqualTo("01012345678");
         assertThat(saved.path("summary").path("status").asText()).isEqualTo("SUSPENDED");

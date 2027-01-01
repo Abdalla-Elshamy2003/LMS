@@ -5,6 +5,7 @@ import { useAction } from '../../hooks/useResource'
 import { Field, Modal } from '../../components/ui'
 import { Notice, SubmitButton } from './centerUi'
 import ExistingTeacherRequestForm from '../platform-subscriptions/components/ExistingTeacherRequestForm'
+import { CENTER_MEMBERSHIP_CAPABILITIES } from '../platform-subscriptions/membership'
 import { SegmentedTabs } from '../platform-subscriptions/components/ApplicationPrimitives'
 
 /** The add-teacher dialog's two ways in (design 23): the existing form, or a request to a teacher already on Droos. */
@@ -19,7 +20,8 @@ export default function TeacherModal({ teacher, onClose, onSaved }) {
   })
   // Adding (not editing) offers a second tab for a teacher already registered on Droos; the form below is unchanged.
   const [tab, setTab] = useState('new')
-  const adding = !teacher.id
+  // Joining a teacher who already has a Droos account waits for the joining rules, so the choice is not offered yet.
+  const adding = !teacher.id && CENTER_MEMBERSHIP_CAPABILITIES.canRequestMembership
   const existing = adding && tab === 'existing'
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const save = useAction(useCallback((body) => (teacher.id ? api.put(`/center/teachers/${teacher.id}`, body) : api.post('/center/teachers', body)), [teacher.id]))

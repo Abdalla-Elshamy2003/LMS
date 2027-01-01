@@ -4,21 +4,13 @@ import { INVOICE_STATES } from './subscription.js'
 /**
  * Platform billing (invoices for the monthly rental, including extra-student charges) and sales settlements
  * (the 30/70 revenue share and its manual payouts). These are separate money flows and stay in separate
- * structures here. No endpoint exists yet (see BILLING_SETTLEMENTS_REQUIREMENTS.md): every helper returns null for
- * missing data, and none of them computes an amount. breakdownCheck() only reports whether the server's own
- * figures agree with each other; it never corrects them or fills a gap.
+ * structures here. Every helper returns null for missing data, and none of them computes an amount. breakdownCheck()
+ * only reports whether the server's own figures agree with each other; it never corrects them or fills a gap.
  */
 
 /** Settlements are for the owners who receive the 70% share. Everyone else sees a notice, never figures. */
 export const SETTLEMENT_ROLES = ['TEACHER', 'CENTER_ADMIN']
 export const canViewSettlements = (role) => SETTLEMENT_ROLES.includes(role)
-
-/** Every financial write or export stays off until the backend exposes it (server-side role checks included). */
-export const BILLING_CAPABILITIES = {
-  canExportInvoices: false,
-  canRequestSettlement: false,
-  reason: 'لسه مش متاح على المنصة',
-}
 
 /** What an invoice is for. The rental and the first-payment bonus are told apart; sales never appear here. */
 export const INVOICE_KINDS = {
@@ -39,6 +31,7 @@ export const PAYOUT_STATES = {
   TRANSFERRED: { label: 'تم التحويل · بانتظار المطابقة', tone: 'sky' },
   RECONCILED: { label: 'تمت المطابقة', tone: 'emerald' },
   DISPUTED: { label: 'قيد المراجعة', tone: 'rose' },
+  CANCELLED: { label: 'ملغية', tone: 'ink' },
 }
 export const payoutState = (key) => PAYOUT_STATES[key] || null
 
@@ -57,15 +50,7 @@ export const LINE_KINDS = {
 }
 export const lineKind = (key) => LINE_KINDS[key] || null
 
-export const INVOICE_FILTER_STATES = Object.entries(INVOICE_STATES).map(([value, s]) => ({ value, label: s.label, tone: s.tone }))
-
-const monthOf = (iso) => (/^\d{4}-\d{2}/.test(String(iso || '')) ? String(iso).slice(0, 7) : null)
-
-/** Billing months present in the returned invoices, newest first. Null when the list is unavailable. */
-export function invoicePeriods(invoices) {
-  if (!Array.isArray(invoices)) return null
-  return [...new Set(invoices.map((i) => monthOf(i.periodStart)).filter(Boolean))].sort().reverse()
-}
+export const INVOICE_FILTER_STATES = Object.entries(INVOICE_STATES).filter(([k]) => k !== 'NOT_SUBMITTED').map(([value, s]) => ({ value, label: s.label, tone: s.tone }))
 
 /** "2026-11" → "نوفمبر 2026" (Arabic month name, Western digits as in the references); null for anything else. */
 export function periodLabel(period) {
@@ -75,17 +60,15 @@ export function periodLabel(period) {
   return `${month} ${m[1]}`
 }
 
-/** Client-side filtering of the returned invoices by payment state, billing month and free text. */
-export function filterInvoices(invoices, { state = '', period = '', q = '' } = {}) {
-  if (!Array.isArray(invoices)) return null
-  const needle = String(q).trim().toLowerCase()
-  return invoices.filter((inv) => {
-    if (state && inv.paymentState !== state) return false
-    if (period && monthOf(inv.periodStart) !== period) return false
-    if (!needle) return true
-    return [inv.number, inv.owner?.name, inv.reference].some((v) => String(v || '').toLowerCase().includes(needle))
-  })
+/** What the invoice list asks the server for: only the filters that are set. Pages count from zero. */
+export function invoiceParams({ state = '', period = '', q = '', page = 0 } = {}) {
+  const params = { page, size: INVOICE_PAGE }
+  if (state) params.state = state
+  if (period) params.period = period
+  if (String(q).trim()) params.q = String(q).trim()
+  return params
 }
+export const INVOICE_PAGE = 25
 
 /** Payouts in a tab ('all' | 'pending' | 'paid'); null when the list is unavailable. */
 export function payoutsInTab(payouts, tabKey) {
@@ -105,14 +88,15 @@ const SHARE_TOLERANCE = 1
  *  - gross − payment fees − taxes − refunds/adjustments = eligible net
  *  - platform share + owner share = eligible net
  *  - each share is within SHARE_TOLERANCE of the server's own percentage of the net (when percentages are sent)
- *  - paid + available + held = owner share, and outstanding = available + held
+ *  - paid + available + held = the owner's share to date (`balance.ownerShare`: the balance is never limited to the
+ *    chosen period, unlike the figures above), and outstanding = available + held
  * On any issue the UI must not present the totals as final; nothing is recomputed or corrected here.
  */
 export function breakdownCheck(summary) {
   const s = summary || {}
   const b = s.balance || {}
   const needed = [s.grossCollections, s.paymentFees, s.taxes, s.refundsAndAdjustments, s.eligibleNet, s.platformShare, s.ownerShare,
-    b.paid, b.available, b.held, b.outstanding]
+    b.ownerShare, b.paid, b.available, b.held, b.outstanding]
   if (!needed.every(isAmount)) return null
   const issues = []
   if (cents(s.grossCollections) - cents(s.paymentFees) - cents(s.taxes) - cents(s.refundsAndAdjustments) !== cents(s.eligibleNet)) issues.push('NET')
@@ -121,7 +105,7 @@ export function breakdownCheck(summary) {
     const off = (share, percent) => Math.abs(share - (s.eligibleNet * percent) / 100) > SHARE_TOLERANCE
     if (off(s.platformShare, s.platformPercent) || off(s.ownerShare, s.ownerPercent)) issues.push('SHARES_PERCENT')
   }
-  if (cents(b.paid) + cents(b.available) + cents(b.held) !== cents(s.ownerShare)) issues.push('BALANCE_SUM')
+  if (cents(b.paid) + cents(b.available) + cents(b.held) !== cents(b.ownerShare)) issues.push('BALANCE_SUM')
   if (cents(b.available) + cents(b.held) !== cents(b.outstanding)) issues.push('OUTSTANDING')
   return { consistent: issues.length === 0, issues }
 }

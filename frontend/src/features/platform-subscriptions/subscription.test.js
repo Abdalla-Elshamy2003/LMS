@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { LEGACY_ROW, PLANS, planByKey } from './plans.fixtures.js'
-import { toPlan } from './plans.js'
+import { PLANS } from './plans.fixtures.js'
 import {
-  INVOICE_STATES, ROLE_COPY, SUBSCRIPTION_CAPABILITIES, SUBSCRIPTION_STATUS, canViewSubscription, ownsSubscription, extraStudents,
-  billingPeriod, extraStudentsCharge, fmtBytes, invoiceState, latestRenewalState, meterLevel, nextInvoiceEstimate,
+  INVOICE_STATES, ROLE_COPY, SUBSCRIPTION_STATUS, canViewSubscription, ownsSubscription,
+  fmtBytes, invoiceState, isLegacy, latestRenewalState, meterLevel,
   planChangeOptions, roleCopy, subscriptionLoadError, subscriptionStatus, teacherLimitState, toSubscription, usagePercent,
 } from './subscription.js'
 
@@ -13,11 +12,6 @@ const ROLES = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER', 'ACCOUNTANT', 
 test('only TEACHER and CENTER_ADMIN can view the platform subscription', () => {
   assert.deepEqual(ROLES.filter(canViewSubscription), ['TEACHER', 'CENTER_ADMIN'])
   assert.equal(canViewSubscription(undefined), false)
-})
-
-test('renewal and plan change stay disabled until backend integration', () => {
-  assert.equal(SUBSCRIPTION_CAPABILITIES.canRenew, false)
-  assert.equal(SUBSCRIPTION_CAPABILITIES.canRequestPlanChange, false)
 })
 
 test('status and invoice enums resolve known keys and return null otherwise', () => {
@@ -41,20 +35,6 @@ test('usage maths returns null for unknown figures instead of guessing', () => {
   assert.equal(meterLevel(101, 100), 'over')
 })
 
-test('extra students and the next-invoice estimate need both a priced plan and a real count', () => {
-  const growth = planByKey('growth')
-  assert.equal(extraStudents(null, 400), null)
-  assert.equal(extraStudents(planByKey('enterprise'), 400), null)
-  assert.equal(extraStudents(growth, null), null)
-  assert.equal(extraStudents(toPlan(LEGACY_ROW), 400), null, 'an unstated limit is not zero')
-  assert.equal(nextInvoiceEstimate(toPlan(LEGACY_ROW), 400), null)
-  assert.equal(extraStudents(growth, 250), 0)
-  assert.equal(extraStudents(growth, 340), 40)
-  assert.equal(extraStudentsCharge(growth, 340), 280)
-  assert.equal(nextInvoiceEstimate(growth, null), null)
-  assert.deepEqual(nextInvoiceEstimate(growth, 340), { base: 999, extra: 40, charge: 280, total: 1279 })
-})
-
 test('bytes are formatted in decimal units, null when unknown', () => {
   assert.equal(fmtBytes(null), null)
   assert.equal(fmtBytes(0), '0 B')
@@ -64,12 +44,11 @@ test('bytes are formatted in decimal units, null when unknown', () => {
 
 test('the subscription is read as sent, with its plan found by code', () => {
   assert.equal(toSubscription(null, PLANS), null)
-  assert.equal(toSubscription({ tenantId: 1, legacyPlan: 'PRO', subscription: null }, PLANS), null, 'a legacy label is not a subscription')
-  const row = { id: 5, planCode: 'GROWTH', status: 'ACTIVE', startsAt: '2026-12-01T00:00:00Z', expiresAt: '2027-01-01T00:00:00Z', graceEndsAt: null }
-  const known = toSubscription({ subscription: row }, PLANS)
-  assert.deepEqual([known.plan.key, known.planKey, known.status, known.expiresAt, known.graceEndsAt], ['growth', 'growth', 'ACTIVE', '2027-01-01T00:00:00Z', null])
-  assert.equal(known.nextRenewalDate, undefined, 'the end of the period is not a renewal date')
-  for (const plans of [null, []]) assert.deepEqual([toSubscription({ subscription: row }, plans).plan, toSubscription({ subscription: row }, plans).planCode], [null, 'GROWTH'])
+  assert.equal(toSubscription({}, PLANS), null, 'an answer without a status says nothing')
+  const known = toSubscription({ id: 5, planKey: 'growth', status: 'ACTIVE', currentPeriodEnd: '2027-01-01' }, PLANS)
+  assert.deepEqual([known.plan.key, known.planKey, known.status, known.currentPeriodEnd], ['growth', 'growth', 'ACTIVE', '2027-01-01'])
+  for (const plans of [null, []]) assert.deepEqual([toSubscription({ planKey: 'growth', status: 'ACTIVE' }, plans).plan, toSubscription({ planKey: 'growth', status: 'ACTIVE' }, plans).planKey], [null, 'growth'])
+  assert.deepEqual([isLegacy(toSubscription({ status: 'LEGACY' }, PLANS)), isLegacy(known), isLegacy(null)], [true, false, false])
   assert.equal(new Set([403, 409, 500].map(subscriptionLoadError)).size, 3)
 })
 
@@ -96,14 +75,6 @@ test('teacher limit: unknown figures show nothing; near, full and over are flagg
   assert.equal(teacherLimitState({ used: 0, limit: 1 }).level, 'ok', 'a single-seat plan is not near at zero')
   assert.deepEqual(teacherLimitState({ used: 5, limit: 5 }), { used: 5, limit: 5, remaining: 0, level: 'full' })
   assert.deepEqual(teacherLimitState({ used: 6, limit: 5 }), { used: 6, limit: 5, remaining: 0, level: 'over' })
-})
-
-test('billing period reads the server fields only, null when missing', () => {
-  assert.deepEqual(billingPeriod(null), { start: null, end: null, nextRenewal: null })
-  assert.deepEqual(
-    billingPeriod({ currentPeriodStart: '2026-11-01', currentPeriodEnd: '2026-12-01', nextRenewalDate: '2026-12-01' }),
-    { start: '2026-11-01', end: '2026-12-01', nextRenewal: '2026-12-01' },
-  )
 })
 
 test('latest renewal: unavailable, none yet, or the newest invoice with its state', () => {

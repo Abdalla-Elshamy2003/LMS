@@ -46,10 +46,10 @@ export default function PayoutHistory({ payouts = null }) {
                     <td className="px-4 py-3 font-mono" dir="ltr">{p.number || `#${p.id}`}</td>
                     <td className="px-4 py-3">{periodLabel(p.period) || <Unavailable />}{p.partial && <span className="text-xs text-ink-500"> (جزئي)</span>}</td>
                     <td className="px-4 py-3 font-bold text-ink-900"><Money value={p.amount} /></td>
-                    <td className="px-4 py-3">{paymentMethod(p.method)?.label || <Unavailable />}</td>
-                    <td className="px-4 py-3 font-mono text-xs" dir="ltr">{p.reference || <Unavailable />}</td>
-                    <td className="px-4 py-3"><DateOrUnavailable iso={p.transferredAt} /></td>
-                    <td className="px-4 py-3">{s ? <StatusChip tone={s.tone}>{s.label}</StatusChip> : <Unavailable />}</td>
+                    <td className="px-4 py-3">{paymentMethod(p.method)?.label || (p.status === 'REQUESTED' ? <span className="text-ink-500">لسه</span> : <Unavailable />)}</td>
+                    <td className="px-4 py-3 font-mono text-xs" dir="ltr">{p.reference || <span className="font-sans text-ink-500">{p.status === 'REQUESTED' ? 'لسه' : 'مفيش'}</span>}</td>
+                    <td className="px-4 py-3">{p.transferredAt ? <DateOrUnavailable iso={p.transferredAt} /> : <span className="text-ink-500">{p.status === 'REQUESTED' ? 'لسه' : 'مفيش'}</span>}</td>
+                    <td className="px-4 py-3">{s ? <StatusChip tone={s.tone}>{s.label}</StatusChip> : <Unavailable />}{['CANCELLED', 'DISPUTED'].includes(p.status) && p.note && <span className="mt-1 block text-xs text-ink-600">{p.note}</span>}</td>
                   </tr>
                 )
               })}

@@ -8,7 +8,7 @@ public final class PlatformApplicationTrackingDtos {
     private PlatformApplicationTrackingDtos() {}
     public record PlanSnapshot(String code, String name) {}
     public record ApplicationView(String publicRef, String applicationStatus, Instant submittedAt,
-            PlanSnapshot plan, String administrativeApprovalStatus, boolean receiptIntakeEnabled, Instant observedAt) {}
+            PlanSnapshot plan, String administrativeApprovalStatus, String rejectionReason, String rejectionMessage, boolean receiptIntakeEnabled, Instant observedAt) {}
     public record InitialInvoiceView(String publicRef, Long invoiceId, BigDecimal amount, String currency,
             String invoiceStatus, Instant issuedAt, Instant expiresAt, boolean expired,
             String financialConfirmationStatus, Instant observedAt) {}

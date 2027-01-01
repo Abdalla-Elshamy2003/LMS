@@ -1,14 +1,12 @@
-import { ArrowUpDown, Lock, Send, ShieldCheck, Smartphone } from 'lucide-react'
-import { Modal } from '../../../components/ui'
+import { useState } from 'react'
+import { ArrowUpDown, Send } from 'lucide-react'
+import api from '../../../lib/api'
+import { useAction } from '../../../hooks/useResource'
+import { Field, Modal } from '../../../components/ui'
+import { Notice, PendingButton } from '../../_shared'
 import { fmtDate } from '../../../lib/format'
-import { fmtPlanMoney, planPriceLabel, storageShort, studentsLabel, teachersLabel } from '../plans'
-import { PLAN_CHANGE_STATES, SUBSCRIPTION_CAPABILITIES } from '../subscription'
-import { LockedInput, StatusChip, Unavailable } from './ApplicationPrimitives'
-import ReceiptUploadField from './ReceiptUploadField'
-import InstapayAccount from './InstapayAccount'
-
-const money = (n) => (n == null ? <Unavailable /> : <span dir="ltr">{fmtPlanMoney(n)}</span>)
-const date = (iso) => (iso ? fmtDate(iso) : <Unavailable />)
+import { planPriceLabel, storageShort, studentsLabel, teachersLabel } from '../plans'
+import { StatusChip, Unavailable } from './ApplicationPrimitives'
 
 function PlanCard({ plan, tag, highlight = false, footer }) {
   return (
@@ -16,82 +14,40 @@ function PlanCard({ plan, tag, highlight = false, footer }) {
       <StatusChip tone={highlight ? 'brand' : 'ink'}>{tag}</StatusChip>
       {plan ? (
         <>
-          <p className="mt-2 font-display font-bold text-ink-900"><span dir="ltr">{plan.name}</span> · {planPriceLabel(plan)}</p>
-          <p className="mt-1 text-xs text-ink-600">{teachersLabel(plan.teacherLimit)} · {studentsLabel(plan.studentLimit)} · <span dir="ltr">{storageShort(plan)}</span></p>
+          <p className="mt-2 font-display font-bold text-ink-900"><bdi>{plan.name}</bdi> · {planPriceLabel(plan)}</p>
+          {!plan.custom && <p className="mt-1 text-xs text-ink-600">{teachersLabel(plan.teacherLimit)} · {studentsLabel(plan.studentLimit)} · <bdi dir="ltr">{storageShort(plan)}</bdi></p>}
         </>
-      ) : <p className="mt-2 font-bold text-ink-900">الخطة الحالية <Unavailable /></p>}
+      ) : <p className="mt-2 font-bold text-ink-900">الخطة <Unavailable /></p>}
       <p className="mt-2 text-xs font-bold text-ink-800">{footer}</p>
     </div>
   )
 }
 
-function Row({ label, value, total = false }) {
-  return (
-    <div className={`flex items-center justify-between gap-3 px-4 py-2.5 ${total ? 'bg-ink-50 font-display font-bold text-ink-900' : 'text-ink-700'}`}>
-      <span>{label}</span><span className="font-bold">{value}</span>
-    </div>
-  )
-}
-
 /**
- * «طلب تغيير الخطة» (design 21): pay now, the new plan starts on the server's effective date, the current month
- * finishes on the current plan. `quote` is the server's answer to the request (effective date, amounts; the InstaPay
- * account is platformPayment.js) and is null today, so every figure reads "غير متاح": nothing is prorated or computed here,
- * "first of next month" is never assumed, and the submit stays disabled until the endpoint exists.
+ * «طلب تغيير الخطة» (design 21). Asking costs nothing and changes nothing today: once Droos accepts, the next renewal
+ * invoice is for the new plan, which starts when that invoice is paid. A quote plan is agreed on first.
  */
-export default function PlanChangeRequestModal({ open, onClose, currentPlan = null, targetPlan = null, quote = null }) {
-  const canSubmit = SUBSCRIPTION_CAPABILITIES.canRequestPlanChange
-  const extraLabel = quote?.activeStudents != null && quote?.studentLimit != null
-    ? <>طلاب إضافيين (<span dir="ltr">{quote.activeStudents} نشط من {quote.studentLimit}</span>)</>
-    : 'طلاب إضافيين'
-  const footer = (
-    <>
-      <span className="flex items-center gap-1 text-xs text-ink-500"><Lock size={12} aria-hidden="true" /> {SUBSCRIPTION_CAPABILITIES.reason}</span>
-      <div className="ms-auto flex flex-wrap gap-2">
-        <button type="button" className="btn-ghost" onClick={onClose}>إلغاء</button>
-        <button type="button" disabled={!canSubmit} aria-disabled={!canSubmit} title={SUBSCRIPTION_CAPABILITIES.reason} className="btn-primary disabled:cursor-not-allowed">
-          <Send size={16} aria-hidden="true" /> ادفع وجدول التغيير
-        </button>
-      </div>
-    </>
-  )
+export default function PlanChangeRequestModal({ currentPlan = null, targetPlan, periodEnd = null, onClose, onSent }) {
+  const [note, setNote] = useState('')
+  const send = useAction(() => api.post('/me/platform-subscription/plan-change-requests', { targetPlanKey: targetPlan.key, note: note.trim() || null }), { onSuccess: onSent })
   return (
-    <Modal open={open} onClose={onClose} wide icon={ArrowUpDown} footer={footer} title={<>تغيير الخطة إلى <span dir="ltr">{targetPlan?.name}</span></>}>
-      <div className="space-y-4 text-sm leading-7 text-ink-600">
-        <p>
-          ادفع دلوقتي، والخطة الجديدة <b className="text-ink-900">تتفعل لوحدها في تاريخ السريان</b>.
-          الشهر الحالي بيكمل على خطتك الحالية من غير أي فرق في السعر.
-        </p>
+    <Modal open onClose={onClose} dismissable={!send.pending} wide icon={ArrowUpDown} title={<>تغيير الخطة لـ <bdi>{targetPlan.name}</bdi></>}
+      footer={(
+        <>
+          <PendingButton type="button" pending={send.pending} icon={Send} onClick={() => send.run()}>ابعت الطلب</PendingButton>
+          <button type="button" className="btn-ghost" disabled={send.pending} onClick={onClose}>رجوع</button>
+        </>
+      )}>
+      <div className="space-y-4 text-sm leading-7 text-ink-700">
+        <p>مش هتدفع حاجة دلوقتي. {targetPlan.custom ? 'فريق دروس هيكلمك يتفق معاك على السعر والحدود،' : 'فريق دروس هيراجع طلبك،'} والخطة الجديدة هتبدأ مع التجديد الجاي بعد ما يتأكد دفع فاتورته.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <PlanCard plan={currentPlan} tag="الحالية" footer={<>لحد {date(quote?.currentPeriodEnd)}</>} />
-          <PlanCard plan={targetPlan} tag="الجديدة" highlight footer={<>تبدأ لوحدها {date(quote?.effectiveDate)}</>} />
+          <PlanCard plan={currentPlan} tag="الحالية" footer={periodEnd && <>مدفوعة لحد {fmtDate(periodEnd)}</>} />
+          <PlanCard plan={targetPlan} tag="الجديدة" highlight footer="تبدأ مع التجديد الجاي" />
         </div>
-        <div className="divide-y divide-ink-200 overflow-hidden rounded-xl border border-ink-200">
-          <Row label={<>رسوم <span dir="ltr">{targetPlan?.name}</span> للفترة الجاية</>} value={money(quote?.baseAmount)} />
-          <Row label={extraLabel} value={money(quote?.extraStudentsCharge)} />
-          <Row label="المطلوب دفعه دلوقتي" value={money(quote?.amountDue)} total />
-        </div>
-        <p className="text-xs text-ink-500">المبلغ النهائي وتاريخ السريان هيظهروا في الفاتورة.</p>
-
-        <div className="rounded-xl border border-grape-200 bg-grape-50 p-4">
-          <h4 className="flex items-center gap-2 font-display font-bold text-ink-900"><Smartphone size={18} className="text-grape-600" aria-hidden="true" /> الدفع عبر <span dir="ltr">InstaPay</span></h4>
-          <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-ink-600">
-            <ShieldCheck size={16} className="mt-1 shrink-0 text-emerald-600" aria-hidden="true" />
-            <span>حوّل المبلغ على حساب InstaPay الخاص بدروس: <InstapayAccount /></span>
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <LockedInput id="plan-change-reference" label={<>رقم عملية <span dir="ltr">InstaPay</span></>} />
-          <LockedInput id="plan-change-amount" label="المبلغ المحوّل (ج.م)" />
-        </div>
-        <ReceiptUploadField id="plan-change-receipt" />
-        <p className="rounded-xl bg-ink-50 px-4 py-3 text-xs leading-6 text-ink-700">
-          بعد ما الأدمن يأكد الدفع، الخطة بتتغير لوحدها في تاريخ السريان. لو الدفع اترفض خطتك بتفضل زي ما هي.
-        </p>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
-          حالات الطلب:
-          {Object.entries(PLAN_CHANGE_STATES).map(([key, s]) => <StatusChip key={key} tone={s.tone}>{s.label}</StatusChip>)}
-        </div>
+        <Field label="ملاحظة لفريق دروس (اختياري)">
+          {(p) => <textarea {...p} className="input" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />}
+        </Field>
+        <Notice tone="danger">{send.error}</Notice>
       </div>
     </Modal>
   )

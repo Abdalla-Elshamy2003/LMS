@@ -5,14 +5,19 @@
  */
 
 export const UNAVAILABLE = 'غير متاح'
-export const BACKEND_PENDING_NOTE = 'لسه مش متاح على المنصة'
 
 const known = (map) => (code) => map[code] || { label: code || UNAVAILABLE, tone: 'neutral' }
 
-export const applicationStatus = known({ SUBMITTED: { label: 'تم التقديم', tone: 'brand' } })
+export const APPLICATION_STATUS = {
+  SUBMITTED: { label: 'تم التقديم', tone: 'brand' },
+  PAYMENT_CONFIRMED: { label: 'الدفع اتأكد', tone: 'warning' },
+  APPROVED: { label: 'اتقبل', tone: 'success' },
+  REJECTED: { label: 'اترفض', tone: 'danger' },
+}
+export const applicationStatus = known(APPLICATION_STATUS)
 
 /** The stored invoice state. UNPAID says nothing about whether money has reached Droos. */
-export const invoiceStatus = known({ UNPAID: { label: 'غير مسددة على النظام', tone: 'neutral' } })
+export const invoiceStatus = known({ UNPAID: { label: 'لسه ما اتأكدش دفعها', tone: 'neutral' }, PAID: { label: 'مدفوعة', tone: 'success' } })
 
 /** Whether money for the invoice was verified, kept apart from the decision on the application. */
 export const financialStatus = known({
@@ -23,36 +28,29 @@ export const financialStatus = known({
   NO_PAYMENT_REQUIRED: { label: 'لا يوجد مبلغ مطلوب', tone: 'neutral', note: 'لا يوجد مبلغ مطلوب لهذه الفاتورة.' },
 })
 
-export const EVENT_LABELS = { APPLICATION_SUBMITTED: 'تم استلام الطلب' }
-
-/** Account provisioning steps, in order. The backend reports none of them yet. */
-export const PROVISIONING_STEPS = [
-  { key: 'tenant', label: 'إنشاء الـ tenant والفرع' },
-  { key: 'account', label: 'إنشاء حساب المالك' },
-  { key: 'subscription', label: 'تفعيل الاشتراك' },
-]
-
-/**
- * What the admin can do with an application. Approve and reject stay unavailable until the backend exposes them;
- * the server must then restrict both to SUPER_ADMIN (BRANCH_ADMIN also sees this page and must only read).
- */
-export const REVIEW_CAPABILITIES = {
-  canApprove: false,
-  canReject: false,
-  reason: `الاعتماد والرفض ${BACKEND_PENDING_NOTE}، وهيكون لمدير المنصة بس.`,
+export const EVENT_LABELS = {
+  APPLICATION_SUBMITTED: 'تم استلام الطلب',
+  PAYMENT_CONFIRMED: 'اتأكد وصول الدفع',
+  APPLICATION_APPROVED: 'الطلب اتقبل والحساب اتفتح',
+  APPLICATION_REJECTED: 'الطلب اترفض',
 }
 
-/**
- * Payment verification (confirm the money arrived / reject the receipt). The review dialog can be opened to read the
- * evidence, but both actions stay unavailable until the backend exposes them, restricted to SUPER_ADMIN.
- */
-export const PAYMENT_REVIEW_CAPABILITIES = {
-  canConfirm: false,
-  canRejectReceipt: false,
-  reason: `تأكيد الدفع ورفض الإيصال ${BACKEND_PENDING_NOTE}، وهيكون لمدير المنصة بس.`,
+/** What the server will still accept for an application in this state: money first, then the account. */
+export const canConfirmPayment = (status) => status === 'SUBMITTED'
+export const canApprove = (status) => status === 'PAYMENT_CONFIRMED'
+export const canReject = (status) => status === 'SUBMITTED' || status === 'PAYMENT_CONFIRMED'
+
+/** The new owner's sign-in, checked as the server checks it. A teacher also gets a page address; a center has none. */
+export function accountProblems({ username, password, slug }, accountType) {
+  const problems = {}
+  if (!/^[a-z0-9][a-z0-9._-]{2,49}$/i.test(String(username || '').trim())) problems.username = '٣ حروف أو أكتر: إنجليزي وأرقام ونقطة وشرطة بس.'
+  const p = String(password || '')
+  if (p.length < 10 || p.length > 72 || !/\p{L}/u.test(p) || !/\d/.test(p)) problems.password = '١٠ أحرف على الأقل، فيها حروف وأرقام.'
+  if (accountType === 'TEACHER' && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(slug || '').trim())) problems.slug = 'حروف إنجليزي صغيرة وأرقام وشرطة، زي mr-ahmed.'
+  return problems
 }
 
-/** Rejection reasons, keyed by the backend reason codes in BACKEND_REQUIREMENTS.md. OTHER needs a customer message. */
+/** Rejection reasons, keyed by the backend reason codes. OTHER needs a customer message. */
 export const REJECT_REASONS = [
   { code: 'AMOUNT_MISMATCH', label: 'الإيصال لا يطابق المبلغ المطلوب', short: 'المبلغ غير مطابق' },
   { code: 'TRANSFER_NOT_RECEIVED', label: 'لم يصل التحويل', short: 'لم يصل التحويل' },
@@ -74,7 +72,7 @@ export function rejectFormComplete(code, message) {
  * Where the admin list stands: its filters and the cursors walked so far (the first page has none). A cursor only
  * fits the filters it was issued for, so changing a filter always starts again from the first page.
  */
-export const FIRST_PAGE = { q: '', accountType: '', cursors: [null] }
+export const FIRST_PAGE = { q: '', accountType: '', status: '', cursors: [null] }
 export const withFilter = (view, patch) => ({ ...view, ...patch, cursors: [null] })
 export const nextPage = (view, cursor) => (cursor ? { ...view, cursors: [...view.cursors, cursor] } : view)
 export const previousPage = (view) => (view.cursors.length > 1 ? { ...view, cursors: view.cursors.slice(0, -1) } : view)
@@ -83,11 +81,12 @@ export const previousPage = (view) => (view.cursors.length > 1 ? { ...view, curs
 export const SEARCH_MIN = 2
 export const SEARCH_MAX = 100
 
-export function listParams({ q, accountType, cursors }) {
+export function listParams({ q, accountType, status, cursors }) {
   const search = q.trim().slice(0, SEARCH_MAX)
   const params = {}
   if (search.length >= SEARCH_MIN) params.q = search
   if (accountType) params.accountType = accountType
+  if (status) params.status = status
   if (cursors.at(-1)) params.cursor = cursors.at(-1)
   return params
 }

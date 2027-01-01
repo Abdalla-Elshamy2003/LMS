@@ -47,6 +47,13 @@ public class PaymentController {
         return service.recordPayment(actor, req);
     }
 
+    /** Cancels a payment recorded by mistake. Recording is the desk's work; taking one back is a manager's. */
+    @PostMapping("/{id}/void")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN')")
+    public InvoiceDetail voidPayment(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @RequestBody VoidPaymentRequest req) {
+        return service.voidPayment(actor, id, req);
+    }
+
     @PostMapping("/run-reminders")
     public ReminderRun runReminders() {
         return service.runReminders();

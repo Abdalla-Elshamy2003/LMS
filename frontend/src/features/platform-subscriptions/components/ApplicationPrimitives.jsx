@@ -1,5 +1,5 @@
 import { Tag } from '../../../components/ui'
-import { BACKEND_PENDING_NOTE, UNAVAILABLE } from '../applications'
+import { UNAVAILABLE } from '../applications'
 
 /**
  * The feature's status tones, drawn as the theme's Tag so every chip on the dashboard speaks one colour language.
@@ -11,19 +11,9 @@ export function StatusChip({ tone = 'ink', icon, children, className = '' }) {
   return <Tag tone={TAG_TONE[tone] || 'neutral'} icon={icon} className={className}>{children}</Tag>
 }
 
-/** A value the backend does not provide yet. Always this word, never a dash that could read as "none". */
+/** A value the server did not send. Always this word, never a dash that could read as "none". */
 export function Unavailable({ note }) {
   return <span className="font-semibold text-ink-500" title={note || UNAVAILABLE}>{UNAVAILABLE}</span>
-}
-
-/** A disabled input: nothing can be typed or submitted until the endpoint behind it exists. */
-export function LockedInput({ id, label }) {
-  return (
-    <div>
-      <label className="label" htmlFor={id}>{label}</label>
-      <input id={id} className="input cursor-not-allowed bg-ink-50" dir="ltr" disabled placeholder={UNAVAILABLE} title={BACKEND_PENDING_NOTE} />
-    </div>
-  )
 }
 
 /**

@@ -2,10 +2,9 @@
 import { INVOICE_STATES, SUBSCRIPTION_STATUS } from './subscription.js'
 
 /**
- * Super Admin «اشتراكات المنصة»: every teacher's and center's platform rental. No admin endpoint exists yet
- * (see PLATFORM_ADMIN_REQUIREMENTS.md), so the tab receives null for both the list and the summary and shows
- * "غير متاح". Every helper here returns null for missing data, never 0: an empty platform and an unknown one
- * must look different. Totals and the plan distribution come from the server's summary, not from a list page.
+ * Super Admin «اشتراكات المنصة»: every teacher's and center's platform rental. Every helper here returns null for
+ * missing data, never 0: an empty platform and an unknown one must look different. Totals and the plan distribution
+ * come from the server's summary, not from a list page.
  */
 
 export const OWNER_TYPES = {
@@ -14,23 +13,15 @@ export const OWNER_TYPES = {
 }
 export const ownerType = (key) => OWNER_TYPES[key] || null
 
-/** Admin actions stay off until the backend exposes them, restricted to SUPER_ADMIN on the server. */
-export const ADMIN_SUBSCRIPTION_CAPABILITIES = {
-  canRecordRenewal: false,
-  canChangePlan: false,
-  canPause: false,
-  reason: 'إدارة الاشتراكات لسه مش متاحة على المنصة، وهتكون لمدير المنصة بس.',
-}
-
 /** Statuses and payment states that put a subscription on the "needs attention" list. */
 const ATTENTION_STATUSES = ['EXPIRING_SOON', 'GRACE', 'EXPIRED', 'SUSPENDED']
 const ATTENTION_PAYMENTS = ['PENDING_REVIEW', 'REJECTED']
 
 export const DEFAULT_ADMIN_FILTERS = { q: '', status: '', plan: '', ownerType: '', payment: '' }
 
-/** Filter options built from the published catalogue and the proposed enums, so nothing is listed twice. */
+/** Filter options built from the published catalogue and the status maps, so nothing is listed twice. */
 export const filterOptions = (plans) => ({
-  status: Object.entries(SUBSCRIPTION_STATUS).filter(([k]) => k !== 'NONE').map(([value, s]) => ({ value, label: s.label })),
+  status: Object.entries(SUBSCRIPTION_STATUS).filter(([k]) => !['NONE', 'LEGACY', 'PENDING_ACTIVATION'].includes(k)).map(([value, s]) => ({ value, label: s.label })),
   plan: plans.map((p) => ({ value: p.key, label: p.name })),
   ownerType: Object.values(OWNER_TYPES).map((o) => ({ value: o.key, label: o.label })),
   payment: Object.entries(INVOICE_STATES).map(([value, s]) => ({ value, label: s.label })),
@@ -57,7 +48,7 @@ export function filterSubscriptions(rows, filters) {
 /** The rows an admin should look at first, in list order; null when the list is unavailable. */
 export function needsAttention(rows) {
   if (!Array.isArray(rows)) return null
-  return rows.filter((r) => ATTENTION_STATUSES.includes(r.status) || ATTENTION_PAYMENTS.includes(r.paymentState))
+  return rows.filter((r) => ATTENTION_STATUSES.includes(r.status) || ATTENTION_PAYMENTS.includes(r.paymentState) || r.planChange?.state === 'PENDING')
 }
 
 const isCount = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0

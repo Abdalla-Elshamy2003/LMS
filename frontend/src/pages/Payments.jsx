@@ -49,6 +49,7 @@ export default function Payments() {
     try { await exportElementToPdf(printRef.current, 'التقرير-المالي.pdf') } finally { setPrinting(false) }
   })
   const created = (invoice) => { setCreating(false); invoices.reload(); setNotice({ tone: 'success', text: `اتعملت فاتورة ${invoice.studentName}.` }); setOpened(invoice) }
+  const voided = (amount) => { invoices.reload(); setNotice({ tone: 'success', text: `اتلغت دفعة ${fmtMoney(amount)}.` }) }
   const paid = (amount) => { invoices.reload(); setNotice({ tone: 'success', text: `اتسجلت دفعة ${fmtMoney(amount)}.` }) }
 
   return (
@@ -92,7 +93,7 @@ export default function Payments() {
         </ConfirmDialog>
       )}
       {creating && <NewInvoiceModal courses={courses.data} onClose={() => setCreating(false)} onSaved={created} />}
-      {opened && <InvoiceDetailModal invoice={opened} onClose={() => setOpened(null)} onPaid={paid} />}
+      {opened && <InvoiceDetailModal invoice={opened} onClose={() => setOpened(null)} onPaid={paid} onVoided={voided} />}
     </div>
   )
 }

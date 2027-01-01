@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  ADMIN_SUBSCRIPTION_CAPABILITIES, filterOptions, filterSubscriptions, needsAttention, ownerType, planDistribution,
+  filterOptions, filterSubscriptions, needsAttention, ownerType, planDistribution,
   summaryValue,
 } from './adminSubscriptions.js'
 import { PLANS } from './plans.fixtures.js'
@@ -13,12 +13,6 @@ const rows = [
   { id: 3, ownerName: 'Test Center C', ownerType: 'CENTER_ADMIN', planKey: 'growth', status: 'ACTIVE', paymentState: 'VERIFIED' },
   { id: 4, ownerName: 'Test Teacher D', ownerType: 'TEACHER', planKey: 'growth', status: 'EXPIRED', paymentState: 'NOT_SUBMITTED' },
 ]
-
-test('admin actions stay disabled until the backend exists', () => {
-  assert.equal(ADMIN_SUBSCRIPTION_CAPABILITIES.canRecordRenewal, false)
-  assert.equal(ADMIN_SUBSCRIPTION_CAPABILITIES.canChangePlan, false)
-  assert.equal(ADMIN_SUBSCRIPTION_CAPABILITIES.canPause, false)
-})
 
 test('an unavailable list stays unavailable: null, never an empty result', () => {
   assert.equal(filterSubscriptions(null, {}), null)
@@ -39,7 +33,8 @@ test('search and filters work over the returned rows', () => {
   assert.deepEqual(ids({ plan: 'enterprise' }), [])
 })
 
-test('needs attention: expiring, expired, grace or suspended, or a payment under review or rejected', () => {
+test('needs attention: expiring, expired, grace or suspended, or a payment or plan change to answer', () => {
+  assert.deepEqual(needsAttention([{ id: 9, status: 'ACTIVE', planChange: { state: 'PENDING' } }, { id: 10, status: 'ACTIVE', planChange: { state: 'SCHEDULED' } }]).map((r) => r.id), [9])
   assert.deepEqual(needsAttention(rows).map((r) => r.id), [1, 2, 4])
 })
 

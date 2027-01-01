@@ -5,13 +5,13 @@ import { Notice, PendingButton } from '../_shared'
 
 const MAX = 300
 
-/** Turning something down with a reason the student will read. Stays open until it went through. */
-export default function ReasonDialog({ title, children, suggestion = '', confirmLabel = 'ارفض وابلّغ الطالب', pending, error, onConfirm, onClose }) {
+/** Turning something down with a reason someone else will read (a student unless `label` says otherwise). Stays open until it went through. */
+export default function ReasonDialog({ title, children, suggestion = '', confirmLabel = 'ارفض وابلّغ الطالب', label = 'السبب (هيوصل للطالب)', missing = 'اكتب السبب عشان الطالب يعرف يعمل إيه', pending, error, onConfirm, onClose }) {
   const [reason, setReason] = useState(suggestion)
   const [problem, setProblem] = useState('')
   const submit = (e) => {
     e.preventDefault()
-    if (!reason.trim()) { setProblem('اكتب السبب عشان الطالب يعرف يعمل إيه'); return }
+    if (!reason.trim()) { setProblem(missing); return }
     onConfirm(reason.trim())
   }
   return (
@@ -24,7 +24,7 @@ export default function ReasonDialog({ title, children, suggestion = '', confirm
       )}>
       <form id="reason-form" onSubmit={submit} className="space-y-3 text-sm leading-relaxed text-ink-700" noValidate>
         {children}
-        <Field label="السبب (هيوصل للطالب)" required error={problem}>
+        <Field label={label} required error={problem}>
           {(p) => <textarea {...p} rows={3} maxLength={MAX} className="input" value={reason} onChange={(e) => { setReason(e.target.value); setProblem('') }} />}
         </Field>
         <Notice tone="danger">{error}</Notice>

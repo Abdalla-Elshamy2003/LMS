@@ -35,10 +35,15 @@ public class PaymentService {
     private final ApplicationEventPublisher events;
     private final com.manarah.course.repo.CourseRepository courses;
     private final com.manarah.notification.repo.NotificationRuleRepository rules;
+    private final com.manarah.audit.AuditService audit;
+    private final jakarta.persistence.EntityManager em;
 
     public PaymentService(InvoiceRepository invoices, InstallmentRepository installments, PaymentRepository payments,
                           StudentRepository students, ApplicationEventPublisher events, com.manarah.course.repo.CourseRepository courses,
-                          com.manarah.notification.repo.NotificationRuleRepository rules) {
+                          com.manarah.notification.repo.NotificationRuleRepository rules, com.manarah.audit.AuditService audit,
+                          jakarta.persistence.EntityManager em) {
+        this.audit = audit;
+        this.em = em;
         this.courses = courses;
         this.rules = rules;
         this.invoices = invoices;
@@ -65,7 +70,7 @@ public class PaymentService {
                 .map(i -> new InstallmentView(i.getId(), i.getSeq(), i.getAmount(), i.getDueDate(), i.getStatus(), i.getPaidAt()))
                 .toList();
         List<PaymentView> pays = payments.findByTenantIdAndInvoiceId(tenantId, invoiceId).stream()
-                .map(p -> new PaymentView(p.getId(), p.getAmount(), p.getMethod(), p.getReference(), p.getPaidAt()))
+                .map(p -> new PaymentView(p.getId(), p.getAmount(), p.getMethod(), p.getReference(), p.getPaidAt(), p.getVoidedAt(), p.getVoidReason()))
                 .toList();
         return new InvoiceDetail(toInvoiceView(inv), insts, pays);
     }
@@ -157,7 +162,7 @@ public class PaymentService {
         // The invoice is held, so a request sent twice (a retry after a dropped connection) arrives here second.
         String reference = req.reference() == null ? "" : req.reference().trim();
         if (payments.findByTenantIdAndInvoiceIdAndPaidAtAfter(tenantId, inv.getId(), Instant.now().minus(SAME_PAYMENT_WITHIN)).stream()
-                .anyMatch(x -> x.getAmount().compareTo(amount) == 0 && x.getMethod().equals(method)
+                .anyMatch(x -> x.getVoidedAt() == null && x.getAmount().compareTo(amount) == 0 && x.getMethod().equals(method)
                         && java.util.Objects.equals(x.getRecordedBy(), actor.getId())
                         && java.util.Objects.equals(x.getInstallmentId(), req.installmentId())
                         && reference.equals(x.getReference() == null ? "" : x.getReference())))
@@ -184,6 +189,49 @@ public class PaymentService {
 
         events.publishEvent(new DomainEvents.PaymentRecorded(tenantId, inv.getStudentId(), inv.getId(), amount));
         return detail(inv.getId());
+    }
+
+    /**
+     * Takes back a payment that was recorded by mistake (wrong student, wrong amount, entered twice). The row stays with
+     * who cancelled it and why; the invoice and its installments go back to what the remaining payments cover. It moves no
+     * money, and it does not close a course: that is a separate decision.
+     */
+    @Transactional
+    public InvoiceDetail voidPayment(UserPrincipal actor, Long paymentId, VoidPaymentRequest req) {
+        Long tenantId = TenantContext.require();
+        String reason = req == null || req.reason() == null ? "" : req.reason().trim();
+        if (reason.length() < 3) throw new BadRequestException("اكتب سبب إلغاء الدفعة");
+        if (reason.length() > 300) throw new BadRequestException("السبب أطول من اللازم");
+        Long invoiceId = payments.findById(paymentId).filter(p -> tenantId.equals(p.getTenantId())).map(Payment::getInvoiceId)
+                .orElseThrow(() -> NotFoundException.of("الدفعة", paymentId));
+        Invoice inv = invoices.lock(tenantId, invoiceId).orElseThrow(() -> NotFoundException.of("الفاتورة", invoiceId));
+        List<Payment> all = payments.findByTenantIdAndInvoiceId(tenantId, invoiceId);
+        all.forEach(em::refresh); // another cancellation may have finished while this one waited for the invoice
+        Payment p = all.stream().filter(x -> x.getId().equals(paymentId)).findFirst().orElseThrow(() -> NotFoundException.of("الدفعة", paymentId));
+        if (p.getVoidedAt() != null) throw new ConflictException("الدفعة دي ملغية قبل كده");
+        p.setVoidedAt(Instant.now());
+        p.setVoidedBy(actor.getId());
+        p.setVoidReason(reason);
+        payments.save(p);
+        inv.setPaidAmount(inv.getPaidAmount().subtract(p.getAmount()).max(BigDecimal.ZERO));
+        inv.setStatus(resolveStatus(inv));
+        invoices.save(inv);
+
+        // Installments are worked out again from the payments that still stand; one that stays paid keeps its date.
+        var named = all.stream().filter(x -> x.getVoidedAt() == null && x.getInstallmentId() != null).map(Payment::getInstallmentId).collect(java.util.stream.Collectors.toSet());
+        var paidBefore = new java.util.HashMap<Long, Instant>();
+        for (Installment i : installments.findByTenantIdAndInvoiceIdOrderBySeq(tenantId, invoiceId)) {
+            if (!"PAID".equals(i.getStatus()) || named.contains(i.getId())) continue;
+            paidBefore.put(i.getId(), i.getPaidAt());
+            i.setStatus("PENDING");
+            i.setPaidAt(null);
+            installments.save(i);
+        }
+        settleInstallments(inv);
+        for (Installment i : installments.findByTenantIdAndInvoiceIdOrderBySeq(tenantId, invoiceId))
+            if ("PAID".equals(i.getStatus()) && paidBefore.get(i.getId()) != null) { i.setPaidAt(paidBefore.get(i.getId())); installments.save(i); }
+        audit.record(actor, "PAYMENT_VOIDED", "Payment", p.getId(), p.getAmount().toPlainString(), reason);
+        return detail(invoiceId);
     }
 
     /** Money not tied to an installment covers them in order: each one is paid once the payments reach it. */

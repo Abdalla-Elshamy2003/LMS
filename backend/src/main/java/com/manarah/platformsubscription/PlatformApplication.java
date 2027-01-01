@@ -11,6 +11,9 @@ import java.time.Instant;
 @Getter @Setter
 public class PlatformApplication {
     public static final String SUBMITTED = "SUBMITTED";
+    public static final String PAYMENT_CONFIRMED = "PAYMENT_CONFIRMED";
+    public static final String APPROVED = "APPROVED";
+    public static final String REJECTED = "REJECTED";
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -49,4 +52,9 @@ public class PlatformApplication {
     private String status = SUBMITTED;
     @Column(nullable = false)
     private Instant submittedAt;
+    /** Written by the review ({@code PlatformApplicationReviewService}); read here so the applicant can see the outcome. */
+    @Column(insertable = false, updatable = false)
+    private String rejectReason;
+    @Column(columnDefinition = "TEXT", insertable = false, updatable = false)
+    private String rejectMessage;
 }

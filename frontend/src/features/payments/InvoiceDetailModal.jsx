@@ -1,29 +1,36 @@
 import { useState } from 'react'
-import { HandCoins, Receipt } from 'lucide-react'
+import { HandCoins, Receipt, Undo2 } from 'lucide-react'
 import api from '../../lib/api'
+import { useAuth } from '../../lib/auth'
 import { useAction, useResource } from '../../hooks/useResource'
 import { Field, Modal, Resource, SkeletonList, Tag } from '../../components/ui'
 import { fmtDate, fmtNum } from '../../lib/format'
 import { Money, Notice, PendingButton, StatusTag } from '../_shared'
+import ReasonDialog from './ReasonDialog'
 import { paymentProblem } from './invoiceDraft'
 
 const METHODS = [['CASH', 'كاش'], ['TRANSFER', 'تحويل بنكي'], ['WALLET', 'محفظة أو إنستاباي'], ['CARD', 'كارت']]
 const METHOD_LABEL = Object.fromEntries(METHODS)
+/** Recording a payment is the desk's work; the server lets only these take one back. */
+const CAN_VOID = ['SUPER_ADMIN', 'BRANCH_ADMIN']
 const INSTALLMENT = { PAID: ['اتدفع', 'success'], OVERDUE: ['متأخر', 'danger'], PENDING: ['مستني', 'warning'] }
 
 /** One invoice: its installments and payments so far, and taking a new payment on it. */
-export default function InvoiceDetailModal({ invoice, onClose, onPaid }) {
+export default function InvoiceDetailModal({ invoice, onClose, onPaid, onVoided }) {
   const detail = useResource(`/payments/invoices/${invoice.id}`)
   return (
     <Modal open onClose={onClose} title={`فاتورة ${invoice.studentName}`} description={invoice.title} icon={Receipt} wide>
       <Resource resource={detail} skeleton={<SkeletonList rows={3} className="h-14" />}>
-        {(d) => <Detail detail={d} onPaid={async (amount) => { await detail.reload(); onPaid(amount) }} />}
+        {(d) => <Detail detail={d} onPaid={async (amount) => { await detail.reload(); onPaid(amount) }} onVoided={async (amount) => { await detail.reload(); onVoided(amount) }} />}
       </Resource>
     </Modal>
   )
 }
 
-function Detail({ detail: { invoice, installments, payments }, onPaid }) {
+function Detail({ detail: { invoice, installments, payments }, onPaid, onVoided }) {
+  const canVoid = CAN_VOID.includes(useAuth().user?.role)
+  const [voiding, setVoiding] = useState(null)
+  const cancel = useAction((reason) => api.post(`/payments/${voiding.id}/void`, { reason }), { onSuccess: () => { setVoiding(null); return onVoided(voiding.amount) } })
   return (
     <div className="space-y-6">
       <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
@@ -48,10 +55,26 @@ function Detail({ detail: { invoice, installments, payments }, onPaid }) {
         <h3 className="mb-2 font-display font-bold text-ink-900">الدفعات</h3>
         {payments.length === 0 ? <p className="text-sm text-ink-600">لسه مفيش دفعات على الفاتورة دي.</p> : (
           <ul className="divide-y divide-ink-100 text-sm">
-            {payments.map((p) => <li key={p.id} className="flex flex-wrap gap-3 py-2"><Money value={p.amount} className="font-semibold" /><span>{METHOD_LABEL[p.method] || p.method}</span>{p.reference && <bdi dir="ltr" className="text-ink-600">{p.reference}</bdi>}<span className="ms-auto text-ink-600">{fmtDate(p.paidAt)}</span></li>)}
+            {payments.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-3 py-2">
+                <Money value={p.amount} className={`font-semibold ${p.voidedAt ? 'text-ink-500 line-through' : ''}`} />
+                <span>{METHOD_LABEL[p.method] || p.method}</span>
+                {p.reference && <bdi dir="ltr" className="text-ink-600">{p.reference}</bdi>}
+                {p.voidedAt && <Tag tone="danger">ملغية</Tag>}
+                <span className="ms-auto text-ink-600">{fmtDate(p.paidAt)}</span>
+                {canVoid && !p.voidedAt && <button type="button" className="btn-ghost btn-sm text-rose-700" onClick={() => { cancel.clearError(); setVoiding(p) }}><Undo2 size={14} aria-hidden="true" /> الغي الدفعة</button>}
+                {p.voidedAt && <p className="w-full text-xs text-ink-600">اتلغت {fmtDate(p.voidedAt)}: {p.voidReason}</p>}
+              </li>
+            ))}
           </ul>
         )}
       </section>
+      {voiding && (
+        <ReasonDialog title="تلغي الدفعة دي؟" label="السبب (بيتسجل في سجل التدقيق)" missing="اكتب سبب الإلغاء" confirmLabel="الغي الدفعة" pending={cancel.pending} error={cancel.error}
+          onConfirm={cancel.run} onClose={() => setVoiding(null)}>
+          <p><Money value={voiding.amount} className="font-bold" /> هترجع متبقية على الطالب. استخدمها لو الدفعة اتسجلت غلط. الدفعة هتفضل ظاهرة وعليها «ملغية».</p>
+        </ReasonDialog>
+      )}
     </div>
   )
 }

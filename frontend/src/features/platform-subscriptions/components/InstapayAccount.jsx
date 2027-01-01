@@ -1,11 +1,8 @@
 import { ExternalLink } from 'lucide-react'
 import { PLATFORM_INSTAPAY } from '../platformPayment'
-import { SUBSCRIPTION_CAPABILITIES } from '../subscription'
 
-/** The platform's InstaPay address as a copyable chip and its payment link, opened in a new tab. Hidden while the server
- *  cannot record a renewal or a plan change, so nobody sends money that nothing will match to their subscription. */
+/** The platform's InstaPay address as a copyable chip and its payment link, opened in a new tab. */
 export default function InstapayAccount({ className = '' }) {
-  if (!SUBSCRIPTION_CAPABILITIES.canRenew && !SUBSCRIPTION_CAPABILITIES.canRequestPlanChange) return <b className={className}>العنوان غير متاح حالياً، ما تحوّلش دلوقتي</b>
   return (
     <span className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
       <bdi dir="ltr" className="select-all rounded-md border border-grape-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-ink-900">{PLATFORM_INSTAPAY.handle}</bdi>

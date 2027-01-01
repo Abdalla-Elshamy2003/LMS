@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Check, FileText, MessageCircle, RotateCw, Smartphone } from 'lucide-react'
+import { AlertTriangle, Check, Clock3, FileText, MessageCircle, RotateCw, Smartphone, X } from 'lucide-react'
 import PageHero from '../components/marketing/PageHero'
 import Pinned from '../components/board/Pinned'
 import { ErrorState, PageLoader, Tag } from '../components/ui'
@@ -10,9 +10,10 @@ import { fmtDate, fmtDateTime } from '../lib/format'
 import MarketingPage from '../features/marketing/MarketingPage'
 import { WHATSAPP_HREF } from '../features/marketing/contactChannels'
 import { fmtPlanMoney } from '../features/platform-subscriptions/plans'
-import { applicationStatus, invoiceStatus } from '../features/platform-subscriptions/applications'
+import { applicationStatus, invoiceStatus, rejectReasonByCode } from '../features/platform-subscriptions/applications'
 import { forgetApplication, readApplication, trackingProblem } from '../features/platform-subscriptions/applicationFlow'
 import { trackingClient } from '../features/platform-subscriptions/applicationsApi'
+import InstapayAccount from '../features/platform-subscriptions/components/InstapayAccount'
 
 function Fact({ label, children }) {
   return <div><dt className="text-xs text-ink-500">{label}</dt><dd className="mt-0.5 font-bold text-ink-900">{children}</dd></div>
@@ -36,15 +37,16 @@ function PanelBody({ resource, children }) {
 
 function Invoice({ invoice }) {
   const status = invoiceStatus(invoice.invoiceStatus)
+  const unpaidLate = invoice.expired && invoice.invoiceStatus === 'UNPAID'
   return (
     <>
       <dl className="grid grid-cols-2 gap-4 text-sm">
         <Fact label="المبلغ"><bdi>{fmtPlanMoney(invoice.amount, invoice.currency)}</bdi></Fact>
-        <Fact label="حالة الفاتورة"><Tag tone={invoice.expired ? 'warning' : status.tone}>{invoice.expired ? 'انتهت صلاحيتها' : status.label}</Tag></Fact>
+        <Fact label="حالة الفاتورة"><Tag tone={unpaidLate ? 'warning' : status.tone}>{unpaidLate ? 'انتهت صلاحيتها' : status.label}</Tag></Fact>
         <Fact label="تاريخ الإصدار">{fmtDate(invoice.issuedAt)}</Fact>
         <Fact label="تاريخ الانتهاء">{fmtDate(invoice.expiresAt)}</Fact>
       </dl>
-      {invoice.expired && (
+      {invoice.expired && invoice.invoiceStatus === 'UNPAID' && (
         <p role="status" className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> صلاحية الفاتورة خلصت. طلبك لسه مسجل؛ تواصل معنا قبل أي تحويل.
         </p>
@@ -53,8 +55,8 @@ function Invoice({ invoice }) {
   )
 }
 
-/** Payment instructions as the server gives them. While it says UNAVAILABLE there is no account to pay and no upload. */
-function Payment({ payment, onRetry }) {
+/** How to pay: the server's own instructions when it has any, otherwise Droos's InstaPay account. An administrator matches the transfer by the application number. */
+function Payment({ payment, invoice, publicRef }) {
   if (payment.availability !== 'UNAVAILABLE' && payment.instructions?.length > 0) {
     return (
       <ul className="space-y-3 text-sm leading-7 text-ink-700">
@@ -63,9 +65,11 @@ function Payment({ payment, onRetry }) {
     )
   }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ink-50 p-4">
-      <p className="text-sm leading-6 text-ink-700"><b className="block text-ink-900">تعليمات الدفع غير متاحة حالياً</b>ما تحوّلش أي مبلغ لحد ما تظهر هنا.</p>
-      <button type="button" onClick={onRetry} className="btn-soft btn-sm"><RotateCw size={14} aria-hidden="true" /> إعادة المحاولة</button>
+    <div className="space-y-3 text-sm leading-7 text-ink-700">
+      <p>حوّل <b><bdi>{fmtPlanMoney(invoice.amount, invoice.currency)}</bdi></b> على حساب دروس على <bdi>InstaPay</bdi>:</p>
+      <InstapayAccount />
+      <p>اكتب رقم الطلب في ملاحظة التحويل عشان نعرف إنه منك: <bdi dir="ltr" className="select-all break-all font-mono font-bold text-ink-900">{publicRef}</bdi></p>
+      <p className="text-ink-600">بعد ما نراجع التحويل هتلاقي الحالة هنا اتغيّرت.</p>
     </div>
   )
 }
@@ -81,6 +85,14 @@ function NoAccess({ title, children }) {
       </div>
     </div>
   )
+}
+
+/** The page's own headline for each state the server reports. */
+const HEADS = {
+  SUBMITTED: { title: 'استلمنا طلبك', icon: Check, tone: 'bg-mint-500' },
+  PAYMENT_CONFIRMED: { title: 'دفعك اتأكد', text: 'فاضل نفتح لك الحساب، وهنتواصل معاك.', icon: Clock3, tone: 'bg-brand-600' },
+  APPROVED: { title: 'حسابك اتفتح', text: 'فريق دروس هيبعتلك اسم المستخدم وكلمة المرور.', icon: Check, tone: 'bg-mint-500' },
+  REJECTED: { title: 'الطلب اترفض', icon: X, tone: 'bg-rose-600' },
 }
 
 function Tracking({ saved, onForget }) {
@@ -100,20 +112,29 @@ function Tracking({ saved, onForget }) {
   }
   const a = application.data
   const status = applicationStatus(a.applicationStatus)
+  const head = HEADS[a.applicationStatus] || HEADS.SUBMITTED
+  const toPay = a.applicationStatus === 'SUBMITTED' && invoice.data?.invoiceStatus === 'UNPAID' && !invoice.data.expired
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-mint-500 text-white"><Check size={24} aria-hidden="true" /></span>
+          <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-white ${head.tone}`}><head.icon size={24} aria-hidden="true" /></span>
           <div>
-            <h2 className="font-display text-2xl font-extrabold text-ink-900">استلمنا طلبك</h2>
-            <p className="text-sm text-ink-600">وصلنا {fmtDateTime(a.submittedAt)}</p>
+            <h2 className="font-display text-2xl font-extrabold text-ink-900">{head.title}</h2>
+            <p className="text-sm text-ink-600">{head.text || `وصلنا ${fmtDateTime(a.submittedAt)}`}</p>
           </div>
         </div>
         <button type="button" onClick={refresh} disabled={all.some((r) => r.loading)} className="btn-soft btn-sm"><RotateCw size={14} aria-hidden="true" /> تحديث الحالة</button>
       </div>
       {application.error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700">{trackingProblem(application.status).message} البيانات المعروضة من آخر تحديث.</p>}
 
+      {a.applicationStatus === 'REJECTED' && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-900">
+          <b className="block">{rejectReasonByCode(a.rejectionReason)?.label || 'الطلب اترفض'}</b>
+          {a.rejectionMessage && <p className="whitespace-pre-wrap break-words">{a.rejectionMessage}</p>}
+          <a href={WHATSAPP_HREF} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-bold underline underline-offset-4"><MessageCircle size={14} aria-hidden="true" /> كلّمنا على واتساب</a>
+        </div>
+      )}
       <dl className="grid gap-4 rounded-2xl bg-ink-50 p-5 text-sm sm:grid-cols-2">
         <div className="sm:col-span-2"><Fact label="رقم الطلب"><bdi dir="ltr" className="select-all break-all font-mono">{a.publicRef}</bdi></Fact></div>
         <Fact label="الخطة"><bdi>{a.plan?.name}</bdi></Fact>
@@ -121,9 +142,9 @@ function Tracking({ saved, onForget }) {
       </dl>
 
       <Panel icon={FileText} title="الفاتورة"><PanelBody resource={invoice}>{(data) => <Invoice invoice={data} />}</PanelBody></Panel>
-      <Panel icon={Smartphone} title="الدفع"><PanelBody resource={payment}>{(data) => <Payment payment={data} onRetry={payment.reload} />}</PanelBody></Panel>
+      {toPay && <Panel icon={Smartphone} title="الدفع"><PanelBody resource={payment}>{(data) => <Payment payment={data} invoice={invoice.data} publicRef={a.publicRef} />}</PanelBody></Panel>}
 
-      <p className="text-xs leading-6 text-ink-500">مفيش حساب بيتفعّل قبل مراجعة الدفع. احتفظ برقم الطلب. تقدر ترجع للصفحة دي من نفس الجهاز والمتصفح في أي وقت.{' '}
+      <p className="text-xs leading-6 text-ink-500">احتفظ برقم الطلب. تقدر ترجع للصفحة دي من نفس الجهاز والمتصفح في أي وقت.{' '}
         <button type="button" onClick={onForget} className="font-semibold text-brand-700 underline underline-offset-2">إزالة الطلب من الجهاز ده</button> لو الجهاز مش بتاعك.</p>
     </div>
   )

@@ -1,6 +1,8 @@
 # Platform subscription applications: backend requirements
 
-For: Hashem (backend). Status: requirements only. No frontend code calls any endpoint below yet.
+For: Hashem (backend). Status: **done, kept for history**. Applications, invoices, subscriptions and settlements are served by
+`backend/src/main/java/com/manarah/platformsubscription/` (migration V61) and the screens use them. Where this text and the code
+differ, the code is right. Receipt images are the one part that is not offered in the UI.
 
 The Super Admin review UI now lives inside the existing `/app/leads` page (details at `/app/leads?application=<id>`).
 Today it reads only `GET /api/leads`. Everything subscription-specific is shown as "غير متاح" until these endpoints exist.

@@ -3,12 +3,14 @@ import { ChevronLeft, ChevronRight, Eye } from 'lucide-react'
 import { Tag } from '../../../components/ui'
 import { useResource } from '../../../hooks/useResource'
 import { fmtDate, fmtDateTime, fmtNum } from '../../../lib/format'
-import { DataTable, FilterBar, FilterChips, Ltr, useDebounced } from '../../_shared'
+import { DataTable, FilterBar, FilterChips, FilterSelect, Ltr, useDebounced } from '../../_shared'
 import { APPLICANT_TYPES, applicantType } from '../applicationFlow'
 import { fmtPlanMoney } from '../plans'
-import { FIRST_PAGE, SEARCH_MIN, adminReadError, applicationStatus, invoiceStatus, listParams, nextPage, previousPage, withFilter } from '../applications'
+import { APPLICATION_STATUS, FIRST_PAGE, SEARCH_MIN, adminReadError, applicationStatus, invoiceStatus, listParams, nextPage, previousPage, withFilter } from '../applications'
 
 const TYPE_OPTIONS = [{ value: '', label: 'الكل' }, ...APPLICANT_TYPES.map((t) => ({ value: t.key, label: t.label }))]
+
+const STATUS_OPTIONS = [{ value: '', label: 'كل الحالات' }, ...Object.entries(APPLICATION_STATUS).map(([value, s]) => ({ value, label: s.label }))]
 
 const columns = (onOpen) => [
   {
@@ -26,8 +28,8 @@ const columns = (onOpen) => [
     key: 'invoice', header: 'الفاتورة',
     cell: (a) => (
       <span className="flex flex-col items-start gap-1 text-xs">
-        {a.invoiceExpired ? <Tag tone="warning">منتهية الصلاحية</Tag> : <Tag tone={invoiceStatus(a.invoiceStatus).tone}>{invoiceStatus(a.invoiceStatus).label}</Tag>}
-        <span className="text-ink-500">{a.invoiceExpired ? 'انتهت' : 'تنتهي'} {fmtDate(a.invoiceExpiresAt)}</span>
+        {a.invoiceExpired && a.invoiceStatus === 'UNPAID' ? <Tag tone="warning">منتهية الصلاحية</Tag> : <Tag tone={invoiceStatus(a.invoiceStatus).tone}>{invoiceStatus(a.invoiceStatus).label}</Tag>}
+        {a.invoiceStatus === 'UNPAID' && <span className="text-ink-500">{a.invoiceExpired ? 'انتهت' : 'تنتهي'} {fmtDate(a.invoiceExpiresAt)}</span>}
       </span>
     ),
   },
@@ -51,18 +53,19 @@ export default function PlatformApplicationsList({ onOpen }) {
   const cols = useMemo(() => columns(onOpen), [onOpen])
 
   const page = view.cursors.length
-  const filtered = Boolean(view.q || view.accountType)
+  const filtered = Boolean(view.q || view.accountType || view.status)
   const clear = () => { setTyped(''); setView(FIRST_PAGE) }
   return (
     <div className="space-y-4">
       <FilterBar search={{ value: typed, onChange: setTyped, label: 'ابحث في طلبات الاشتراك', placeholder: 'ابحث بالاسم أو البريد أو رقم الطلب' }} active={filtered} onClear={clear}>
         <FilterChips label="نوع الحساب" value={view.accountType} onChange={(accountType) => setView((v) => withFilter(v, { accountType }))} options={TYPE_OPTIONS} />
+        <FilterSelect label="حالة الطلب" value={view.status} onChange={(status) => setView((v) => withFilter(v, { status }))} options={STATUS_OPTIONS} />
       </FilterBar>
       {typed.trim().length > 0 && typed.trim().length < SEARCH_MIN && <p className="text-xs text-ink-500" role="status">اكتب حرفين على الأقل للبحث.</p>}
       {/* A failed refresh must not leave the previous filter's rows on screen as if they matched. */}
       <DataTable caption="طلبات اشتراك المنصة" columns={cols} rows={error ? [] : data?.items} loading={loading} error={error && adminReadError(status)} onRetry={reload}
         minWidth="min-w-[900px]" topic={filtered ? 'search' : 'messages'}
-        empty={filtered ? { title: 'لا توجد طلبات مطابقة', hint: 'جرّب بحث أو نوع حساب تاني.' } : { title: 'لا توجد طلبات اشتراك بعد', hint: 'أي طلب يتبعت من صفحة التواصل هيظهر هنا.' }} />
+        empty={filtered ? { title: 'لا توجد طلبات مطابقة', hint: 'جرّب بحث أو فلتر تاني.' } : { title: 'لا توجد طلبات اشتراك بعد', hint: 'أي طلب يتبعت من صفحة التواصل هيظهر هنا.' }} />
       {(page > 1 || data?.nextCursor) && !error && (
         <nav aria-label="صفحات طلبات الاشتراك" className="flex items-center justify-end gap-2">
           <button type="button" className="btn-ghost" disabled={page === 1 || loading} onClick={() => setView(previousPage)}><ChevronRight size={18} aria-hidden="true" /> السابقة</button>

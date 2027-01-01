@@ -1,6 +1,6 @@
-import { Search, SearchX, ServerOff, X } from 'lucide-react'
+import { Search, SearchX, X } from 'lucide-react'
 import { EmptyState } from '../../../components/ui'
-import { fmtDate } from '../../../lib/format'
+import { fmtDate, fmtNum } from '../../../lib/format'
 import { findPlan } from '../plans'
 import { UNAVAILABLE } from '../applications'
 import { DEFAULT_ADMIN_FILTERS, filterOptions, ownerType } from '../adminSubscriptions'
@@ -17,24 +17,20 @@ const SELECTS = [
 
 const HEADERS = ['العميل', 'الخطة', 'الحالة', 'التجديد القادم', 'مدرسين', 'طلاب', 'الدفع']
 
-/** "used / limit" from a server usage pair, or the unavailable word. */
-export function UsagePair({ pair }) {
-  const ok = typeof pair?.used === 'number' && typeof pair?.limit === 'number'
-  return ok ? <span dir="ltr">{pair.used} / {pair.limit}</span> : <Unavailable />
+/** "used of limit" from a server usage pair (a null limit is a plan without one), in red once it is over. */
+export function UsagePair({ pair, format = fmtNum }) {
+  if (typeof pair?.used !== 'number') return <Unavailable />
+  return <span className={pair.limit != null && pair.used > pair.limit ? 'font-bold text-rose-700' : ''}>{format(pair.used)} من {pair.limit == null ? 'غير حد' : format(pair.limit)}</span>
 }
 
 /** The latest payment state in dense admin cells; kept as a named export for the panel and the overview. */
 export const PaymentChip = ({ state }) => <InvoiceStateBadge state={state} fallback="text" />
 
 /**
- * Search, filters and the subscriptions table. `allRows` is the server's list (null = unavailable, which disables
- * the toolbar); `rows` is the filtered view. Selecting a row only opens it in the side panel.
- * The filter row follows the shared FilterBar layout, and the table the DataTable look; both stay hand-built here
- * because the controls must be disabled while the list is unavailable and rows are selectable (with the selected
- * row highlighted), which those components do not offer.
+ * Search, filters and the subscriptions table. `allRows` is the server's list and `rows` the filtered view. Selecting
+ * a row opens it in the side panel. Hand-built rather than DataTable because rows are selectable and stay highlighted.
  */
 export default function AdminSubscriptionsTable({ allRows, rows, filters, onFilters, selectedId, onSelect, plans = [] }) {
-  const unavailable = !Array.isArray(allRows)
   const options = filterOptions(plans)
   const set = (key) => (e) => onFilters({ ...filters, [key]: e.target.value })
   const filtered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_ADMIN_FILTERS)
@@ -44,24 +40,22 @@ export default function AdminSubscriptionsTable({ allRows, rows, filters, onFilt
         <label className="relative min-w-[200px] flex-1 sm:max-w-sm">
           <span className="sr-only">ابحث باسم العميل</span>
           <Search size={18} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-ink-400" aria-hidden="true" />
-          <input type="search" className="input ps-11" placeholder="ابحث باسم العميل" value={filters.q} onChange={set('q')} disabled={unavailable} />
+          <input type="search" className="input ps-11" placeholder="ابحث باسم العميل" value={filters.q} onChange={set('q')} />
         </label>
         {SELECTS.map(([key, all]) => (
-          <select key={key} aria-label={all} className="input w-auto min-w-[140px]" value={filters[key]} onChange={set(key)} disabled={unavailable}>
+          <select key={key} aria-label={all} className="input w-auto min-w-[140px]" value={filters[key]} onChange={set(key)}>
             <option value="">{all}</option>
             {options[key].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         ))}
-        {!unavailable && filtered && (
+        {filtered && (
           <button type="button" className="btn-ghost btn-sm ms-auto" onClick={() => onFilters(DEFAULT_ADMIN_FILTERS)}><X size={14} aria-hidden="true" />مسح الفلاتر</button>
         )}
       </div>
 
       <div className="card overflow-hidden">
-        {unavailable ? (
-          <EmptyState icon={ServerOff} title={`قائمة الاشتراكات ${UNAVAILABLE}`} hint="اشتراكات المدرسين والسناتر هتظهر هنا أول ما تتفعّل." />
-        ) : allRows.length === 0 ? (
-          <EmptyState icon={SearchX} title="لا توجد اشتراكات بعد" />
+        {allRows.length === 0 ? (
+          <EmptyState icon={SearchX} title="لسه مفيش اشتراكات" hint="اقبل طلب اشتراك، أو ابدأ اشتراك لحساب موجود من فوق." />
         ) : rows.length === 0 ? (
           <EmptyState icon={SearchX} title="لا توجد نتائج مطابقة" hint="جرّب تغيير البحث أو الفلاتر." />
         ) : (

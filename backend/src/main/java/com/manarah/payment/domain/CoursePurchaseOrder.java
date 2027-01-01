@@ -26,6 +26,7 @@ public class CoursePurchaseOrder extends BaseEntity {
     @Column(name="checkout_url") private String checkoutUrl;
     /** When that page stops taking the payment. */
     @Column(name="checkout_expires_at") private Instant checkoutExpiresAt;
+    @Column(name="refunded_at") private Instant refundedAt;
     /** The gateway's own number for this order: the only order reference its callback signs. */
     @Column(name="gateway_order_id") private String gatewayOrderId;
 }

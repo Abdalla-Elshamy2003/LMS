@@ -49,7 +49,7 @@ test('locking the action menu disables every action and appends the note; unlock
 })
 
 test('plan-change states and the pending change come from the server only', () => {
-  assert.deepEqual(Object.keys(PLAN_CHANGE_STATES), ['PENDING', 'SCHEDULED', 'APPROVED', 'REJECTED'])
+  assert.deepEqual(Object.keys(PLAN_CHANGE_STATES), ['PENDING', 'SCHEDULED', 'APPROVED', 'REJECTED', 'CANCELLED'])
   assert.equal(planChangeState('SCHEDULED').tone, 'brand')
   assert.equal(planChangeState('DONE'), null)
   assert.equal(pendingPlanChange(null), null)

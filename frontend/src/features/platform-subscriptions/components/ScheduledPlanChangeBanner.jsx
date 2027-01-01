@@ -1,51 +1,43 @@
+import { useState } from 'react'
 import { CalendarClock, XCircle } from 'lucide-react'
+import api from '../../../lib/api'
 import { fmtDate } from '../../../lib/format'
+import { useAction } from '../../../hooks/useResource'
+import { ConfirmDialog } from '../../_shared'
 import { fmtPlanMoney } from '../plans'
 import { UNAVAILABLE } from '../applications'
-import { SUBSCRIPTION_CAPABILITIES, invoiceState } from '../subscription'
-import { StatusChip, Unavailable } from './ApplicationPrimitives'
 
 /**
- * The scheduled plan change on «اشتراكي» (design 22). `change` is pendingPlanChange(subscription): null renders
- * nothing. The effective date, the amount and the payment state are the server's. Cancelling stays disabled until
- * the plan-change endpoint exists.
+ * The open plan change on «اشتراكي» (design 22): waiting for Droos, or accepted and waiting for the renewal that starts
+ * it. `change` is pendingPlanChange(subscription); null renders nothing. The date and the price are the server's.
  */
-export default function ScheduledPlanChangeBanner({ change = null }) {
+export default function ScheduledPlanChangeBanner({ change = null, onCancelled }) {
+  const [asking, setAsking] = useState(false)
+  const cancel = useAction(() => api.delete(`/me/platform-subscription/plan-change-requests/${change.id}`), { onSuccess: () => { setAsking(false); onCancelled('الطلب اتلغى.') } })
   if (!change) return null
-  const from = change.fromPlan ? <span dir="ltr">{change.fromPlan.name}</span> : UNAVAILABLE
-  const to = change.toPlan ? <span dir="ltr">{change.toPlan.name}</span> : UNAVAILABLE
-  const rejected = change.stateKey === 'REJECTED'
-  const payment = invoiceState(change.paymentState)
+  const from = <bdi>{change.fromPlan?.name || UNAVAILABLE}</bdi>
+  const to = <bdi>{change.toPlan?.name || UNAVAILABLE}</bdi>
+  const accepted = change.stateKey === 'SCHEDULED'
   return (
-    <section role="status" className={`rounded-2xl border p-4 sm:p-5 ${rejected ? 'border-rose-200 bg-rose-50' : 'border-brand-200 bg-brand-50'}`}>
+    <section role="status" className="rounded-2xl border border-brand-200 bg-brand-50 p-4 sm:p-5">
+      {asking && (
+        <ConfirmDialog title="تلغي طلب تغيير الخطة؟" confirmLabel="الغي الطلب" pending={cancel.pending} error={cancel.error} onConfirm={() => cancel.run()} onClose={() => setAsking(false)}>
+          <p>هتفضل على خطتك الحالية، وتقدر تبعت طلب جديد في أي وقت.</p>
+        </ConfirmDialog>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border bg-white ${rejected ? 'border-rose-200 text-rose-700' : 'border-brand-200 text-brand-700'}`}><CalendarClock size={22} aria-hidden="true" /></span>
-          <div className={`min-w-0 ${rejected ? 'text-rose-900' : 'text-brand-900'}`}>
-            {rejected ? (
-              <>
-                <p className="font-display font-bold">طلب التغيير من {from} إلى {to} اترفض — خطتك فضلت زي ما هي.</p>
-                {change.rejectionReason && <p className="mt-1 text-sm">سبب الرفض: {change.rejectionReason}</p>}
-              </>
-            ) : (
-              <>
-                <p className="font-display font-bold">
-                  تغيير {change.state?.label || 'الخطة'}: من {from} إلى {to} — هيتطبق لوحده {change.effectiveDate ? fmtDate(change.effectiveDate) : UNAVAILABLE}
-                </p>
-                <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm leading-6">
-                  <span>المبلغ المدفوع {change.amountDue != null ? <span dir="ltr">{fmtPlanMoney(change.amountDue)}</span> : UNAVAILABLE}</span>
-                  <span>· الإيصال</span> {payment ? <StatusChip tone={payment.tone}>{payment.label}</StatusChip> : <Unavailable />}
-                  <span>· الشهر الحالي بيكمل على {from}، ولو الدفع اترفض الخطة مش هتتغير.</span>
-                </p>
-              </>
-            )}
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-brand-200 bg-white text-brand-700"><CalendarClock size={22} aria-hidden="true" /></span>
+          <div className="min-w-0 text-brand-900">
+            <p className="font-display font-bold">{accepted ? <>طلبك اتقبل: من {from} لـ {to}</> : <>طلب تغيير الخطة من {from} لـ {to} عند فريق دروس</>}</p>
+            <p className="mt-1 text-sm leading-6">
+              {accepted
+                ? <>الخطة الجديدة هتبدأ {change.effectiveDate ? fmtDate(change.effectiveDate) : 'مع التجديد الجاي'} بعد ما تدفع فاتورة التجديد{change.amountDue != null && <>، وسعرها <bdi>{fmtPlanMoney(change.amountDue)}</bdi> في الشهر</>}.</>
+                : 'هيوصلك إشعار بالرد. خطتك الحالية ماشية زي ما هي.'}
+            </p>
           </div>
         </div>
-        {!rejected && (
-          <button type="button" className="btn-ghost" disabled={!SUBSCRIPTION_CAPABILITIES.canRequestPlanChange} title={SUBSCRIPTION_CAPABILITIES.reason}>
-            <XCircle size={16} aria-hidden="true" /> إلغاء التغيير
-          </button>
-        )}
+        <button type="button" className="btn-ghost" onClick={() => setAsking(true)}><XCircle size={16} aria-hidden="true" /> الغي الطلب</button>
       </div>
     </section>
   )

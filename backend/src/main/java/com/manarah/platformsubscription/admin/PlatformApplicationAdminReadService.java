@@ -17,6 +17,7 @@ import static com.manarah.platformsubscription.admin.PlatformApplicationAdminRea
 @Service
 @Transactional(readOnly = true)
 public class PlatformApplicationAdminReadService {
+    private static final List<String> STATUSES = List.of("SUBMITTED", "PAYMENT_CONFIRMED", "APPROVED", "REJECTED");
     private final PlatformApplicationAdminAuthorization authorization;
     private final PlatformApplicationAdminReadRepository reads;
     private final PlatformPlanRepository plans;
@@ -35,7 +36,7 @@ public class PlatformApplicationAdminReadService {
             String q, Integer size, String cursor) {
         authorization.require(actor, scoped);
         int count = size(size, 20, 50);
-        if (status != null && !status.equals("SUBMITTED")) throw invalid();
+        if (status != null && !STATUSES.contains(status)) throw invalid();
         if (accountType != null && !List.of("TEACHER", "CENTER").contains(accountType)) throw invalid();
         if (q != null && q.indexOf('\0') >= 0) throw invalid();
         String query = q == null ? null : q.trim();
@@ -59,14 +60,15 @@ public class PlatformApplicationAdminReadService {
                 ? "LEGACY_INCOMPLETE" : !plan.isPublished() ? "DRAFT"
                 : plan.getCommercialTerms().effectiveAt().isAfter(now) ? "NOT_EFFECTIVE" : "PUBLISHED";
         return new Detail(item(row, now), row.message(), row.planId(), plan.getCommercialTerms(), availability,
-                "NOT_TRACKED", "NOT_TRACKED", "NOT_AVAILABLE", "NOT_TRACKED", "NOT_AVAILABLE", false, now);
+                approval(row.status()), financial(row.invoiceStatus()), "AVAILABLE",
+                row.status().equals("APPROVED") ? "STARTED" : "NOT_STARTED", "NOT_AVAILABLE", false, row.review(), now);
     }
 
     public Invoice invoice(UserPrincipal actor, boolean scoped, long id) {
         authorization.require(actor, scoped); positive(id);
         Instant now = clock.instant(); var row = required(id); invoiceRequired(row);
         return new Invoice(row.invoiceId(), row.amount(), row.currency(), row.invoiceStatus(), row.issuedAt(),
-                row.expiresAt(), !now.isBefore(row.expiresAt()), "NOT_TRACKED", now);
+                row.expiresAt(), !now.isBefore(row.expiresAt()), financial(row.invoiceStatus()), now);
     }
 
     public Events events(UserPrincipal actor, boolean scoped, long id, Long afterId, Integer size) {
@@ -78,6 +80,11 @@ public class PlatformApplicationAdminReadService {
         var page = found.subList(0, Math.min(count, found.size()));
         return new Events(List.copyOf(page), found.size() > count ? page.getLast().id() : null, now);
     }
+
+    public static String approval(String status) {
+        return status.equals("APPROVED") || status.equals("REJECTED") ? status : "PENDING";
+    }
+    public static String financial(String invoiceStatus) { return "PAID".equals(invoiceStatus) ? "FULLY_CONFIRMED" : "NOT_CONFIRMED"; }
 
     private Row required(long id) { return reads.find(id).orElseThrow(() -> NotFoundException.of("PlatformApplication", id)); }
     private static void invoiceRequired(Row row) {

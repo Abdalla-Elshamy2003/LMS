@@ -45,12 +45,12 @@ class PlatformApplicationTrackingServiceTest {
         var service = at(issued.plusSeconds(1));
         var app = service.application(credential);
         assertThat(app.plan().code()).isEqualTo("ORIGINAL");
-        assertThat(app.administrativeApprovalStatus()).isEqualTo("NOT_TRACKED");
+        assertThat(app.administrativeApprovalStatus()).isEqualTo("PENDING");
         assertThat(app.receiptIntakeEnabled()).isFalse();
         var bill = service.invoice(credential);
         assertThat(bill.amount()).isEqualByComparingTo("125.00");
         assertThat(bill.currency()).isEqualTo("EGP");
-        assertThat(bill.financialConfirmationStatus()).isEqualTo("NOT_TRACKED");
+        assertThat(bill.financialConfirmationStatus()).isEqualTo("NOT_CONFIRMED");
         var instructions = service.instructions(credential);
         assertThat(instructions.availability()).isEqualTo("UNAVAILABLE");
         assertThat(instructions.reasonCode()).isEqualTo("PAYMENT_INSTRUCTIONS_NOT_CONFIGURED");
@@ -78,9 +78,16 @@ class PlatformApplicationTrackingServiceTest {
     @Test void currentStatesAreReadAndUnsupportedStatesFailClosed() {
         var service = at(issued);
         assertThat(service.application(credential).applicationStatus()).isEqualTo("SUBMITTED");
+        application.setStatus("PAYMENT_CONFIRMED"); invoice.setStatus("PAID");
+        assertThat(service.application(credential).administrativeApprovalStatus()).isEqualTo("PENDING");
+        assertThat(service.invoice(credential).financialConfirmationStatus()).isEqualTo("FULLY_CONFIRMED");
         application.setStatus("APPROVED");
+        assertThat(service.application(credential).administrativeApprovalStatus()).isEqualTo("APPROVED");
+        application.setStatus("REJECTED");
+        assertThat(service.application(credential).administrativeApprovalStatus()).isEqualTo("REJECTED");
+        application.setStatus("SOMETHING_NEW"); invoice.setStatus("UNPAID");
         code(() -> service.application(credential), 503, "TRACKING_STATE_UNAVAILABLE");
-        application.setStatus("SUBMITTED"); invoice.setStatus("PAID");
+        application.setStatus("SUBMITTED"); invoice.setStatus("REFUNDED");
         code(() -> service.invoice(credential), 503, "TRACKING_STATE_UNAVAILABLE");
         code(() -> service.instructions(credential), 503, "TRACKING_STATE_UNAVAILABLE");
     }

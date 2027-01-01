@@ -49,7 +49,7 @@ class PlatformApplicationTrackingJettyTest {
         doReturn(0L).when(redis).execute(any(RedisScript.class), anyList(), any(Object[].class));
         when(service.application(any())).thenReturn(new PlatformApplicationTrackingDtos.ApplicationView(
                 PlatformReceiptFoundationTest.REF, "SUBMITTED", Instant.now(),
-                new PlatformApplicationTrackingDtos.PlanSnapshot("ORIGINAL", "Original"), "NOT_TRACKED", false, Instant.now()));
+                new PlatformApplicationTrackingDtos.PlanSnapshot("ORIGINAL", "Original"), "PENDING", null, null, false, Instant.now()));
     }
     HttpResponse<String> send(String method, String path, HttpRequest.BodyPublisher body, String... headers) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(10))

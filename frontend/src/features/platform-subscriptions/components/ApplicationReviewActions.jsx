@@ -1,134 +1,109 @@
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, Lock, UserPlus, XCircle } from 'lucide-react'
-import { Modal, Spinner } from '../../../components/ui'
-import {
-  BACKEND_PENDING_NOTE, PROVISIONING_STEPS, REJECT_REASONS, REVIEW_CAPABILITIES, UNAVAILABLE,
-  rejectFormComplete, rejectReasonByCode,
-} from '../applications'
-import { SectionCard, StatusChip, Unavailable } from './ApplicationPrimitives'
+import { CheckCircle2, UserPlus, XCircle } from 'lucide-react'
+import api from '../../../lib/api'
+import { useAction } from '../../../hooks/useResource'
+import { Field as FormField, Modal, Tag } from '../../../components/ui'
+import { Notice, PendingButton } from '../../_shared'
+import { fmtDateTime } from '../../../lib/format'
+import { REJECT_REASONS, accountProblems, applicationStatus, canApprove, canReject, rejectFormComplete, rejectReasonByCode } from '../applications'
+import { Field, SectionCard } from './ApplicationPrimitives'
 
-const FORM_ID = 'reject-application-form'
-
-/**
- * The rejection flow as designed, in two steps: (1) reason — select or quick-pick chip — and the customer message,
- * required for "other"; (2) a summary with the irreversible-action notice and the final acknowledgement. The final
- * button is enabled only when a backend handler is supplied, REVIEW_CAPABILITIES.canReject is true AND the admin
- * acknowledged; today neither exists, so the flow can be walked through but never submitted.
- */
-export function ApplicationRejectDialog({ open, onClose, reference, onConfirm, busy = false, error = '' }) {
-  const [reasonCode, setReasonCode] = useState(REJECT_REASONS[0].code)
-  const [message, setMessage] = useState('')
-  const [confirming, setConfirming] = useState(false)
-  const [acknowledged, setAcknowledged] = useState(false)
-  const reason = rejectReasonByCode(reasonCode)
-  const complete = rejectFormComplete(reasonCode, message)
-  const canConfirm = typeof onConfirm === 'function' && REVIEW_CAPABILITIES.canReject && complete && acknowledged && !busy
-  const back = () => { setConfirming(false); setAcknowledged(false) }
+/** Opens the account the payment was for. The password is typed here once and handed over by the admin; it is never emailed. */
+function ApproveDialog({ application, pending, error, onConfirm, onClose }) {
+  const teacher = application.accountType === 'TEACHER'
+  const [form, setForm] = useState({ username: '', password: '', slug: '' })
+  const [problems, setProblems] = useState({})
+  const input = (key, more) => (p) => (
+    <input {...p} {...more} dir="ltr" autoComplete="off" className="input" value={form[key]}
+      onChange={(e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setProblems((x) => ({ ...x, [key]: '' })) }} />
+  )
   const submit = (e) => {
     e.preventDefault()
-    if (!confirming) { if (complete) setConfirming(true); return }
-    if (!canConfirm) return
-    onConfirm({ reasonCode, customerMessage: message.trim() })
+    const found = accountProblems(form, application.accountType)
+    setProblems(found)
+    if (!Object.keys(found).length) onConfirm({ username: form.username.trim(), password: form.password, slug: teacher ? form.slug.trim() : null })
   }
-  const footer = (
-    <>
-      <button type="button" onClick={confirming ? back : onClose} className="btn-ghost">رجوع</button>
-      {!confirming ? (
-        <button type="submit" form={FORM_ID} disabled={!complete} className="btn-soft text-rose-700 disabled:cursor-not-allowed">متابعة</button>
-      ) : (
-        <button type="submit" form={FORM_ID} disabled={!canConfirm} aria-disabled={!canConfirm} title={canConfirm ? undefined : BACKEND_PENDING_NOTE}
-          className="btn-danger disabled:cursor-not-allowed">
-          {busy ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <XCircle size={16} aria-hidden="true" />} تأكيد الرفض
-        </button>
-      )}
-    </>
-  )
   return (
-    <Modal open={open} onClose={onClose} icon={XCircle} tone="danger" footer={footer} title={<>رفض الطلب — <span dir="ltr">{reference}</span></>}>
-      <form id={FORM_ID} onSubmit={submit} className="space-y-4">
-        <p className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-          الرفض هيقفل الطلب وهيتبعت للعميل سبب الرفض. مفيش حساب هيتعمل، ولو وصل دفع فعلاً لازم يترد يدوياً.
-        </p>
-        <p className="text-xs font-bold text-ink-500" aria-live="polite">الخطوة {confirming ? 2 : 1} من 2 — {confirming ? 'تأكيد الرفض' : 'سبب الرفض والرسالة'}</p>
-
-        {!confirming ? (
-          <>
-            <div>
-              <label className="label" htmlFor="reject-reason">سبب الرفض</label>
-              <select id="reject-reason" className="input" value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
-                {REJECT_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}
-              </select>
-              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="اختيار سريع لسبب الرفض">
-                {REJECT_REASONS.map((r) => (
-                  <button key={r.code} type="button" onClick={() => setReasonCode(r.code)} aria-pressed={r.code === reasonCode}
-                    className={`inline-flex min-h-[36px] items-center rounded-full border px-3.5 text-xs font-semibold transition ${r.code === reasonCode ? 'border-rose-600 bg-rose-600 text-white' : 'border-ink-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-ink-50'}`}>
-                    {r.short}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="label" htmlFor="reject-message">
-                رسالة للعميل <span className="font-normal text-ink-500">(تظهر في الإيميل{reasonCode === 'OTHER' ? ' — مطلوبة مع "أخرى"' : ''})</span>
-              </label>
-              <textarea id="reject-message" className="input" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="اشرح للعميل إيه اللي ناقص أو إيه البديل." />
-            </div>
-          </>
-        ) : (
-          <>
-            <dl className="space-y-2 rounded-xl bg-ink-50 p-4 text-sm">
-              <div><dt className="text-xs text-ink-500">سبب الرفض</dt><dd className="font-bold text-ink-900">{reason?.label}</dd></div>
-              <div><dt className="text-xs text-ink-500">رسالة للعميل</dt><dd className="whitespace-pre-wrap text-ink-700">{message.trim() || <span className="text-ink-400">بدون رسالة</span>}</dd></div>
-            </dl>
-            <label className="flex items-start gap-2 text-sm text-ink-700">
-              <input type="checkbox" className="mt-1" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
-              أؤكد إني راجعت الطلب وإن الرفض نهائي لهذا الطلب.
-            </label>
-          </>
-        )}
-
-        {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">{error}</p>}
-        <p className="rounded-xl bg-ink-100 px-3 py-2 text-xs font-bold text-ink-600"><Lock size={12} className="me-1 inline" aria-hidden="true" /> {REVIEW_CAPABILITIES.reason}</p>
+    <Modal open onClose={onClose} dismissable={!pending} icon={UserPlus} title={`افتح حساب ${application.applicantName}`}
+      footer={(
+        <>
+          <PendingButton form="approve-form" pending={pending} icon={CheckCircle2}>اقبل وافتح الحساب</PendingButton>
+          <button type="button" className="btn-ghost" disabled={pending} onClick={onClose}>رجوع</button>
+        </>
+      )}>
+      <form id="approve-form" onSubmit={submit} noValidate className="space-y-4">
+        <FormField label="اسم المستخدم" required error={problems.username}>{input('username', { maxLength: 50 })}</FormField>
+        <FormField label="كلمة المرور" required error={problems.password} hint="احفظها وسلّمها للعميل بنفسك. مش هتظهر تاني ومش بتتبعت في الإيميل.">{input('password', { maxLength: 72 })}</FormField>
+        {teacher && <FormField label="عنوان صفحة المدرس" required error={problems.slug} hint="بيظهر في رابط الصفحة، زي mr-ahmed.">{input('slug', { maxLength: 70 })}</FormField>}
+        <p className="text-sm leading-6 text-ink-600">الاشتراك هيبدأ على خطة <bdi>{application.plan.name}</bdi>.</p>
+        <Notice tone="danger">{error}</Notice>
       </form>
     </Modal>
   )
 }
 
-/**
- * Step 2 of the review: provisioning status and the approve / reject actions. Both actions are disabled until the
- * backend exposes them (REVIEW_CAPABILITIES) and a handler is passed in; the server must also restrict them to
- * SUPER_ADMIN. Nothing here simulates an outcome.
- */
-export default function ApplicationReviewActions({ reference, provisioning = null, onApprove, onReject, busy = false, error = '' }) {
-  const [rejecting, setRejecting] = useState(false)
-  // Each opening mounts a fresh dialog (new key), so it always starts at step 1 with nothing filled in. Resetting on
-  // close instead would flash step 1 while the dialog animates out.
-  const [rejectSession, setRejectSession] = useState(0)
-  const openReject = () => { setRejectSession((n) => n + 1); setRejecting(true) }
-  const canApprove = REVIEW_CAPABILITIES.canApprove && typeof onApprove === 'function' && !busy
+/** Closes the application for good with a reason the applicant reads. Money that did arrive is returned by hand. */
+function RejectDialog({ application, pending, error, onConfirm, onClose }) {
+  const [reasonCode, setReasonCode] = useState(REJECT_REASONS[0].code)
+  const [message, setMessage] = useState('')
+  const [problem, setProblem] = useState('')
+  const submit = (e) => {
+    e.preventDefault()
+    if (!rejectFormComplete(reasonCode, message)) { setProblem('اكتب للعميل السبب.'); return }
+    onConfirm({ reasonCode, customerMessage: message.trim() || null })
+  }
   return (
-    <SectionCard step={2} icon={UserPlus} title="اعتماد الطلب وإنشاء الحساب" aside={<StatusChip icon={Lock}>مقفول — {BACKEND_PENDING_NOTE}</StatusChip>}>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {PROVISIONING_STEPS.map((step) => (
-          <div key={step.key} className="rounded-xl bg-ink-50 p-4">
-            <p className="text-sm font-bold text-ink-800">{step.label}</p>
-            <p className="mt-1 text-xs">{provisioning?.[step.key] ? <span className="font-bold text-ink-800">{provisioning[step.key]}</span> : <Unavailable note={BACKEND_PENDING_NOTE} />}</p>
+    <Modal open onClose={onClose} dismissable={!pending} icon={XCircle} tone="danger" title={`ترفض طلب ${application.applicantName}؟`}
+      footer={(
+        <>
+          <PendingButton form="reject-form" pending={pending} className="btn-danger">ارفض الطلب</PendingButton>
+          <button type="button" className="btn-ghost" disabled={pending} onClick={onClose}>رجوع</button>
+        </>
+      )}>
+      <form id="reject-form" onSubmit={submit} noValidate className="space-y-4">
+        <p className="text-sm leading-6 text-ink-700">الرفض نهائي للطلب ده ومفيش حساب هيتفتح.{application.applicationStatus === 'PAYMENT_CONFIRMED' && <b> الدفع متأكد، فلازم ترجّع المبلغ للعميل بنفسك.</b>}</p>
+        <FormField label="السبب">
+          {(p) => <select {...p} className="input" value={reasonCode} onChange={(e) => { setReasonCode(e.target.value); setProblem('') }}>{REJECT_REASONS.map((r) => <option key={r.code} value={r.code}>{r.label}</option>)}</select>}
+        </FormField>
+        <FormField label="رسالة للعميل" required={reasonCode === 'OTHER'} error={problem} hint="بتظهر له في صفحة متابعة الطلب.">
+          {(p) => <textarea {...p} className="input" rows={3} maxLength={500} value={message} onChange={(e) => { setMessage(e.target.value); setProblem('') }} />}
+        </FormField>
+        <Notice tone="danger">{error}</Notice>
+      </form>
+    </Modal>
+  )
+}
+
+/** Step 2 of the review: open the account once the payment is confirmed, or turn the application down. */
+export default function ApplicationReviewActions({ application, onChanged }) {
+  const [dialog, setDialog] = useState('')
+  const act = useAction((path, body) => api.post(`/platform/admin/applications/${application.id}/${path}`, body), {
+    onSuccess: () => { onChanged(dialog === 'approve' ? 'الحساب اتفتح والاشتراك بدأ. سلّم العميل اسم المستخدم وكلمة المرور.' : 'الطلب اترفض.'); setDialog('') },
+  })
+  const open = (name) => { act.clearError(); setDialog(name) }
+  const { applicationStatus: state, review } = application
+  const s = applicationStatus(state)
+  const shared = { application, pending: act.pending, error: act.error, onClose: () => setDialog('') }
+  return (
+    <SectionCard step={2} icon={UserPlus} title="قرار الطلب" aside={<Tag tone={s.tone}>{s.label}</Tag>}>
+      {canReject(state) ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-ink-600">{canApprove(state) ? 'الدفع متأكد. اقبل الطلب عشان تفتح الحساب.' : 'القبول بيتفتح بعد تسجيل وصول الدفع.'}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => open('reject')} className="btn-ghost text-rose-700"><XCircle size={16} aria-hidden="true" /> ارفض الطلب</button>
+            {canApprove(state) && <button type="button" onClick={() => open('approve')} className="btn-primary"><CheckCircle2 size={16} aria-hidden="true" /> اقبل وافتح الحساب</button>}
           </div>
-        ))}
-      </div>
-      {error && <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-800">{error}</p>}
-      <p className="mt-4 text-xs text-ink-600">{REVIEW_CAPABILITIES.reason} الحالة الفعلية للاعتماد: {UNAVAILABLE}.</p>
-      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-        <button type="button" onClick={openReject} className="btn-soft text-rose-700">
-          <XCircle size={16} aria-hidden="true" /> رفض الطلب
-        </button>
-        <button type="button" disabled={!canApprove} aria-disabled={!canApprove} title={canApprove ? undefined : BACKEND_PENDING_NOTE}
-          onClick={() => canApprove && onApprove()} className="btn-primary disabled:cursor-not-allowed">
-          {busy ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <CheckCircle2 size={16} aria-hidden="true" />} اعتماد الطلب
-        </button>
-      </div>
-      <ApplicationRejectDialog key={rejectSession} open={rejecting} onClose={() => setRejecting(false)} reference={reference} onConfirm={onReject} busy={busy} />
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="القرار" value={`${review?.decidedBy || 'الإدارة'} · ${fmtDateTime(review?.decidedAt)}`} />
+          {state === 'APPROVED' && <Field label="اسم المستخدم" value={review?.username && <bdi dir="ltr">{review.username}</bdi>} />}
+          {state === 'REJECTED' && <Field label="السبب" value={rejectReasonByCode(review?.rejectReason)?.label} />}
+          {review?.rejectMessage && <div className="sm:col-span-2"><Field label="الرسالة للعميل" value={review.rejectMessage} /></div>}
+        </div>
+      )}
+      {dialog === 'approve' && <ApproveDialog {...shared} onConfirm={(body) => act.run('approve', body)} />}
+      {dialog === 'reject' && <RejectDialog {...shared} onConfirm={(body) => act.run('reject', body)} />}
     </SectionCard>
   )
 }

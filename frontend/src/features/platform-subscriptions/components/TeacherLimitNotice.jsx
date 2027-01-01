@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowUpCircle, Lock, MessageCircle, PauseCircle } from 'lucide-react'
+import { AlertTriangle, ArrowUpCircle, Lock, PauseCircle } from 'lucide-react'
 import { Modal } from '../../../components/ui'
 import { teachersLabel } from '../plans'
-import { SUBSCRIPTION_CAPABILITIES, teacherLimitState } from '../subscription'
+import { teacherLimitState } from '../subscription'
+import { PLAN_CHANGE_ANCHOR } from './SubscriptionOverview'
 
 const LOOK = {
   near: { box: 'border-amber-200 bg-amber-50', text: 'text-amber-900', icon: AlertTriangle },
@@ -21,7 +22,7 @@ function headline(state) {
  * The center's teacher-seat warning (design 14). `seats` must come from the server's limits endpoint
  * ({ used, limit }); with no data, or with room to spare, nothing renders and the page stays exactly as it was.
  * This never blocks adding a teacher: the server enforces the limit and its error is shown by the existing form.
- * The upgrade action stays disabled until plan changes are integrated.
+ * Moving to a bigger plan is asked for on «اشتراكي».
  */
 export default function TeacherLimitNotice({ seats = null, plan = null }) {
   const [open, setOpen] = useState(false)
@@ -51,11 +52,7 @@ export default function TeacherLimitNotice({ seats = null, plan = null }) {
         footer={(
           <>
             <button type="button" onClick={() => setOpen(false)} className="btn-ghost">إغلاق</button>
-            <Link to="/contact?plan=enterprise" className="btn-soft"><MessageCircle size={16} aria-hidden="true" /> تواصل بخصوص <span dir="ltr">Enterprise</span></Link>
-            <button type="button" disabled={!SUBSCRIPTION_CAPABILITIES.canRequestPlanChange} title={SUBSCRIPTION_CAPABILITIES.reason}
-              className="btn-primary ms-auto disabled:cursor-not-allowed">
-              <ArrowUpCircle size={16} aria-hidden="true" /> ترقية الخطة
-            </button>
+            <Link to={`/app/my-subscription#${PLAN_CHANGE_ANCHOR}`} className="btn-primary ms-auto"><ArrowUpCircle size={16} aria-hidden="true" /> اطلب خطة أكبر</Link>
           </>
         )}>
         <div className="space-y-4">
@@ -73,7 +70,6 @@ export default function TeacherLimitNotice({ seats = null, plan = null }) {
               <p className="mt-1 text-sm leading-6 text-ink-600">عدد مدرسين مخصص بالاتفاق مع فريق دروس.</p>
             </div>
           </div>
-          <p className="flex items-start gap-1.5 text-xs text-ink-500"><Lock size={12} className="mt-0.5 shrink-0" aria-hidden="true" /> ترقية الخطة {SUBSCRIPTION_CAPABILITIES.reason}.</p>
         </div>
       </Modal>
     </>

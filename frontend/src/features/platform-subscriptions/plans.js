@@ -51,13 +51,16 @@ export function findPlan(plans, key) {
   return (wanted && plans?.find((p) => p.key === wanted)) || null
 }
 
+/** The plans this kind of owner may take ('TEACHER', or a center for anyone else). */
+export const plansFor = (plans, ownerRole) => plans.filter((p) => p.accountTypes?.includes(ownerRole === 'TEACHER' ? 'TEACHER' : 'CENTER'))
+
 export const currencyLabel = (currency = 'EGP') => (currency === 'EGP' ? 'ج.م' : currency)
 
 /** "1,999": Western digits with a comma group separator, as the approved references write prices. */
 export const fmtPlanNumber = (n) => Number(n).toLocaleString('en-US')
 
 /** "1,999 ج.م". Differs on purpose from lib/format's fmtMoney (Arabic-Indic digits); for platform plans only. */
-export const fmtPlanMoney = (n, currency = 'EGP') => `${fmtPlanNumber(n)} ${currencyLabel(currency)}`
+export const fmtPlanMoney = (n, currency = 'EGP') => `${n < 0 ? `\u2066${fmtPlanNumber(n)}\u2069` : fmtPlanNumber(n)} ${currencyLabel(currency)}`
 
 /** "999 ج.م / شهرياً", the custom-price wording for a quote plan, or a plain "not available". */
 export function planPriceLabel(plan) {

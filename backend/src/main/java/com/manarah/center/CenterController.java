@@ -34,6 +34,10 @@ public class CenterController {
         return center.saveMe(actor, body);
     }
 
+    /** The seats the center's plan allows; no {@code teacherSeats} when it has no plan, meaning no limit. */
+    @GetMapping("/me/limits")
+    public Map<String, Object> limits(@AuthenticationPrincipal UserPrincipal actor) { return center.limits(actor); }
+
     @GetMapping("/overview")
     public CenterService.Overview overview(@AuthenticationPrincipal UserPrincipal actor) { return center.overview(actor); }
 

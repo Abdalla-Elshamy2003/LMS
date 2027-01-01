@@ -30,7 +30,9 @@ public class PlatformApplicationTrackingService {
         var current = current(credential);
         var a = current.application();
         return new ApplicationView(a.getPublicRef(), a.getStatus(), a.getSubmittedAt(),
-                new PlanSnapshot(a.getPlanCode(), a.getPlanName()), "NOT_TRACKED", false, current.observedAt());
+                new PlanSnapshot(a.getPlanCode(), a.getPlanName()),
+                com.manarah.platformsubscription.admin.PlatformApplicationAdminReadService.approval(a.getStatus()),
+                a.getRejectReason(), a.getRejectMessage(), false, current.observedAt());
     }
 
     @Transactional(readOnly = true)
@@ -39,7 +41,7 @@ public class PlatformApplicationTrackingService {
         var i = current.invoice();
         return new InitialInvoiceView(current.application().getPublicRef(), i.getId(), i.getAmount(), i.getCurrency(),
                 i.getStatus(), i.getIssuedAt(), i.getExpiresAt(), !current.observedAt().isBefore(i.getExpiresAt()),
-                "NOT_TRACKED", current.observedAt());
+                com.manarah.platformsubscription.admin.PlatformApplicationAdminReadService.financial(i.getStatus()), current.observedAt());
     }
 
     @Transactional(readOnly = true)
@@ -58,8 +60,10 @@ public class PlatformApplicationTrackingService {
             var invoice = invoices.findByApplicationId(authorized.applicationId)
                     .filter(i -> Long.valueOf(authorized.applicationId).equals(i.getApplicationId()))
                     .orElseThrow(PlatformApplicationTrackingRoutes::unavailable);
-            if (!PlatformApplication.SUBMITTED.equals(application.getStatus())
-                    || !PlatformApplicationInvoice.UNPAID.equals(invoice.getStatus()))
+            // A state this version does not know is not guessed at.
+            if (!List.of(PlatformApplication.SUBMITTED, PlatformApplication.PAYMENT_CONFIRMED, PlatformApplication.APPROVED,
+                        PlatformApplication.REJECTED).contains(application.getStatus())
+                    || !List.of(PlatformApplicationInvoice.UNPAID, PlatformApplicationInvoice.PAID).contains(invoice.getStatus()))
                 throw new PlatformReceiptException(503, "TRACKING_STATE_UNAVAILABLE", 30);
             Instant now = clock.instant();
             if (!authorized.expiresAt.isAfter(now)) throw PlatformApplicationTrackingRoutes.denied();

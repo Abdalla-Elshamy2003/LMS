@@ -34,12 +34,14 @@ public class CenterService {
     private final UserRepository users;
     private final com.manarah.audit.AuditService audit;
     private final CenterQueries queries;
+    private final com.manarah.platformsubscription.billing.SubscriptionGuard subscription;
 
     public CenterService(CenterScope scope, CenterRepository centers, CenterTeacherRepository teachers, CenterGroupRepository groups,
                          CenterStudentRepository students, CenterSessionRepository sessions, CenterAttendanceRepository attendance,
                          CenterBookRepository books, CenterBookReservationRepository reservations, CenterCodes codes,
-                         UserRepository users, com.manarah.audit.AuditService audit, CenterQueries queries) {
-        this.queries = queries;
+                         UserRepository users, com.manarah.audit.AuditService audit, CenterQueries queries,
+                         com.manarah.platformsubscription.billing.SubscriptionGuard subscription) {
+        this.queries = queries; this.subscription = subscription;
         this.scope = scope; this.centers = centers; this.teachers = teachers; this.groups = groups; this.students = students;
         this.sessions = sessions; this.attendance = attendance; this.books = books; this.reservations = reservations;
         this.codes = codes; this.users = users; this.audit = audit;
@@ -51,6 +53,11 @@ public class CenterService {
     public record CenterInput(String name, String phone, String address, Boolean autoPay) {}
 
     public CenterView me(UserPrincipal actor) { return view(scope.require(actor)); }
+
+    public Map<String, Object> limits(UserPrincipal actor) {
+        var seats = subscription.teacherSeats(scope.require(actor).getTenantId());
+        return seats == null ? Map.of("measuredAt", Instant.now()) : Map.of("teacherSeats", seats, "measuredAt", Instant.now());
+    }
 
     @Transactional
     public CenterView saveMe(UserPrincipal actor, CenterInput in) {
@@ -91,6 +98,8 @@ public class CenterService {
     public TeacherView saveTeacher(UserPrincipal actor, Long id, TeacherInput in) {
         Long tenantId = scope.require(actor).getTenantId();
         CenterTeacher t = id == null ? new CenterTeacher() : teacher(tenantId, id);
+        if (id == null ? !Boolean.FALSE.equals(in.active()) : !t.isActive() && Boolean.TRUE.equals(in.active()))
+            subscription.requireTeacherSeat(tenantId);
         if (id == null) t.setTenantId(tenantId);
         t.setName(required(in.name(), 120, "اسم المدرس"));
         t.setSubject(required(in.subject(), 80, "المادة"));
@@ -144,6 +153,7 @@ public class CenterService {
     public GroupView saveGroup(UserPrincipal actor, Long id, GroupInput in) {
         Long tenantId = scope.require(actor).getTenantId();
         CenterGroup g = id == null ? new CenterGroup() : group(tenantId, id);
+        if (id == null) subscription.requireOpen(tenantId);
         if (id == null) g.setTenantId(tenantId);
         CenterTeacher t = teacher(tenantId, in.teacherId() != null ? in.teacherId() : g.getTeacherId());
         g.setTeacherId(t.getId());

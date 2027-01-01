@@ -64,6 +64,20 @@ public class ApiExceptions {
         }
     }
 
+    /** A refusal the app reacts to by its code ({@code details.code}), not by its wording. */
+    public static class CodedException extends ApiException {
+        private final String code;
+
+        public CodedException(HttpStatus status, String code, String message) {
+            super(status, message);
+            this.code = code;
+        }
+
+        public String getCode() {
+            return code;
+        }
+    }
+
     public static class TooManyRequestsException extends ApiException {
         public TooManyRequestsException(String message) {
             super(HttpStatus.TOO_MANY_REQUESTS, message);

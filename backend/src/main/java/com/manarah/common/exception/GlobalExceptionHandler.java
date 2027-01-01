@@ -30,7 +30,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ApiExceptions.ApiException.class)
     public ResponseEntity<ErrorResponse> handleApi(ApiExceptions.ApiException ex) {
         // A block carries a code, so the app can tell it from any other 403 and show the reason on the sign-in page.
-        Object details = ex instanceof ApiExceptions.AccountBlockedException ? Map.of("code", ApiExceptions.AccountBlockedException.CODE) : null;
+        Object details = ex instanceof ApiExceptions.AccountBlockedException ? Map.of("code", ApiExceptions.AccountBlockedException.CODE)
+                : ex instanceof ApiExceptions.CodedException coded ? Map.of("code", coded.getCode()) : null;
         return ResponseEntity.status(ex.getStatus()).body(ErrorResponse.of(ex.getStatus(), ex.getMessage(), details));
     }
 

@@ -1,5 +1,5 @@
 import {
-  Activity, BookOpen, Building2, FileText, ListChecks, GraduationCap, Layers, LayoutDashboard, Receipt, UserCog, Users, Wallet, Wrench,
+  Activity, BookOpen, Building2, FileText, ListChecks, GraduationCap, HandCoins, Layers, LayoutDashboard, Receipt, UserCog, Users, Wallet, Wrench,
 } from 'lucide-react'
 
 export const DEFAULT_TAB = 'overview'
@@ -12,6 +12,8 @@ export const TABS = [
   { key: 'platform-subscriptions', label: 'اشتراكات المنصة', icon: Receipt, ownerOnly: true },
   { key: 'platform-plans', label: 'خطط المنصة', icon: ListChecks, ownerOnly: true },
   { key: 'platform-billing', label: 'فواتير الاشتراكات', icon: FileText, ownerOnly: true },
+  // The other direction: what Droos owes them from their own course sales.
+  { key: 'settlements', label: 'التسويات', icon: HandCoins, ownerOnly: true },
   { key: 'teachers', label: 'المدرسين', icon: GraduationCap },
   { key: 'students', label: 'الطلاب', icon: Users },
   { key: 'courses', label: 'الكورسات والأسعار', icon: BookOpen },

@@ -1,17 +1,19 @@
-import { Fragment } from 'react'
-import { AlertTriangle, ChevronLeft, Info, Lock, Send, Smartphone } from 'lucide-react'
-import { fmtDate } from '../../../lib/format'
+import { Fragment, useState } from 'react'
+import { AlertTriangle, CheckCircle2, ChevronLeft, Info, Send, Smartphone } from 'lucide-react'
+import api from '../../../lib/api'
+import { useAction } from '../../../hooks/useResource'
+import { Field } from '../../../components/ui'
+import { Notice, PendingButton } from '../../_shared'
 import { BONUS_DAYS, fmtPlanMoney } from '../plans'
-import { INVOICE_STATES, SUBSCRIPTION_CAPABILITIES, billingPeriod, latestRenewalState, nextInvoiceEstimate } from '../subscription'
-import { RECEIPT_RULES_LABEL } from '../receipt'
+import { PAYMENT_METHODS } from '../billing'
+import { latestRenewalState } from '../subscription'
+import { claimBody, claimProblems } from '../paymentForm'
 import { UNAVAILABLE } from '../applications'
-import { LockedInput, StatusChip, Unavailable } from './ApplicationPrimitives'
-import ReceiptUploadField from './ReceiptUploadField'
+import { StatusChip, Unavailable } from './ApplicationPrimitives'
+import { InvoiceLines } from './RenewalInfo'
 import InstapayAccount from './InstapayAccount'
 
-const STEPS = ['مراجعة الفاتورة', 'الدفع عبر InstaPay', 'رفع الإيصال', 'مراجعة فريق دروس']
-const date = (iso) => (iso ? fmtDate(iso) : null)
-const money = (n) => (n == null ? null : fmtPlanMoney(n))
+const STEPS = ['راجع الفاتورة', 'حوّل المبلغ', 'ابعت رقم العملية', 'فريق دروس يراجع']
 
 /** The four renewal steps as numbered stops joined by chevrons; the current one is in brand ink. */
 function Stepper({ current }) {
@@ -33,127 +35,98 @@ function Stepper({ current }) {
   )
 }
 
-/** A summary line: label on one side, the server's value (or "غير متاح") on the other. */
-function Row({ label, value, strong = false }) {
-  return (
-    <div className={`flex items-baseline justify-between gap-3 py-2 ${strong ? 'border-t border-ink-200 pt-3' : ''}`}>
-      <span className={strong ? 'font-display text-lg font-bold text-ink-900' : 'text-sm text-ink-600'}>{label}</span>
-      <span className={strong ? 'font-display text-lg font-extrabold text-brand-700' : 'text-sm font-bold text-ink-900'}>
-        {value == null || value === '' ? <Unavailable /> : value}
-      </span>
-    </div>
-  )
-}
-
-/** The latest renewal payment as the server reports it: pending review, confirmed or rejected (with its reason). */
-function LatestRequest({ invoices, loadError }) {
-  if (loadError) {
-    return <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{loadError}</p>
-  }
+/** The latest payment as the server reports it: pending review, confirmed or refused (with its reason). */
+function LatestRequest({ invoices }) {
   const latest = latestRenewalState(invoices)
-  if (!latest) return <p className="text-sm">حالة آخر طلب دفع: <Unavailable /></p>
-  if (!latest.invoice) return <p className="text-sm text-ink-500">لا يوجد طلب دفع سابق.</p>
+  if (!latest) return <p className="text-sm"><Unavailable /></p>
+  if (!latest.invoice) return <p className="text-sm text-ink-600">لسه مفيش دفعات.</p>
   const { invoice, state } = latest
   return (
     <div className="space-y-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span>آخر طلب دفع{invoice.number && <> <span dir="ltr" className="font-mono text-xs text-ink-500">{invoice.number}</span></>}:</span>
+        {invoice.number && <bdi dir="ltr" className="font-mono text-xs text-ink-600">{invoice.number}</bdi>}
         {state ? <StatusChip tone={state.tone}>{state.label}</StatusChip> : <Unavailable />}
       </div>
-      {invoice.paymentState === 'PENDING_REVIEW' && <p className="text-xs text-ink-500">اشتراكك الحالي بيفضل زي ما هو لحد ما فريق دروس يأكد وصول الدفع.</p>}
       {invoice.paymentState === 'REJECTED' && (
         <p className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800">
-          <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          سبب الرفض: {invoice.rejectionReason || UNAVAILABLE}
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> سبب الرفض: {invoice.rejectionReason || UNAVAILABLE}
         </p>
       )}
     </div>
   )
 }
 
-/**
- * The renewal page body (design 15): the stepper, then InstaPay instructions and the payment form beside the renewal
- * summary, the bonus note and the latest payment state. The summary shows only what the server sent (plan, period)
- * and the existing estimate helper's figures; the InstaPay account is platformPayment.js; reference, amount, receipt and submit are all
- * disabled until the renewal endpoint exists. Nothing here confirms or extends a subscription.
- */
-export default function RenewalRequest({ subscription = null, usage = null, invoices = null, loadError = '' }) {
-  const plan = subscription?.plan
-  const period = billingPeriod(subscription)
-  const estimate = nextInvoiceEstimate(plan, usage?.activeStudents?.used)
-  const canSubmit = SUBSCRIPTION_CAPABILITIES.canRenew
-  const pending = latestRenewalState(invoices)?.invoice?.paymentState === 'PENDING_REVIEW'
-  // Only the start of the next period is known from the server; its end is set by the renewal invoice.
-  const nextPeriod = period.nextRenewal ? <>تبدأ {date(period.nextRenewal)}</> : null
+/** What the owner says they transferred. The server checks it against the invoice, and an administrator against the statement. */
+function ClaimForm({ total, onSent }) {
+  const [form, setForm] = useState({ amount: String(total), reference: '', method: 'INSTAPAY' })
+  const [problems, setProblems] = useState({})
+  const send = useAction((body) => api.post('/me/platform-subscription/renewals', body), { onSuccess: onSent })
+  const set = (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setProblems((p) => ({ ...p, [key]: '' })) }
+  const submit = (e) => {
+    e.preventDefault()
+    const found = claimProblems(form, total)
+    setProblems(found)
+    if (!Object.keys(found).length) send.run(claimBody(form))
+  }
+  return (
+    <form onSubmit={submit} noValidate className="mt-4 space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="رقم العملية" required error={problems.reference} hint="هتلاقيه في تفاصيل التحويل.">
+          {(p) => <input {...p} dir="ltr" className="input" maxLength={120} autoComplete="off" value={form.reference} onChange={set('reference')} />}
+        </Field>
+        <Field label="المبلغ اللي حوّلته (ج.م)" required error={problems.amount}>
+          {(p) => <input {...p} dir="ltr" type="number" min="0" step="0.01" inputMode="decimal" className="input" value={form.amount} onChange={set('amount')} />}
+        </Field>
+        <Field label="طريقة التحويل">
+          {(p) => <select {...p} className="input" value={form.method} onChange={set('method')}>{Object.entries(PAYMENT_METHODS).map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}</select>}
+        </Field>
+      </div>
+      <Notice tone="danger">{send.error}</Notice>
+      <PendingButton pending={send.pending} icon={Send}>ابعت للمراجعة</PendingButton>
+    </form>
+  )
+}
 
+/**
+ * The renewal page body (design 15): the steps, the InstaPay instructions and the form beside the invoice. While a
+ * payment waits for review there is nothing to send, so the form gives way to what happens next. Sending never extends
+ * the subscription: an administrator confirming the money does.
+ */
+export default function RenewalRequest({ upcoming, invoices = null, onSent }) {
+  const pending = latestRenewalState(invoices)?.invoice?.paymentState === 'PENDING_REVIEW'
   return (
     <div className="space-y-5">
-      <div className="card p-4 sm:p-5"><Stepper current={pending ? 3 : 1} /></div>
-
+      <div className="card p-4 sm:p-5"><Stepper current={pending ? 3 : 2} /></div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="space-y-5">
-          <section className="card p-5 sm:p-6" aria-labelledby="renewal-instapay-title">
-            <h3 id="renewal-instapay-title" className="section-title flex items-center gap-2">
-              <Smartphone size={18} className="text-grape-600" aria-hidden="true" />
-              حوّل المبلغ عبر <span dir="ltr">InstaPay</span>
-            </h3>
-            <ol className="mt-4 space-y-3 text-sm leading-6 text-ink-700">
-              {[
-                <>حوّل {estimate ? <b dir="ltr">{money(estimate.total)}</b> : 'المبلغ المطلوب'} على عنوان InstaPay الخاص بدروس:{' '}
-                  <InstapayAccount /></>,
-                'انسخ رقم العملية من تطبيق InstaPay.',
-                `ارفع صورة الإيصال بالأسفل (${RECEIPT_RULES_LABEL}).`,
-              ].map((text, i) => (
-                <li key={i} className="flex items-start gap-3">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-grape-500 font-display text-xs font-bold text-white">{i + 1}</span>
-                  <span>{text}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section className="card p-5 sm:p-6" aria-labelledby="renewal-payment-title">
-            <h3 id="renewal-payment-title" className="section-title">بيانات الدفع</h3>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <LockedInput id="renewal-reference" label="رقم العملية / المرجع" />
-              <LockedInput id="renewal-amount" label="المبلغ المحوّل (ج.م)" />
-            </div>
-            <div className="mt-4"><ReceiptUploadField id="renewal-receipt" /></div>
-            <p className="mt-3 text-xs text-ink-500">بعد الإرسال: الحالة «بانتظار مراجعة الدفع»، واشتراكك الحالي بيفضل شغال لحد تاريخ التجديد.</p>
-            <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-              <span className="flex items-center gap-1 text-xs text-ink-500"><Lock size={12} aria-hidden="true" /> {SUBSCRIPTION_CAPABILITIES.reason}</span>
-              <button type="button" disabled={!canSubmit} aria-disabled={!canSubmit} title={SUBSCRIPTION_CAPABILITIES.reason} className="btn-primary disabled:cursor-not-allowed disabled:opacity-50">
-                <Send size={16} aria-hidden="true" /> إرسال الإيصال للمراجعة
-              </button>
-            </div>
-          </section>
+        <div className="min-w-0 space-y-5">
+          {pending ? (
+            <section className="card p-5 sm:p-6" role="status">
+              <h3 className="section-title flex items-center gap-2"><CheckCircle2 size={18} className="text-emerald-600" aria-hidden="true" /> بيانات التحويل وصلتنا</h3>
+              <p className="mt-3 text-sm leading-7 text-ink-700">فريق دروس هيطابق التحويل مع كشف الحساب، وأول ما يتأكد اشتراكك هيتجدد وهيوصلك إشعار. مش محتاج تبعت حاجة تاني.</p>
+            </section>
+          ) : (
+            <>
+              <section className="card p-5 sm:p-6" aria-labelledby="renewal-instapay-title">
+                <h3 id="renewal-instapay-title" className="section-title flex items-center gap-2"><Smartphone size={18} className="text-grape-600" aria-hidden="true" /> حوّل المبلغ</h3>
+                <p className="mt-3 text-sm leading-7 text-ink-700">حوّل <b><bdi>{fmtPlanMoney(upcoming.total)}</bdi></b> على حساب دروس على <bdi>InstaPay</bdi>:</p>
+                <InstapayAccount className="mt-2" />
+              </section>
+              <section className="card p-5 sm:p-6" aria-labelledby="renewal-payment-title">
+                <h3 id="renewal-payment-title" className="section-title">ابعت بيانات التحويل</h3>
+                <ClaimForm key={upcoming.total} total={upcoming.total} onSent={onSent} />
+              </section>
+            </>
+          )}
         </div>
-
-        <aside className="space-y-5">
+        <aside className="min-w-0 space-y-5">
           <section className="card p-5 sm:p-6" aria-labelledby="renewal-summary-title">
-            <h3 id="renewal-summary-title" className="section-title">ملخص التجديد</h3>
-            <div className="mt-2">
-              <Row label="الخطة" value={plan ? <span dir="ltr">{plan.name}</span> : null} />
-              <Row label="الفترة" value={nextPeriod} />
-              <Row label="الاشتراك" value={money(estimate?.base) && <span dir="ltr">{money(estimate.base)}</span>} />
-              <Row label={estimate ? `${estimate.extra} طلاب إضافيين × ${plan.extraStudentPrice}` : 'طلاب إضافيون'} value={money(estimate?.charge) && <span dir="ltr">{money(estimate.charge)}</span>} />
-              <Row label="المطلوب" value={money(estimate?.total) && <span dir="ltr">{money(estimate.total)}</span>} strong />
-            </div>
-            <p className="mt-2 text-xs text-ink-500">ده تقدير من خطتك واستخدامك، والمبلغ النهائي هيظهر في فاتورة التجديد.</p>
+            <h3 id="renewal-summary-title" className="section-title">الفاتورة</h3>
+            <div className="mt-2"><InvoiceLines upcoming={upcoming} /></div>
+            <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-ink-600"><Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> الـ {BONUS_DAYS} يوم الهدية مع أول دفعة مؤكدة بس، ومش بتتضاف في التجديد.</p>
           </section>
-
           <section className="card p-5 sm:p-6">
-            <h3 className="flex items-center gap-2 font-display font-bold text-ink-900"><Info size={16} className="text-brand-600" aria-hidden="true" /> ملحوظة</h3>
-            <p className="mt-2 text-sm leading-7 text-ink-600">مكافأة الـ {BONUS_DAYS} يوم خاصة بأول دفعة مؤكدة فقط، فمش بتتضاف في التجديد.</p>
-          </section>
-
-          <section className="card p-5 sm:p-6">
-            <h3 className="mb-3 text-sm font-bold text-ink-700">حالة آخر طلب دفع</h3>
-            <LatestRequest invoices={invoices} loadError={loadError} />
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-ink-200 pt-3 text-xs text-ink-500">
-              الحالات الممكنة:
-              {['PENDING_REVIEW', 'VERIFIED', 'REJECTED'].map((k) => <StatusChip key={k} tone={INVOICE_STATES[k].tone}>{INVOICE_STATES[k].label}</StatusChip>)}
-            </div>
+            <h3 className="mb-3 text-sm font-bold text-ink-700">آخر دفعة</h3>
+            <LatestRequest invoices={invoices} />
           </section>
         </aside>
       </div>

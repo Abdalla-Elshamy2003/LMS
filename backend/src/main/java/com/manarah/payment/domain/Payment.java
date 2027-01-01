@@ -35,4 +35,12 @@ public class Payment extends BaseEntity {
 
     @Column(name = "paid_at", nullable = false)
     private Instant paidAt = Instant.now();
+
+    /** Set when the payment was recorded by mistake: it stays on the invoice, and counts for nothing. */
+    @Column(name = "voided_at")
+    private Instant voidedAt;
+    @Column(name = "voided_by")
+    private Long voidedBy;
+    @Column(name = "void_reason")
+    private String voidReason;
 }

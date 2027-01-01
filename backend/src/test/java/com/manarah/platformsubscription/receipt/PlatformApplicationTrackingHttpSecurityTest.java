@@ -71,20 +71,23 @@ class PlatformApplicationTrackingHttpSecurityTest {
         var before = counts();
         var app = mvc.perform(read("")).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.applicationStatus").value("SUBMITTED"))
-                .andExpect(jsonPath("$.administrativeApprovalStatus").value("NOT_TRACKED"))
+                .andExpect(jsonPath("$.administrativeApprovalStatus").value("PENDING"))
                 .andExpect(jsonPath("$.receiptIntakeEnabled").value(false)).andReturn().getResponse();
         assertThat(app.getHeaders("Vary")).anyMatch(v -> v.contains("Authorization"));
         assertThat(app.getContentAsString()).doesNotContain("secret@example.test", "private note", "accessToken", "applicationId");
         mvc.perform(read("/invoice")).andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(125.00))
                 .andExpect(jsonPath("$.currency").value("EGP")).andExpect(jsonPath("$.expired").value(true))
-                .andExpect(jsonPath("$.financialConfirmationStatus").value("NOT_TRACKED"));
+                .andExpect(jsonPath("$.financialConfirmationStatus").value("NOT_CONFIRMED"));
         mvc.perform(read("/payment-instructions")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.availability").value("UNAVAILABLE")).andExpect(jsonPath("$.instructions").isEmpty());
         assertThat(counts()).isEqualTo(before);
         assertThatThrownBy(() -> jdbc.update("UPDATE platform_application_invoices SET amount=1 WHERE id=?", invoice.getId()))
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThat(invoices.findById(invoice.getId()).orElseThrow().getAmount()).isEqualByComparingTo("125.00");
-        jdbc.update("UPDATE platform_applications SET status='REJECTED' WHERE id=?", application.getId());
+        jdbc.update("UPDATE platform_applications SET status='REJECTED', reject_reason='OTHER', reject_message='سبب الرفض' WHERE id=?", application.getId());
+        mvc.perform(read("")).andExpect(status().isOk()).andExpect(jsonPath("$.administrativeApprovalStatus").value("REJECTED"))
+                .andExpect(jsonPath("$.rejectionMessage").value("سبب الرفض"));
+        jdbc.update("UPDATE platform_applications SET status='SOMETHING_NEW' WHERE id=?", application.getId());
         mvc.perform(read("")).andExpect(status().isServiceUnavailable()).andExpect(header().string("Retry-After", "30")).andExpect(jsonPath("$.details.code").value("TRACKING_STATE_UNAVAILABLE"));
     }
     @Test void loginCookieIdorQueryAndDependenciesCannotBypassFence() throws Exception {

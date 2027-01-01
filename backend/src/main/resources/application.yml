@@ -63,6 +63,12 @@ manarah:
   # send out — password-reset mails, payment redirects. Without it those links are relative and
   # unusable from an inbox, so set MANARAH_PUBLIC_APP_URL on any real deployment.
   public-app-url: ${MANARAH_PUBLIC_APP_URL:}
+  # Owners' sales settlements. Fee and tax are the shares taken off card sales before the 70/30 split; leave them at 0
+  # until the gateway contract and the accountant give the real numbers. A sale can be withdrawn after the hold days.
+  settlements:
+    card-fee-percent: ${MANARAH_SETTLEMENT_CARD_FEE_PERCENT:0}
+    tax-percent: ${MANARAH_SETTLEMENT_TAX_PERCENT:0}
+    hold-days: ${MANARAH_SETTLEMENT_HOLD_DAYS:14}
   head-office:
     # The tenant that runs the platform (contact messages go to it). Blank = the one managing the most teacher spaces.
     tenant-id: ${MANARAH_HEAD_OFFICE_TENANT_ID:}

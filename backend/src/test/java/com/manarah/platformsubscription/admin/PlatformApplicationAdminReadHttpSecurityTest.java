@@ -68,17 +68,18 @@ class PlatformApplicationAdminReadHttpSecurityTest {
             assertThat(node.has(field)).isTrue(); assertThat(node.get(field).isNull()).isTrue();
         }
         assertThat(node.path("expectedStudents").asText()).isEqualTo("not a number");
-        for (String field : List.of("administrativeApprovalStatus", "financialConfirmationStatus", "subscriptionStatus"))
-            assertThat(node.path(field).asText()).isEqualTo("NOT_TRACKED");
-        for (String field : List.of("provisioningAvailability", "receiptEvidence"))
-            assertThat(node.path(field).asText()).isEqualTo("NOT_AVAILABLE");
+        assertThat(node.path("administrativeApprovalStatus").asText()).isEqualTo("PENDING");
+        assertThat(node.path("financialConfirmationStatus").asText()).isEqualTo("NOT_CONFIRMED");
+        assertThat(node.path("subscriptionStatus").asText()).isEqualTo("NOT_STARTED");
+        assertThat(node.path("receiptEvidence").asText()).isEqualTo("NOT_AVAILABLE");
+        assertThat(node.path("review").path("decidedAt").isNull()).isTrue();
         assertThat(node.path("receiptIntakeEnabled").asBoolean()).isFalse();
         assertThat(node.path("invoiceExpired").asBoolean()).isTrue();
         assertThat(node.toString()).doesNotContain("idempotency", "fingerprint", "password", "Token", "receiptUrl");
         var invoice = response(read("/" + id + "/invoice"));
         assertThat(invoice.path("amount").decimalValue()).isEqualByComparingTo("125.00");
         assertThat(invoice.path("expired").asBoolean()).isTrue();
-        assertThat(invoice.path("financialConfirmationStatus").asText()).isEqualTo("NOT_TRACKED");
+        assertThat(invoice.path("financialConfirmationStatus").asText()).isEqualTo("NOT_CONFIRMED");
         assertThat(invoice.has("observedAt")).isTrue();
         assertThat(jdbc.queryForObject("SELECT status FROM platform_application_invoices WHERE application_id=?", String.class, id)).isEqualTo("UNPAID");
     }
@@ -152,7 +153,8 @@ class PlatformApplicationAdminReadHttpSecurityTest {
             mvc.perform(read("").param("cursor", value)).andExpect(status().isBadRequest());
         for (String value : List.of("", " ", "a", "a".repeat(101))) mvc.perform(read("").param("q", value)).andExpect(status().isBadRequest());
         mvc.perform(read("").param("q", "a".repeat(100))).andExpect(status().isOk());
-        mvc.perform(read("").param("status", "APPROVED")).andExpect(status().isBadRequest());
+        mvc.perform(read("").param("status", "UNKNOWN")).andExpect(status().isBadRequest());
+        mvc.perform(read("").param("status", "APPROVED")).andExpect(status().isOk());
         mvc.perform(read("").param("accountType", "OTHER")).andExpect(status().isBadRequest());
         mvc.perform(read("").param("size", "1", "2")).andExpect(status().isBadRequest());
         for (String path : List.of("/0", "/-1", "/not-a-number", "/0/invoice", "/0/events"))

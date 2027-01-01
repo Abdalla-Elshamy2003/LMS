@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { ArrowRight, Building2, UserRound } from 'lucide-react'
 import { Avatar, ErrorState, PageLoader, Tag } from '../../../components/ui'
 import { useResource } from '../../../hooks/useResource'
 import { fmtDateTime } from '../../../lib/format'
+import { Notice } from '../../_shared'
 import { applicantType } from '../applicationFlow'
 import { adminReadError, applicationStatus } from '../applications'
 import { Field } from './ApplicationPrimitives'
@@ -40,12 +42,14 @@ function Applicant({ application: a }) {
 
 /**
  * One application (design 08), by its internal id: the applicant and the plan snapshot, its invoice (step 1), the
- * decision (step 2, not available yet) and its events. The invoice and events load on their own, so one failing
+ * decision (step 2) and its events. The invoice and events load on their own, so one failing
  * leaves the rest readable. `onBack` returns to the list on the same route.
  */
 export default function SubscriptionApplicationDetails({ id, onBack }) {
   const { data: a, loading, error, status, reload } = useResource(`/platform/admin/applications/${id}`)
   const invoice = useResource(`/platform/admin/applications/${id}/invoice`)
+  const [done, setDone] = useState('')
+  const changed = (message) => { setDone(message); reload(); invoice.reload() }
   const state = a && applicationStatus(a.applicationStatus)
   return (
     <div className="space-y-4">
@@ -58,6 +62,7 @@ export default function SubscriptionApplicationDetails({ id, onBack }) {
           </div>
         )}
       </div>
+      <Notice tone="success">{done}</Notice>
       {!a && loading && <PageLoader />}
       {!a && error && <div className="card"><ErrorState message={adminReadError(status)} onRetry={reload} /></div>}
       {a && (
@@ -65,10 +70,10 @@ export default function SubscriptionApplicationDetails({ id, onBack }) {
           <div className="min-w-0 space-y-4">
             <Applicant application={a} />
             <ApplicationPlanSummary application={a} />
-            <PaymentVerificationSection reference={a.publicRef} invoice={invoice} />
-            <ApplicationReviewActions reference={a.publicRef} />
+            <PaymentVerificationSection application={a} invoice={invoice} onChanged={changed} />
+            <ApplicationReviewActions application={a} onChanged={changed} />
           </div>
-          <div><ApplicationAuditHistory applicationId={a.id} /></div>
+          <div><ApplicationAuditHistory key={a.applicationStatus} applicationId={a.id} /></div>
         </div>
       )}
     </div>

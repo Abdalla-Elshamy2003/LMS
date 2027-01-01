@@ -1,5 +1,6 @@
 import { AlertTriangle, Gauge, HardDrive, GraduationCap, Users } from 'lucide-react'
 import { ProgressBar } from '../../../components/ui'
+import { fmtDateTime } from '../../../lib/format'
 import { STUDENT_COUNT_RULES, fmtBytes, meterLevel, roleCopy, usagePercent } from '../subscription'
 import { SectionCard, Unavailable } from './ApplicationPrimitives'
 
@@ -18,12 +19,14 @@ function Meter({ icon: Icon, label, hint, used, limit, format = (n) => n, neutra
   const percent = usagePercent(used, limit)
   const level = meterLevel(used, limit)
   const look = level === 'full' && neutralWhenFull ? LEVEL.ok : LEVEL[level]
+  // The server sends a null limit for "no limit in the plan"; a missing one is unknown.
+  const unlimited = typeof used === 'number' && limit === null
   return (
     <div className="rounded-xl bg-ink-50 p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-sm font-bold text-ink-900"><Icon size={16} className="text-brand-700" aria-hidden="true" /> {label}</p>
         <p className="text-sm font-bold text-ink-700">
-          {percent == null ? <Unavailable /> : <span dir="ltr">{format(used)} / {format(limit)}</span>}
+          {unlimited ? <><bdi dir="ltr">{format(used)}</bdi> · بلا حد</> : percent == null ? <Unavailable /> : <span dir="ltr">{format(used)} / {format(limit)}</span>}
         </p>
       </div>
       {percent != null && <ProgressBar value={percent} color={look.bar} className="mt-3" />}
@@ -38,13 +41,13 @@ function Meter({ icon: Icon, label, hint, used, limit, format = (n) => n, neutra
 }
 
 /**
- * Teacher seats, active students and storage. `usage` is the future usage endpoint response; null today.
+ * Teacher seats, active students and storage. `usage` is GET /me/platform-subscription/usage; null while unread.
  * `stacked` lays the three meters one under another, for the half-width column of «اشتراكي» (design 12).
  */
 export default function UsageMeters({ role, usage = null, stacked = false }) {
   const copy = roleCopy(role)
   return (
-    <SectionCard icon={Gauge} title="الاستخدام الحالي" aside={usage?.measuredAt ? null : <span className="text-xs text-ink-500">بيانات الاستخدام غير متاحة بعد</span>}>
+    <SectionCard icon={Gauge} title="الاستخدام الحالي" aside={usage?.measuredAt && <span className="text-xs text-ink-500">محسوب {fmtDateTime(usage.measuredAt)}</span>}>
       <div className={`grid gap-3 ${stacked ? "" : "md:grid-cols-3"}`}>
         <Meter icon={GraduationCap} label={copy.seatsLabel} hint={copy.seatsHint}
           used={usage?.teacherSeats?.used} limit={usage?.teacherSeats?.limit} neutralWhenFull={role === 'TEACHER'} />

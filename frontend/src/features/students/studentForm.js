@@ -26,10 +26,14 @@ export function studentErrors(form) {
   })
 }
 
+/** The roles the server shows a national ID to. Everyone else sends nothing about it, so nothing is wiped. */
+export const SEES_NATIONAL_ID = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER']
+
 /** What to send: the year's stage goes along, and an empty birth date is left out (the server reads dates only). */
-export function studentBody(form) {
+export function studentBody(form, withNationalId = true) {
   const body = { ...form, fullName: form.fullName.trim(), gradeLevel: levelOf(form.grade) }
   if (body.nationalId !== undefined) body.nationalId = latin(body.nationalId)
+  if (!withNationalId) delete body.nationalId
   if (!body.birthDate) delete body.birthDate
   return body
 }

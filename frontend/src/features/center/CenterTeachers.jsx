@@ -12,15 +12,18 @@ import TeacherModal from './TeacherModal'
 import { useConfirm } from '../_shared/useConfirm'
 import { useDeskAction } from './useDeskAction'
 import TeacherLimitNotice from '../platform-subscriptions/components/TeacherLimitNotice'
+import { usePlatformSubscription } from '../platform-subscriptions/PlatformSubscriptionContext'
 
 /** The center's teachers, each with their groups: the days and hour a group meets, its fee, its room and its students. */
 export default function CenterTeachers() {
   const teachers = useResource('/center/teachers')
   const groups = useCenterGroups()
+  const limits = useResource('/center/me/limits')
+  const { subscription } = usePlatformSubscription()
   const [editing, setEditing] = useState(null) // teacher being added/edited: {} for new
   const [groupEdit, setGroupEdit] = useState(null) // { teacher, group? }
-  const reloadTeachers = teachers.reload, reloadGroups = groups.reload
-  const reload = useCallback(() => Promise.all([reloadTeachers(), reloadGroups()]), [reloadTeachers, reloadGroups])
+  const reloadTeachers = teachers.reload, reloadGroups = groups.reload, reloadLimits = limits.reload
+  const reload = useCallback(() => Promise.all([reloadTeachers(), reloadGroups(), reloadLimits()]), [reloadTeachers, reloadGroups, reloadLimits])
   const desk = useDeskAction(reload)
 
   const toggle = (t) => desk.run({
@@ -39,8 +42,8 @@ export default function CenterTeachers() {
       {dialog}
       <PageHero description="كل مدرس ليه مجموعاته. المجموعة هي الحصة: الأيام والساعة وسعر الحصة — وده اللي بيتطبع على كارت كل طالب فيها."
         actions={<button type="button" className="btn-primary" onClick={() => setEditing({})}><Plus size={18} aria-hidden="true" /> مدرس جديد</button>} />
-      {/* Design 14, teacher-seat warning: renders nothing until the server's limits (GET /api/center/me/limits) are integrated. */}
-      <TeacherLimitNotice seats={null} />
+      {/* Design 14, teacher-seat warning: renders nothing while there is room, or for a plan with no limit. */}
+      <TeacherLimitNotice seats={limits.data?.teacherSeats} plan={subscription?.plan} />
       <ActionNotice notice={desk.notice} />
 
       <Resource resource={teachers} skeleton={<SkeletonList rows={3} className="h-40" />}

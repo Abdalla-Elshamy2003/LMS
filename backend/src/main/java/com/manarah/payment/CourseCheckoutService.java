@@ -201,6 +201,7 @@ public class CourseCheckoutService {
                 return;
             }
             order.setStatus(REFUNDED);
+            order.setRefundedAt(Instant.now());
             orders.saveAndFlush(order);
             enrollments.findByTenantIdAndStudentIdAndCourseId(order.getTenantId(), order.getStudentId(), order.getCourseId())
                     .ifPresent(e -> courseAccess.release(e.getId(), Instant.now()));

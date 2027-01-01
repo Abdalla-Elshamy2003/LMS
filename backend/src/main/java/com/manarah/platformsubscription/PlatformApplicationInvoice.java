@@ -11,6 +11,7 @@ import java.time.Instant;
 @Getter @Setter
 public class PlatformApplicationInvoice {
     public static final String UNPAID = "UNPAID";
+    public static final String PAID = "PAID";
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

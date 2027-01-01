@@ -13,7 +13,25 @@ import static com.manarah.platformsubscription.admin.PlatformApplicationAdminDto
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class PlatformApplicationAdminController {
     private final PlatformApplicationAdminReadService service;
-    public PlatformApplicationAdminController(PlatformApplicationAdminReadService service) { this.service = service; }
+    private final PlatformApplicationReviewService review;
+    public PlatformApplicationAdminController(PlatformApplicationAdminReadService service, PlatformApplicationReviewService review) {
+        this.service = service; this.review = review;
+    }
+    @PostMapping("/{id}/confirm-payment")
+    public Detail confirmPayment(@AuthenticationPrincipal UserPrincipal actor, HttpServletRequest r, @PathVariable long id,
+            @RequestBody com.manarah.platformsubscription.billing.BillingInput.ConfirmPayment body) {
+        return review.confirmPayment(actor, scoped(r), id, body);
+    }
+    @PostMapping("/{id}/approve")
+    public Detail approve(@AuthenticationPrincipal UserPrincipal actor, HttpServletRequest r, @PathVariable long id,
+            @RequestBody PlatformApplicationReviewService.Approve body) {
+        return review.approve(actor, scoped(r), id, body);
+    }
+    @PostMapping("/{id}/reject")
+    public Detail reject(@AuthenticationPrincipal UserPrincipal actor, HttpServletRequest r, @PathVariable long id,
+            @RequestBody PlatformApplicationReviewService.Reject body) {
+        return review.reject(actor, scoped(r), id, body);
+    }
     @GetMapping
     public Applications list(@AuthenticationPrincipal UserPrincipal actor, HttpServletRequest r) {
         return service.list(actor, scoped(r), value(r, "status"), value(r, "accountType"), value(r, "q"),
