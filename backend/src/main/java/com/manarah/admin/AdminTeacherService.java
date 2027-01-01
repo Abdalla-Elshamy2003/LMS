@@ -164,7 +164,7 @@ public class AdminTeacherService {
         Long branchId = users.findById(a.getTeacherId()).map(User::getBranchId).orElseThrow();
         String subject = blank(req.subject()) ? teacherSubject : optional(req.subject(), 100);
         var create = new CreateCourseRequest(required(req.title(), 200, "اكتب اسم كل كورس"), subject, optional(req.gradeLevel(), 60),
-                optional(req.description(), 5000), CourseService.validPrice(req.price() == null ? BigDecimal.ZERO : req.price()), a.getTeacherId(),
+                optional(req.description(), 5000), req.price(), a.getTeacherId(),
                 branchId, req.coverUrl(), null, optional(req.grade(), 80));
         Course c = courseService.createIn(a.getTenantId(), branchId, a.getTeacherId(), create,
                 req.status() == null ? "ACTIVE" : CourseService.visibleStatus(req.status()));

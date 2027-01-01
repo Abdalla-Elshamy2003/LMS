@@ -178,7 +178,7 @@ class SecurityRegressionTest {
         String owner = login("teacher@manarah.io").token();
         String other = login("sara@manarah.io").token();
         long courseId = json.readTree(mvc.perform(post("/api/courses").header("Authorization", "Bearer " + owner)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"ملكية المحتوى\",\"subject\":\"رياضيات\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"ملكية المحتوى\",\"subject\":\"رياضيات\",\"price\":0}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("summary").path("id").asLong();
         mvc.perform(post("/api/courses/" + courseId + "/modules").header("Authorization", "Bearer " + other)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"اختراق\"}"))

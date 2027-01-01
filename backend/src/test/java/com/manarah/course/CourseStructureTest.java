@@ -45,7 +45,7 @@ class CourseStructureTest {
         String admin = login("admin@manarah.io", "manarah123");
         for (String slug : List.of("order-a", "order-b"))
             ok(post("/api/admin/teachers"), admin, Map.of("name", "مستر " + slug, "subject", "الرياضيات", "slug", slug,
-                    "username", slug.replace('-', '.'), "password", "TestPass123!", "courses", List.of(Map.of("title", "رياضة تالتة ثانوي"))));
+                    "username", slug.replace('-', '.'), "password", "TestPass123!", "courses", List.of(Map.of("title", "رياضة تالتة ثانوي", "price", 0))));
         String teacher = login("order.a", "TestPass123!"), other = login("order.b", "TestPass123!");
         long course = ok(get("/api/courses"), teacher, null).path(0).path("id").asLong();
         long algebra = ok(post("/api/courses/" + course + "/modules"), teacher, Map.of("title", "الجبر")).path("id").asLong();
