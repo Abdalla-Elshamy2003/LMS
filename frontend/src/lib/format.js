@@ -5,6 +5,9 @@ export const fmtMoney = (n) =>
 
 export const fmtPct = (n) => `${(Math.round((n ?? 0) * 10) / 10).toLocaleString('ar-EG')}٪`
 
+/** A rate the server may not have yet: nothing recorded reads as a dash, never as 0٪. */
+export const fmtRate = (n) => (n == null ? '—' : `${Math.round(n).toLocaleString('ar-EG')}٪`)
+
 export function fmtDate(iso) {
   if (!iso) return '—'
   try {
@@ -49,6 +52,7 @@ export const ACADEMIC_STATUS = {
   AVERAGE: { label: 'متوسط', color: 'text-amber-800 bg-amber-50 border-amber-200', dot: 'bg-amber-500' },
   NEEDS_ATTENTION: { label: 'يحتاج متابعة', color: 'text-orange-800 bg-orange-50 border-orange-200', dot: 'bg-orange-500' },
   AT_RISK: { label: 'معرّض للخطر', color: 'text-rose-800 bg-rose-50 border-rose-200', dot: 'bg-rose-500' },
+  NO_DATA: { label: 'لسه مفيش بيانات', color: 'text-ink-700 bg-ink-100 border-ink-200', dot: 'bg-ink-400' },
 }
 
 export const STUDENT_STATUS = {

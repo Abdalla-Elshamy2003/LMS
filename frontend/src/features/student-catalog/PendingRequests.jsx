@@ -4,6 +4,7 @@ import api from '../../lib/api'
 import { fmtMoney, timeAgo } from '../../lib/format'
 import { apiErrorMessage } from '../../lib/apiError'
 import { EmptyState, Section, Spinner, Tag } from '../../components/ui'
+import { useConfirm } from '../_shared'
 import { monthsLabel } from '../../lib/subscriptions'
 import { METHOD_META } from '../../components/payments/PaymentIcon'
 
@@ -16,6 +17,7 @@ export default function PendingRequests({ onCount }) {
   const [rows, setRows] = useState(null)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState('')
+  const [confirm, dialog] = useConfirm()
   const load = () => Promise.all([
     api.get('/plans/requests').then((r) => r.data).catch(() => []),
     api.get('/enrollments/pending').then((r) => r.data).catch(() => []),
@@ -31,7 +33,6 @@ export default function PendingRequests({ onCount }) {
   useEffect(() => { if (rows) onCount?.(rows.length) }, [rows, onCount])
 
   const act = async (row, kind) => {
-    if (kind === 'reject' && !window.confirm(`إلغاء طلب ${row.studentName} (${row.what})؟`)) return
     setBusy(row.key); setError('')
     try {
       if (row.kind === 'plan') {
@@ -78,7 +79,7 @@ export default function PendingRequests({ onCount }) {
                 <button type="button" disabled={busy === r.key} onClick={() => act(r, 'activate')} className="btn-primary">
                   {busy === r.key ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <CheckCircle2 size={16} aria-hidden="true" />} فعّل
                 </button>
-                <button type="button" disabled={busy === r.key} onClick={() => act(r, 'reject')} className="btn-ghost px-3.5" aria-label={`إلغاء طلب ${r.studentName}`}>
+                <button type="button" disabled={busy === r.key} onClick={() => confirm({ title: `تلغي طلب ${r.studentName}؟`, text: r.what, label: 'الغي الطلب', onConfirm: () => act(r, 'reject') })} className="btn-ghost px-3.5" aria-label={`إلغاء طلب ${r.studentName}`}>
                   <X size={16} aria-hidden="true" />
                 </button>
               </div>
@@ -86,6 +87,7 @@ export default function PendingRequests({ onCount }) {
           ))}
         </ul>
       )}
+      {dialog}
     </Section>
   )
 }

@@ -1,8 +1,7 @@
 import { forwardRef } from 'react'
 import { ReportHeader, ReportFooter, ReportPage, StatBox } from './ReportChrome'
-import { ACADEMIC_STATUS, fmtDate } from '../../lib/format'
-
-const catLabel = (c) => ({ QUIZ: 'اختبار قصير', EXAM: 'امتحان', HOMEWORK: 'واجب', MIDTERM: 'نصف الفصل', FINAL: 'نهائي', OTHER: 'أخرى' }[c] || c)
+import { catLabel } from '../../features/profile/studentProfile.config'
+import { ACADEMIC_STATUS, fmtDate, fmtRate } from '../../lib/format'
 
 /** Printable student report (§46): attendance, grades, homework, progress — one A4 page. */
 const StudentReportPrint = forwardRef(function StudentReportPrint({ detail, grades, timeline }, ref) {
@@ -26,10 +25,10 @@ const StudentReportPrint = forwardRef(function StudentReportPrint({ detail, grad
         </div>
 
         <div className="mt-6 flex gap-4">
-          <StatBox label="المعدل العام" value={`${Math.round(s.overallPercent)}٪`} tone="brand" />
-          <StatBox label="نسبة الحضور" value={`${Math.round(s.attendanceRate)}٪`} tone="mint" />
-          <StatBox label="الواجبات" value={`${Math.round(s.homeworkRate)}٪`} tone="sun" />
-          <StatBox label="متوسط الدرجات" value={`${Math.round(s.avgScore)}٪`} tone="grape" />
+          <StatBox label="المعدل العام" value={fmtRate(s.overallPercent)} tone="brand" />
+          <StatBox label="نسبة الحضور" value={fmtRate(s.attendanceRate)} tone="mint" />
+          <StatBox label="الواجبات" value={fmtRate(s.homeworkRate)} tone="sun" />
+          <StatBox label="متوسط الدرجات" value={fmtRate(s.avgScore)} tone="grape" />
         </div>
 
         <div className="mt-8">

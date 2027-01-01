@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import api from '../../lib/api'
-import { apiErrorMessage } from '../../lib/apiError'
-import { Field, Spinner } from '../../components/ui'
+import { useAction } from '../../hooks/useResource'
+import { Field } from '../../components/ui'
+import { Notice, PendingButton } from '../_shared'
+import { gradeErrors } from '../students/studentForm'
 import { GRADE_CATEGORIES } from './studentProfile.config'
 
 const EMPTY = { title: '', category: 'QUIZ', score: '', maxScore: '' }
@@ -13,33 +15,21 @@ const EMPTY = { title: '', category: 'QUIZ', score: '', maxScore: '' }
  */
 export default function AddGradeForm({ studentId, onCancel, onSaved }) {
   const [form, setForm] = useState(EMPTY)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [touched, setTouched] = useState(false)
+  const save = useAction((body) => api.post('/gradebook/grades', body), { onSuccess: onSaved, fallback: 'تعذّر حفظ الدرجة' })
+  const errors = touched ? gradeErrors(form) : {}
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
-
-  const submit = async (e) => {
+  const submit = (e) => {
     e.preventDefault()
-    setBusy(true); setError('')
-    try {
-      await api.post('/gradebook/grades', {
-        studentId: Number(studentId),
-        title: form.title.trim(),
-        category: form.category,
-        score: Number(form.score),
-        maxScore: Number(form.maxScore),
-      })
-      await onSaved()
-    } catch (err) {
-      setError(apiErrorMessage(err, 'تعذّر حفظ الدرجة'))
-    } finally {
-      setBusy(false)
-    }
+    setTouched(true)
+    if (Object.keys(gradeErrors(form)).length) return
+    save.run({ studentId: Number(studentId), title: form.title.trim(), category: form.category, score: Number(form.score), maxScore: Number(form.maxScore) })
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-5">
-      <Field label="اسم التقييم" required className="sm:col-span-2">
-        {(p) => <input {...p} className="input" placeholder="مثال: امتحان الشهر" value={form.title} onChange={set('title')} />}
+    <form onSubmit={submit} noValidate className="grid items-start gap-3 sm:grid-cols-5">
+      <Field label="اسم التقييم" required error={errors.title} className="sm:col-span-2">
+        {(p) => <input {...p} maxLength={150} className="input" placeholder="مثال: امتحان الشهر" value={form.title} onChange={set('title')} />}
       </Field>
       <Field label="النوع">
         {(p) => (
@@ -48,17 +38,15 @@ export default function AddGradeForm({ studentId, onCancel, onSaved }) {
           </select>
         )}
       </Field>
-      <Field label="الدرجة" required>
-        {(p) => <input {...p} type="number" inputMode="decimal" step="0.5" min="0" className="input" value={form.score} onChange={set('score')} />}
+      <Field label="الدرجة" required error={errors.score}>
+        {(p) => <input {...p} type="number" inputMode="decimal" step="any" min="0" className="input" value={form.score} onChange={set('score')} />}
       </Field>
-      <Field label="من" required>
-        {(p) => <input {...p} type="number" inputMode="decimal" step="0.5" min="1" className="input" value={form.maxScore} onChange={set('maxScore')} />}
+      <Field label="من" required error={errors.maxScore}>
+        {(p) => <input {...p} type="number" inputMode="decimal" step="any" min="0" className="input" value={form.maxScore} onChange={set('maxScore')} />}
       </Field>
-      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs font-bold text-rose-700 sm:col-span-5">{error}</p>}
+      <Notice tone="danger" className="sm:col-span-5">{save.error}</Notice>
       <div className="flex flex-wrap gap-2 sm:col-span-5">
-        <button type="submit" disabled={busy} className="btn-primary">
-          {busy && <Spinner className="h-4 w-4 border-white/40 border-t-white" />}احفظ الدرجة
-        </button>
+        <PendingButton pending={save.pending}>احفظ الدرجة</PendingButton>
         <button type="button" onClick={onCancel} className="btn-ghost">إلغاء</button>
       </div>
     </form>

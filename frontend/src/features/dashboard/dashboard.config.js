@@ -24,6 +24,19 @@ export const HOMEWORK_STATUS = {
   MISSING: { label: 'غائب', tone: 'danger' },
 }
 
+/** A child's place in a course, in words. */
+export const ENROLLMENT_STATUS = {
+  ACTIVE: { label: 'مشترك', tone: 'success' },
+  COMPLETED: { label: 'خلّص الكورس', tone: 'brand' },
+  TRIAL: { label: 'في انتظار الدفع', tone: 'warning' },
+  PENDING_PAYMENT: { label: 'في انتظار الدفع', tone: 'warning' },
+  SUSPENDED: { label: 'متوقف', tone: 'danger' },
+  INACTIVE: { label: 'متوقف', tone: 'neutral' },
+  DROPPED: { label: 'خرج من الكورس', tone: 'neutral' },
+  CANCELLED: { label: 'اتلغى', tone: 'neutral' },
+  EXPIRED: { label: 'اشتراكه انتهى', tone: 'warning' },
+}
+
 export const LEVEL_LABEL = { DIAMOND: 'ماسي', PLATINUM: 'بلاتيني', GOLD: 'ذهبي', SILVER: 'فضي', BRONZE: 'برونزي' }
 
 export const STUDENT_SHORTCUTS = [

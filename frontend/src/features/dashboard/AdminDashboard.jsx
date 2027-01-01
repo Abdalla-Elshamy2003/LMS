@@ -2,7 +2,7 @@ import { Suspense, lazy } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, BookOpen, GraduationCap, TrendingUp, Users, Wallet } from 'lucide-react'
 import { ErrorState, HeroFact, Section, Skeleton, StatTile } from '../../components/ui'
-import { ACADEMIC_STATUS, fmtMoney, fmtNum } from '../../lib/format'
+import { ACADEMIC_STATUS, fmtMoney, fmtNum, fmtRate } from '../../lib/format'
 import LearningHub from '../../components/LearningHub'
 import PendingRequests from '../student-catalog/PendingRequests'
 import DashboardBanner from './DashboardBanner'
@@ -63,7 +63,7 @@ export default function AdminDashboard({ user, data }) {
         <StatTile icon={Users} tone="brand" label="إجمالي الطلاب" value={k.students} />
         <StatTile icon={GraduationCap} tone="grape" label="المدرسون" value={k.teachers} />
         <StatTile icon={BookOpen} tone="mint" label="الكورسات" value={k.courses} />
-        <StatTile icon={TrendingUp} tone="success" label="متوسط الأداء" value={k.avgOverall} suffix="٪" />
+        <StatTile icon={TrendingUp} tone="success" label="متوسط الأداء" value={k.avgOverall} format={fmtRate} hint={k.avgOverall == null ? 'لسه مفيش بيانات' : undefined} />
         <StatTile icon={Wallet} tone="sun" label="المحصّل" value={k.collected} format={money} />
         <StatTile icon={AlertTriangle} tone="danger" label="المتأخرات" value={k.outstanding} format={money} />
       </div>

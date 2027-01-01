@@ -19,10 +19,12 @@ export const GRADE_CATEGORIES = [
   ['ORAL', 'شفوي'], ['PARTICIPATION', 'مشاركة'], ['OTHER', 'أخرى'],
 ]
 
-const CATEGORY_LABELS = { QUIZ: 'اختبار قصير', EXAM: 'امتحان', HOMEWORK: 'واجب', MIDTERM: 'نصف الفصل', FINAL: 'نهائي', OTHER: 'أخرى' }
+const CATEGORY_LABELS = { ...Object.fromEntries(GRADE_CATEGORIES), MIDTERM: 'نصف الفصل', FINAL: 'نهائي' }
 export const catLabel = (c) => CATEGORY_LABELS[c] || c
 
 export const GRADING_ROLES = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'ASSISTANT']
+/** Who may correct a student's record and link their guardians. */
+export const RECORD_ROLES = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'ASSISTANT']
 export const NOTES_ROLES = ['TEACHER', 'ASSISTANT']
 
 /** The four headline rates on a student's record, each in one of the logo inks. */

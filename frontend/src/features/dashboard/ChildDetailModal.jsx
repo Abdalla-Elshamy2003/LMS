@@ -4,11 +4,11 @@ import { fileUrl } from '../../lib/api'
 import { fmtDate } from '../../lib/format'
 import { ErrorState, Modal, Tag } from '../../components/ui'
 import DataTable from '../_shared/DataTable'
-import { HOMEWORK_STATUS } from './dashboard.config'
+import { ENROLLMENT_STATUS, HOMEWORK_STATUS } from './dashboard.config'
 
 const ENROLLMENT_COLUMNS = [
   { key: 'courseTitle', header: 'الكورس', primary: true, cell: (i) => <span className="font-semibold text-ink-900">{i.courseTitle}</span> },
-  { key: 'status', header: 'الحالة', cell: (i) => <Tag tone="brand">{i.status}</Tag> },
+  { key: 'status', header: 'الحالة', cell: (i) => <Tag tone={(ENROLLMENT_STATUS[i.status] || {}).tone || 'neutral'}>{(ENROLLMENT_STATUS[i.status] || {}).label || 'غير محدد'}</Tag> },
 ]
 
 const EXAM_COLUMNS = [
