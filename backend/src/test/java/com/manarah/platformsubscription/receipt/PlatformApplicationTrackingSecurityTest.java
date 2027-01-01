@@ -24,7 +24,7 @@ class PlatformApplicationTrackingSecurityTest {
     @BeforeEach void setup() {
         token = tokens.issue(PlatformReceiptFoundationTest.application(Instant.now()));
         when(repository.bound(1, PlatformReceiptFoundationTest.REF)).thenReturn(true);
-        when(ips.resolve(any())).thenReturn("192.0.2.1");
+        when(ips.resolve(any())).thenReturn("192.0.2.1"); when(ips.bestEffort(any())).thenReturn("192.0.2.1");
         filter = new PlatformReceiptBoundaryFilter(new PlatformApplicationAccessService(tokens, repository), ips, uploads, errors, limits);
     }
     MockHttpServletRequest request(String method, String path, String auth) {
@@ -108,10 +108,14 @@ class PlatformApplicationTrackingSecurityTest {
         doThrow(new PlatformReceiptException(429, "TRACKING_RATE_LIMITED", 12)).when(limits).ip(anyString());
         var limited = run(request("GET", ROOT, null)); assertThat(limited.getStatus()).isEqualTo(429);
         assertThat(limited.getHeader("Retry-After")).isEqualTo("12"); verifyNoInteractions(repository);
-        reset(limits); when(ips.resolve(any())).thenThrow(PlatformReceiptException.unavailable());
+        reset(limits); doThrow(PlatformApplicationTrackingRoutes.unavailable()).when(limits).ip(anyString());
         var unavailable = run(request("GET", ROOT, null)); assertThat(unavailable.getStatus()).isEqualTo(503);
         assertThat(unavailable.getHeader("Retry-After")).isEqualTo("30");
         assertThat(unavailable.getContentAsString()).contains("TRACKING_UNAVAILABLE").doesNotContain("RECEIPT_INTAKE");
+    }
+    @Test void trackingWorksBeforeTrustedProxiesAreConfigured() throws Exception {
+        when(ips.resolve(any())).thenThrow(PlatformReceiptException.unavailable());
+        assertThat(run(request("GET", ROOT, "Application " + token)).getStatus()).isEqualTo(204);
     }
     @Test void guardedParserFailuresUseTrackingCodes() throws Exception {
         for (String operation : List.of("reader", "parts", "part", "parameter", "map", "names", "values", "stream", "listener", "oversize")) {
