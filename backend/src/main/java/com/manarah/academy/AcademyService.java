@@ -110,7 +110,11 @@ public class AcademyService {
         if (!actor.isAdmin()) throw new ForbiddenException("ربط الحساب متاح للإدارة فقط");
         var a = academies.findById(id).orElseThrow(() -> NotFoundException.of("صفحة المدرس", id));
         if (!a.getManagerTenantId().equals(actor.getTenantId())) throw new ForbiddenException("هذه الصفحة تتبع إدارة أخرى");
-        if (userId == null) { a.setOwnerUserId(null); return academies.save(a); }
+        if (userId == null) {
+            audit.record(actor, "ACADEMY_OWNER_UNLINKED", "TeacherAcademy", a.getId(), "user=" + a.getOwnerUserId(), null);
+            a.setOwnerUserId(null);
+            return academies.save(a);
+        }
         var u = users.findById(userId).filter(x -> x.getTenantId().equals(actor.getTenantId()))
                 .orElseThrow(() -> NotFoundException.of("المستخدم", userId));
         if (u.getRole() != Role.TEACHER) throw new BadRequestException("اختر حساب مدرس");
