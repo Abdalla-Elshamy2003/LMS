@@ -24,6 +24,19 @@ public class CertificateService {
     private final CertificateRepository certificates;
     private final StudentRepository students;
     private final CourseRepository courses;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.manarah.enrollment.repo.EnrollmentRepository enrollments;
+
+    public record CourseOption(Long id, String title) {}
+
+    /** The courses a certificate can name for this student: the ones they are enrolled in. */
+    public java.util.List<CourseOption> coursesOf(Long studentId) {
+        Long tenantId = TenantContext.require();
+        return enrollments.findByTenantIdAndStudentId(tenantId, studentId).stream()
+                .map(e -> courses.findByTenantIdAndId(tenantId, e.getCourseId()).orElse(null))
+                .filter(java.util.Objects::nonNull).distinct()
+                .map(c -> new CourseOption(c.getId(), c.getTitle())).toList();
+    }
 
     public CertificateService(CertificateRepository certificates, StudentRepository students, CourseRepository courses) {
         this.certificates = certificates;
@@ -44,7 +57,11 @@ public class CertificateService {
         var student = students.findByTenantIdAndId(tenantId, studentId)
                 .orElseThrow(() -> NotFoundException.of("الطالب", studentId));
         String courseTitle = courseId == null ? null
-                : courses.findByTenantIdAndId(tenantId, courseId).map(c -> c.getTitle()).orElse(null);
+                : courses.findByTenantIdAndId(tenantId, courseId).map(c -> c.getTitle())
+                        .orElseThrow(() -> NotFoundException.of("الكورس", courseId));
+        // A course certificate says the student finished that course: never for one they never joined.
+        if (courseId != null && enrollments != null && !enrollments.existsByTenantIdAndStudentIdAndCourseId(tenantId, studentId, courseId))
+            throw new com.manarah.common.exception.ApiExceptions.BadRequestException("الطالب مش مشترك في الكورس ده — اختار كورس من كورساته أو اعمل شهادة عامة");
 
         Certificate cert = new Certificate();
         cert.setTenantId(tenantId);
@@ -75,7 +92,7 @@ public class CertificateService {
 
     /** Public lookup by the code embedded in the certificate's QR — no tenant/auth required. */
     public VerifyResult verify(String code) {
-        return certificates.findByVerifyCode(code)
+        return certificates.findByVerifyCode(code == null ? "" : code.trim().toUpperCase())
                 .map(c -> {
                     String name = students.findById(c.getStudentId()).map(s -> s.getFullName()).orElse("—");
                     String title = c.getCourseId() == null ? null

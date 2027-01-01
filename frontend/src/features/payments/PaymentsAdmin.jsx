@@ -15,6 +15,8 @@ const TEACHER_COLUMNS = [
   { key: 'payments', header: 'عدد الدفعات', align: 'end', sortable: true, cell: (t) => fmtNum(t.payments) },
   { key: 'thisMonth', header: 'الشهر ده', align: 'end', sortable: true, sortValue: (t) => Number(t.thisMonth), cell: (t) => moneyCell(t.thisMonth) },
   { key: 'total', header: 'كله', align: 'end', sortable: true, sortValue: (t) => Number(t.total), cell: (t) => moneyCell(t.total) },
+  { key: 'fees', header: 'رسوم التحويل', align: 'end', sortable: true, sortValue: (t) => Number(t.fees || 0), cell: (t) => moneyCell(t.fees || 0) },
+  { key: 'teacherShare', header: 'حق المدرس', align: 'end', sortable: true, sortValue: (t) => Number(t.teacherShare ?? t.total), cell: (t) => <span className="font-bold text-ink-900">{moneyCell(t.teacherShare ?? t.total)}</span> },
 ]
 
 /**
@@ -50,7 +52,7 @@ export default function PaymentsAdmin() {
         </Notice>
       )}
 
-      <ConfirmByNumber onChanged={changed} />
+      <ConfirmByNumber onChanged={changed} refresh={refresh} />
       <PaymentSubmissions refresh={refresh} onChanged={changed} />
       <PaymentMethods />
 

@@ -122,8 +122,12 @@ public class HttpSmsSender implements ExternalMessageSender {
                         .body(params)
                         .retrieve().toBodilessEntity();
             } else {
+                // Values are encoded here (Arabic text, spaces, '+', '&' in a password), so the URI is
+                // built as already-encoded. Passing raw text to build(true) throws and no SMS ever left.
                 var uri = UriComponentsBuilder.fromUriString(url);
-                params.forEach(uri::queryParam);
+                params.forEach((k, v) -> uri.queryParam(
+                        java.net.URLEncoder.encode(k, java.nio.charset.StandardCharsets.UTF_8),
+                        java.net.URLEncoder.encode(v, java.nio.charset.StandardCharsets.UTF_8)));
                 restClient.get().uri(uri.build(true).toUri())
                         .headers(this::applyAuth)
                         .retrieve().toBodilessEntity();

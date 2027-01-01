@@ -39,9 +39,9 @@ export default function QuestionEditor({ question, onClose, onSaved }) {
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="sm:col-span-2"><label className="label">نوع السؤال</label><div className="flex flex-wrap gap-1.5">{TYPES.map(([k, v]) => <button key={k} type="button" onClick={() => setType(k)} className={`chip border ${form.type === k ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-200 bg-white text-ink-600'}`}>{v}</button>)}</div></div>
-        <div><label className="label">الصعوبة</label><select className="input" value={form.difficulty} onChange={set('difficulty')}><option value="EASY">سهل</option><option value="MEDIUM">متوسط</option><option value="HARD">صعب</option></select></div>
+        <div><label className="label">الصعوبة</label><select aria-label="الصعوبة" className="input" value={form.difficulty} onChange={set('difficulty')}><option value="EASY">سهل</option><option value="MEDIUM">متوسط</option><option value="HARD">صعب</option></select></div>
       </div>
-      <div><label className="label">نص السؤال</label><textarea dir="auto" className="input text-base leading-8" rows={3} value={form.stem} onChange={set('stem')} placeholder="اكتب السؤال كما سيراه الطالب" /></div>
+      <div><label className="label">نص السؤال</label><textarea aria-label="نص السؤال" dir="auto" className="input text-base leading-8" rows={3} value={form.stem} onChange={set('stem')} placeholder="اكتب السؤال كما سيراه الطالب" /></div>
       <div>
         <label className="label">صورة السؤال (اختياري) · رسم بياني، شكل هندسي، قطعة مصورة</label>
         {form.imageKey ? <div className="relative inline-block">
@@ -57,19 +57,19 @@ export default function QuestionEditor({ question, onClose, onSaved }) {
       {withOptions(form.type) ? <div><label className="label">الاختيارات · {form.type === 'MULTI_SELECT' ? 'علّم كل الإجابات الصحيحة' : 'علّم الإجابة الصحيحة'}</label>
         <div className="space-y-2">{form.options.map((o, i) => <div key={i} className={`flex items-center gap-2 rounded-xl border p-2 ${o.correct ? 'border-emerald-300 bg-emerald-50' : 'border-ink-200'}`}>
           <input type={form.type === 'MULTI_SELECT' ? 'checkbox' : 'radio'} name="correct" checked={o.correct} onChange={e => option(i, { correct: form.type === 'MULTI_SELECT' ? e.target.checked : true })} aria-label={`الاختيار ${i + 1} صحيح`} />
-          <input dir="auto" className="input py-1.5" value={o.text} onChange={e => option(i, { text: e.target.value })} placeholder={`الاختيار ${i + 1}`} disabled={form.type === 'TRUE_FALSE'} />
+          <input dir="auto" className="input py-1.5" value={o.text} onChange={e => option(i, { text: e.target.value })} placeholder={`الاختيار ${i + 1}`} aria-label={`نص الاختيار ${i + 1}`} disabled={form.type === 'TRUE_FALSE'} />
           {o.correct && <CheckCircle2 size={17} className="shrink-0 text-emerald-600" />}
           {form.type !== 'TRUE_FALSE' && <button type="button" aria-label="حذف الاختيار" disabled={form.options.length <= 2} onClick={() => setForm(f => ({ ...f, options: f.options.filter((_, idx) => idx !== i) }))} className="text-ink-300 hover:text-rose-500 disabled:opacity-30"><Trash2 size={16} /></button>}
         </div>)}</div>
         {form.type !== 'TRUE_FALSE' && form.options.length < 10 && <button type="button" className="btn-ghost mt-2" onClick={() => setForm(f => ({ ...f, options: [...f.options, { text: '', correct: false }] }))}><Plus size={15} /> اختيار</button>}
       </div> : form.type !== 'ESSAY' && <div><label className="label">الإجابة النموذجية {form.type !== 'NUMERIC' && <span className="font-normal text-ink-400">· افصل البدائل المقبولة بعلامة |</span>}</label><input dir="auto" className="input" value={form.correctAnswer} onChange={set('correctAnswer')} placeholder={form.type === 'NUMERIC' ? '12.5' : 'مثال: القاهرة|Cairo'} /><p className="mt-1 text-xs text-ink-400">التصحيح يتجاهل حالة الأحرف والمسافات الزائدة والتشكيل والأرقام العربية/الهندية.</p></div>}
       <div className="grid gap-3 sm:grid-cols-4">
-        <div><label className="label">الدرجة</label><input type="number" min="0.5" step="0.5" className="input" value={form.points} onChange={set('points')} /></div>
-        <div><label className="label">المادة</label><input className="input" value={form.subject} onChange={set('subject')} placeholder="رياضيات" /></div>
-        <div><label className="label">الفصل / الوحدة</label><input className="input" value={form.chapter} onChange={set('chapter')} placeholder="الوحدة 3" /></div>
-        <div><label className="label">وسوم</label><input className="input" value={form.tags} onChange={set('tags')} placeholder="تفاضل، نهائي" /></div>
+        <div><label className="label">الدرجة</label><input aria-label="الدرجة" type="number" min="0.5" step="0.5" className="input" value={form.points} onChange={set('points')} /></div>
+        <div><label className="label">المادة</label><input aria-label="المادة" className="input" value={form.subject} onChange={set('subject')} placeholder="رياضيات" /></div>
+        <div><label className="label">الفصل / الوحدة</label><input aria-label="الفصل / الوحدة" className="input" value={form.chapter} onChange={set('chapter')} placeholder="الوحدة 3" /></div>
+        <div><label className="label">وسوم</label><input aria-label="وسوم" className="input" value={form.tags} onChange={set('tags')} placeholder="تفاضل، نهائي" /></div>
       </div>
-      <div><label className="label">شرح الإجابة (يظهر للطالب في المراجعة)</label><textarea dir="auto" className="input" rows={2} value={form.explanation} onChange={set('explanation')} placeholder="لماذا هذه هي الإجابة الصحيحة؟" /></div>
+      <div><label className="label">شرح الإجابة (يظهر للطالب في المراجعة)</label><textarea aria-label="شرح الإجابة (يظهر للطالب في المراجعة)" dir="auto" className="input" rows={2} value={form.explanation} onChange={set('explanation')} placeholder="لماذا هذه هي الإجابة الصحيحة؟" /></div>
       {question?.usedInExams > 0 && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">هذا السؤال مستخدم في {question.usedInExams} امتحان. التعديل مرفوض إذا كان أحدها قد بدأ فيه طلاب.</p>}
       {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</p>}
     </div>

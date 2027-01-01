@@ -54,7 +54,7 @@ public class CenterService {
     public CenterView saveMe(UserPrincipal actor, CenterInput in) {
         Center c = scope.require(actor);
         c.setName(required(in.name(), 120, "اسم السنتر"));
-        c.setPhone(optional(in.phone(), 40));
+        c.setPhone(com.manarah.common.util.Phones.optional(in.phone()));
         c.setAddress(optional(in.address(), 250));
         if (in.autoPay() != null) c.setAutoPay(in.autoPay());
         c.setUpdatedAt(Instant.now());
@@ -92,7 +92,7 @@ public class CenterService {
         if (id == null) t.setTenantId(tenantId);
         t.setName(required(in.name(), 120, "اسم المدرس"));
         t.setSubject(required(in.subject(), 80, "المادة"));
-        t.setPhone(optional(in.phone(), 40));
+        t.setPhone(com.manarah.common.util.Phones.optional(in.phone()));
         int percent = in.centerPercent() == null ? t.getCenterPercent() : in.centerPercent();
         if (percent < 0 || percent > 100) throw new BadRequestException("نسبة السنتر من ٠ لحد ١٠٠٪");
         t.setCenterPercent(percent);
@@ -232,8 +232,8 @@ public class CenterService {
             s.setTenantId(tenantId);
             s.setGroupId(g.getId());
             s.setName(required(r.name(), 120, "اسم الطالب"));
-            s.setPhone(optional(r.phone(), 40));
-            s.setParentPhone(optional(r.parentPhone(), 40));
+            s.setPhone(com.manarah.common.util.Phones.optional(r.phone()));
+            s.setParentPhone(com.manarah.common.util.Phones.optional(r.parentPhone()));
             s.setCode(String.valueOf(locked.getNextStudentCode()));
             locked.setNextStudentCode(locked.getNextStudentCode() + 1);
             s.setToken(codes.cardToken());
@@ -251,8 +251,8 @@ public class CenterService {
         Long tenantId = scope.require(actor).getTenantId();
         CenterStudent s = student(tenantId, id);
         if (in.name() != null) s.setName(required(in.name(), 120, "اسم الطالب"));
-        if (in.phone() != null) s.setPhone(optional(in.phone(), 40));
-        if (in.parentPhone() != null) s.setParentPhone(optional(in.parentPhone(), 40));
+        if (in.phone() != null) s.setPhone(com.manarah.common.util.Phones.optional(in.phone()));
+        if (in.parentPhone() != null) s.setParentPhone(com.manarah.common.util.Phones.optional(in.parentPhone()));
         String before = "group=" + s.getGroupId() + "/active=" + s.isActive();
         if (in.groupId() != null && !in.groupId().equals(s.getGroupId())) {
             CenterGroup g = group(tenantId, in.groupId());

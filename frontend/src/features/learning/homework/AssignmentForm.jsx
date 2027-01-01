@@ -22,6 +22,7 @@ export default function AssignmentForm({ courses, assignment, onClose, onSaved }
     const r = serializeRubric(rubric)
     if (r && Math.abs(rubricTotal(r) - Number(form.maxScore)) > 0.001) { setErr(`مجموع المعايير (${rubricTotal(r)}) لازم يساوي الدرجة العظمى (${form.maxScore})`); return }
     if (form.startAt && form.deadline && new Date(form.deadline) <= new Date(form.startAt)) { setErr('موعد التسليم يجب أن يأتي بعد فتح الواجب'); return }
+    if (!assignment && form.deadline && new Date(form.deadline) <= new Date()) { setErr('موعد التسليم عدّى خلاص — اختار ميعاد جاي عشان الطلاب يلحقوا يسلّموا'); return }
     setSaving(true); setErr('')
     try {
       let fileKey = uploadedKey
@@ -37,15 +38,15 @@ export default function AssignmentForm({ courses, assignment, onClose, onSaved }
       footer={<><button onClick={save} disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : assignment ? 'حفظ التعديلات' : 'نشر الواجب'}</button><button onClick={onClose} className="btn-ghost">إلغاء</button></>}>
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <div><label className="label">الكورس</label><select className="input" value={form.courseId} onChange={set('courseId')} disabled={!!assignment}><option value="">— اختر —</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
-          <div><label className="label">عنوان الواجب</label><input dir="auto" className="input" value={form.title} onChange={set('title')} placeholder="ورقة تمارين 3" /></div>
-          <div><label className="label">التعليمات</label><textarea dir="auto" className="input" rows={4} value={form.description} onChange={set('description')} placeholder="ما المطلوب بالضبط؟ كيف يُسلَّم (صور، PDF، نص)؟" /></div>
+          <div><label className="label">الكورس</label><select aria-label="الكورس" className="input" value={form.courseId} onChange={set('courseId')} disabled={!!assignment}><option value="">— اختر —</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
+          <div><label className="label">عنوان الواجب</label><input aria-label="عنوان الواجب" dir="auto" className="input" value={form.title} onChange={set('title')} placeholder="ورقة تمارين 3" /></div>
+          <div><label className="label">التعليمات</label><textarea aria-label="التعليمات" dir="auto" className="input" rows={4} value={form.description} onChange={set('description')} placeholder="ما المطلوب بالضبط؟ كيف يُسلَّم (صور، PDF، نص)؟" /></div>
           <div><label className="label">ملف الواجب (اختياري) — يظهر لكل طلاب الكورس</label>{assignment?.fileKey && keepFile && !files.length && <div className="mb-2 flex items-center gap-2 text-xs"><a className="btn-soft py-1.5" href={fileUrl(assignment.fileKey)} target="_blank" rel="noreferrer"><Paperclip size={13} /> الملف الحالي</a><button type="button" className="min-h-[36px] px-2 font-semibold text-rose-700 hover:underline" onClick={() => setKeepFile(false)}>إزالة</button></div>}<AttachmentPicker submission={false} disabled={saving} files={files} onChange={f => { setFiles(f); setUploadedKey(null) }} /></div>
         </div>
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2"><div><label className="label">يفتح في (اختياري)</label><input type="datetime-local" className="input" value={form.startAt} onChange={set('startAt')} /></div><div><label className="label">الموعد النهائي</label><input type="datetime-local" className="input" value={form.deadline} onChange={set('deadline')} /></div></div>
+          <div className="grid gap-3 sm:grid-cols-2"><div><label className="label">يفتح في (اختياري)</label><input aria-label="يفتح في (اختياري)" type="datetime-local" className="input" value={form.startAt} onChange={set('startAt')} /></div><div><label className="label">الموعد النهائي</label><input aria-label="الموعد النهائي" type="datetime-local" className="input" value={form.deadline} onChange={set('deadline')} /></div></div>
           <p className="-mt-2 text-[11px] text-ink-500">بتوقيت جهازك. بدون موعد نهائي لا يُحتسب تأخير ولا يمكن رصد الغائبين.</p>
-          <div className="grid grid-cols-2 gap-3"><div><label className="label">الدرجة العظمى</label><input type="number" min="1" className="input" value={form.maxScore} onChange={set('maxScore')} disabled={frozen} /></div><div><label className="label">خصم التأخير (٪ لكل يوم)</label><input type="number" min="0" max="100" className="input" value={form.latePenaltyPercent} onChange={set('latePenaltyPercent')} disabled={!form.allowLate} /></div></div>
+          <div className="grid grid-cols-2 gap-3"><div><label className="label">الدرجة العظمى</label><input aria-label="الدرجة العظمى" type="number" min="1" className="input" value={form.maxScore} onChange={set('maxScore')} disabled={frozen} /></div><div><label className="label">خصم التأخير (٪ لكل يوم)</label><input aria-label="خصم التأخير (٪ لكل يوم)" type="number" min="0" max="100" className="input" value={form.latePenaltyPercent} onChange={set('latePenaltyPercent')} disabled={!form.allowLate} /></div></div>
           <label className="flex min-h-[44px] items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={form.allowLate} onChange={e => setForm({ ...form, allowLate: e.target.checked })} /> قبول التسليم بعد الموعد (يُسجَّل متأخراً)</label>
           <RubricBuilder rubric={rubric} onChange={setRubric} maxScore={form.maxScore} disabled={frozen} />
           {frozen && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">اعتُمدت درجات في هذا الواجب؛ الدرجة العظمى والمعايير مجمّدة حفاظاً على اتساق سجل الدرجات.</p>}

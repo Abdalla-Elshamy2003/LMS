@@ -192,7 +192,7 @@ function CheckpointPicker({ lessonId, videoRef, onClose, onSaved }) {
       <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <div>
           <label className="label">توقيت السؤال (د:ث) — اتركه فارغاً ليكون ضمن اختبار نهاية الدرس</label>
-          <input className="input" value={at} onChange={e => setAt(e.target.value)} placeholder="مثال: 3:20" />
+          <input aria-label="توقيت السؤال (د:ث) — اتركه فارغاً ليكون ضمن اختبار نهاية الدرس" className="input" value={at} onChange={e => setAt(e.target.value)} placeholder="مثال: 3:20" />
         </div>
         <button type="button" className="btn-soft self-end"
           onClick={() => { const v = videoRef?.current; if (v) setAt(clock(Math.floor(v.currentTime))) }}>

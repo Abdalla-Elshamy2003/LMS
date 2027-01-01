@@ -43,6 +43,9 @@ public class ExamService {
     private final org.springframework.context.ApplicationEventPublisher events;
     private final AiQuestionGenerator aiQuestionGenerator;
     private final com.manarah.academy.TeacherAcademyRepository academies;
+    /** Field-injected (lazily) so the exam service does not pull the notification graph into its constructor. */
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
+    private com.manarah.notification.NotificationService notifications;
 
     public ExamService(QuestionRepository questions, QuestionOptionRepository options, ExamRepository exams,
                        ExamQuestionRepository examQuestions, StudentExamRepository studentExams,
@@ -175,7 +178,12 @@ public class ExamService {
         if (needsOptions(req.type())) {
             if (req.options() == null || req.options().size() < 2 || req.options().size() > 20 || req.options().stream().anyMatch(o -> o == null || o.text() == null || o.text().isBlank())) throw new BadRequestException("أضف اختيارين صالحين على الأقل");
             long correct = req.options().stream().filter(OptionInput::correct).count();
-            if (correct == 0 || (!"MULTI_SELECT".equals(req.type()) && correct != 1)) throw new BadRequestException("حدّد الإجابة الصحيحة للسؤال");
+            if (correct == 0) throw new BadRequestException("حدّد الإجابة الصحيحة للسؤال");
+            if (!"MULTI_SELECT".equals(req.type()) && correct != 1)
+                throw new BadRequestException("السؤال ده ليه إجابة صحيحة واحدة بس — لو فيه أكتر من إجابة صح اختار نوع «اختيار متعدد الإجابات»");
+            // Two options reading the same leave the student guessing which one the teacher meant.
+            long distinct = req.options().stream().map(o -> o.text().trim().replaceAll("\\s+", " ").toLowerCase()).distinct().count();
+            if (distinct != req.options().size()) throw new BadRequestException("فيه اختيارين مكتوبين زي بعض — غيّر واحد منهم");
             if ("TRUE_FALSE".equals(req.type()) && req.options().size() != 2) throw new BadRequestException("سؤال صح/خطأ يحتوي على اختيارين فقط");
         } else if (!"ESSAY".equals(req.type())) {
             if (req.correctAnswer() == null || req.correctAnswer().isBlank()) throw new BadRequestException("اكتب الإجابة النموذجية ليتم التصحيح تلقائياً");
@@ -476,7 +484,7 @@ public class ExamService {
         if (req.easy() < 0 || req.medium() < 0 || req.hard() < 0 || (long)req.easy()+req.medium()+req.hard() < 1
                 || (long)req.easy()+req.medium()+req.hard() > 200) throw new BadRequestException("اختر من سؤال إلى 200 سؤال وبأعداد غير سالبة");
         ExamDetail exam = create(actor, new CreateExamRequest(req.courseId(), req.title(),
-                req.description() != null ? req.description() : "تم توليده تلقائياً من بنك الأسئلة",
+                req.description() != null ? req.description() : "",
                 req.durationMinutes(), req.passPercent(), req.shuffleQuestions(), req.shuffleOptions(), req.fullscreen(), req.disableCopy(),
                 req.detectTabSwitch(), req.startAt(), req.endAt(), null, req.showResults(), req.showCorrectAnswers()));
         Long examId = exam.summary().id();
@@ -496,7 +504,10 @@ public class ExamService {
                 PageRequest.of(0, 500)).getContent();
         pool = new ArrayList<>(pool);
         Collections.shuffle(pool);
-        if (pool.size() < count) throw new BadRequestException("بنك الأسئلة لا يحتوي على العدد المطلوب للصعوبة " + difficulty + "؛ المتاح " + pool.size());
+        if (pool.size() < count) {
+            String level = switch (String.valueOf(difficulty)) { case "EASY" -> "السهلة"; case "MEDIUM" -> "المتوسطة"; case "HARD" -> "الصعبة"; default -> String.valueOf(difficulty); };
+            throw new BadRequestException("طلبت " + count + " من الأسئلة " + level + " والبنك فيه " + pool.size() + " بس. قلّل العدد من خطوة «الأسئلة» أو ضيف أسئلة في «بنك الأسئلة».");
+        }
         pool.stream().limit(count).forEach(q -> addQuestion(examId, new AddQuestionRequest(q.getId(), null)));
     }
 
@@ -844,11 +855,22 @@ public class ExamService {
                 .mapToDouble(StudentAnswer::getAwardedPoints).sum();
         attempt.setScore(round1(total));
         boolean pending = studentAnswers.findByTenantIdAndStudentExamId(tenantId, studentExamId).stream().anyMatch(answer -> answer.getCorrect() == null);
+        boolean justFinished = !pending && !"GRADED".equals(attempt.getStatus());
         attempt.setNeedsManualGrade(pending);
         attempt.setStatus(pending ? "SUBMITTED" : "GRADED");
         studentExams.save(attempt);
         Exam exam = exams.findByTenantIdAndId(tenantId, attempt.getExamId()).orElseThrow();
         publishScore(exam, attempt);
+        // The result screen told the student the grade completes after the teacher marks the essays: tell them when it does.
+        if (justFinished && notifications != null) students.findByTenantIdAndId(tenantId, attempt.getStudentId()).map(st -> st.getUserId())
+                .ifPresent(userId -> notifications.notify(tenantId, new com.manarah.notification.NotificationDtos.NotifyCommand(userId, null,
+                        "نتيجة " + exam.getTitle() + " اكتملت",
+                        "المدرس صحّح الأسئلة المقالية. درجتك النهائية " + fmtScore(attempt.getScore()) + " من " + fmtScore(attempt.getMaxScore()) + ".",
+                        "EXAM", "Exam", exam.getId(), java.util.List.of("IN_APP"))));
+    }
+
+    private static String fmtScore(double v) {
+        return v == Math.floor(v) ? String.valueOf((long) v) : String.valueOf(v);
     }
 
     /** Student catalog contains metadata only, never questions or answer keys. */

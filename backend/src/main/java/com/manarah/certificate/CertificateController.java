@@ -33,6 +33,13 @@ public class CertificateController {
         return service.issue(req.studentId(), req.courseId(), req.grade());
     }
 
+    @GetMapping("/api/certificates/student/{studentId}/courses")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
+    public List<CertificateService.CourseOption> coursesOf(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long studentId) {
+        accessPolicy.assertCanView(actor, studentId);
+        return service.coursesOf(studentId);
+    }
+
     @GetMapping("/api/certificates/student/{studentId}")
     public List<CertificateView> forStudent(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long studentId) {
         accessPolicy.assertCanView(actor, studentId);

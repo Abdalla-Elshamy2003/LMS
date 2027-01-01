@@ -46,7 +46,7 @@ export default function Community() {
         )}
       </Resource>
 
-      {openId && <TopicModal id={openId} userId={user.id} onClose={() => setOpenId(null)} onChanged={topics.reload} />}
+      {openId && <TopicModal id={openId} userId={user.id} role={user.role} onClose={() => setOpenId(null)} onChanged={topics.reload} onDeleted={() => { setOpenId(null); topics.reload() }} />}
       {createOpen && (
         <CreateTopicModal courses={courseList} onClose={() => setCreateOpen(false)}
           onSaved={(t) => { setCreateOpen(false); topics.reload(); setOpenId(t.id) }} />

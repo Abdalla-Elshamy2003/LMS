@@ -79,7 +79,7 @@ public class CenterAdminService {
         c.setOwnerUserId(u.getId());
         c.setName(name);
         c.setSlug(t.getSlug());
-        c.setPhone(CenterService.optional(req.phone(), 40));
+        c.setPhone(com.manarah.common.util.Phones.optional(req.phone()));
         c.setAddress(CenterService.optional(req.address(), 250));
         centers.save(c);
         audit.record(actor, "CENTER_CREATED", "Center", c.getId(), null, c.getName() + "/" + u.getUsername());

@@ -118,6 +118,12 @@ public class AcademyService {
         audit.record(actor, "ACADEMY_OWNER_LINKED", "TeacherAcademy", a.getId(), null, "user=" + u.getId());
         return academies.save(a);
     }
+    /** A field the teacher may leave empty (the subject: a new page starts without one so it never claims the wrong subject). */
+    private String optional(String s, int max) {
+        String v = s == null ? "" : s.trim();
+        if (v.length() > max) throw new BadRequestException("أكمل الحقول المطلوبة ضمن الحد المسموح");
+        return v;
+    }
     private String required(String s, int max) {
         if (s == null || s.isBlank() || s.length() > max) throw new BadRequestException("أكمل الحقول المطلوبة ضمن الحد المسموح");
         return s.trim();
@@ -141,6 +147,11 @@ public class AcademyService {
                 .filter(o -> o.getTenantId().equals(actor.getTenantId()) && o.getRole() == Role.TEACHER)
                 .ifPresent(o -> a.setOwnerUserId(o.getId()));
         a.setDemoContent(false);
+        // The entity's defaults are the first (math) teacher's words; a new page of any subject must not open saying
+        // «الرياضيات مش صعبة» under «معلم الرياضيات». Neutral lines until the teacher writes their own.
+        a.setTagline("مدرس على دروس");
+        a.setHeadline("الفهم الأول.. والدرجات بتيجي بعده.");
+        a.setSubject("");
         a.setDescription("من أول فكرة لحد أصعب مسألة، هنفهم ونطبّق ونراجع سوا. رحلتك تبدأ هنا، خطوة بخطوة مع مستر " + a.getName() + ".");
         academies.save(a);
         audit.record(actor, "ACADEMY_CREATED", "TeacherAcademy", a.getId(), null, a.getSlug());
@@ -150,7 +161,7 @@ public class AcademyService {
     public TeacherAcademy save(UserPrincipal actor, Long id, Content req) {
         var a = manage(actor, id); boolean wasPublished = a.isPublished(); a.setName(required(req.name(), 120)); a.setTagline(required(req.tagline(), 150));
         a.setHeadline(required(req.headline(), 220)); a.setDescription(required(req.description(), 1500));
-        a.setAboutText(required(req.aboutText(), 3000)); a.setSubject(required(req.subject(), 100));
+        a.setAboutText(required(req.aboutText(), 3000)); a.setSubject(optional(req.subject(), 100));
         String phone = req.phone() == null ? "" : req.phone().trim();
         if (!phone.isEmpty() && !phone.matches("[+0-9 ()-]{7,25}")) throw new BadRequestException("رقم التواصل غير صحيح");
         a.setPhone(phone); a.setDemoContent(req.demoContent()); a.setPublished(req.published());

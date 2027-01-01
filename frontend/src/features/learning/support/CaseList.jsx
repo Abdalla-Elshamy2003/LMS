@@ -3,12 +3,12 @@ import { timeAgo } from '../../../lib/format'
 import { statusOf } from './support.config'
 
 /** The requests on the start side; picking one opens its thread. */
-export default function CaseList({ cases, selectedId, onSelect }) {
+export default function CaseList({ cases, selectedId, onSelect, staff = false }) {
   return (
     <nav aria-label="الطلبات" className="card max-h-[720px] overflow-y-auto p-2">
       <ul className="space-y-1">
         {cases.map((item) => {
-          const status = statusOf(item.status)
+          const status = statusOf(item.status, staff)
           const current = selectedId === item.id
           return (
             <li key={item.id}>

@@ -45,6 +45,20 @@ public class HomeworkService {
     private final ApplicationEventPublisher events;
     private final com.manarah.course.LearningService learning;
     private final com.manarah.common.storage.UploadOwnership uploadOwnership;
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
+    private com.manarah.notification.NotificationService notifications;
+
+    /** Tells the student about their homework (graded, or sent back for changes); quietly skipped if they have no account. */
+    private void tellStudent(Long tenantId, Long studentId, Long assignmentId, String title, String body) {
+        if (notifications == null) return;
+        students.findByTenantIdAndId(tenantId, studentId).map(com.manarah.student.domain.Student::getUserId).ifPresent(userId ->
+                notifications.notify(tenantId, new com.manarah.notification.NotificationDtos.NotifyCommand(userId, null, title, body,
+                        "HOMEWORK", "Assignment", assignmentId, java.util.List.of("IN_APP"))));
+    }
+
+    private static boolean blankText(String t) { return t == null || t.isBlank(); }
+
+    private static String num(double v) { return v == Math.floor(v) ? String.valueOf((long) v) : String.valueOf(v); }
 
     public HomeworkService(AssignmentRepository assignments, SubmissionRepository submissions,
                            SubmissionFileRepository submissionFiles, GradingCommentRepository comments,
@@ -145,6 +159,9 @@ public class HomeworkService {
         uploadOwnership.requireOwned(actor, req.fileKey(), null);
         if (req.title().length() > 200) throw new BadRequestException("العنوان أطول من الحد المسموح");
         validatePolicy(req.maxScore(), req.latePenaltyPercent(), req.startAt(), req.deadline());
+        // A new homework due in the past is born closed: nobody could ever hand it in.
+        if (req.deadline() != null && !req.deadline().isAfter(Instant.now()))
+            throw new BadRequestException("موعد التسليم عدّى خلاص — اختار ميعاد جاي عشان الطلاب يلحقوا يسلّموا");
         double max = req.maxScore() != null ? req.maxScore() : 100;
         List<RubricCriterion> rubric = normaliseRubric(req.rubric(), max);
         Assignment a = new Assignment();
@@ -383,6 +400,8 @@ public class HomeworkService {
         // ScoreRecorded drives the gradebook + metrics + risk chain (ScoreListener), in that order.
         events.publishEvent(new DomainEvents.ScoreRecorded(tenantId, s.getStudentId(), a.getCourseId(),
                 a.getTitle(), "HOMEWORK", finalScore, a.getMaxScore(), "HOMEWORK", a.getId()));
+        tellStudent(tenantId, s.getStudentId(), a.getId(), "اتصحّح واجبك: " + a.getTitle(),
+                "درجتك " + num(finalScore) + " من " + num(a.getMaxScore()) + (blankText(req.feedback()) ? "." : ". ملاحظة المدرس: " + req.feedback().trim()));
         return toSubmissionView(s, a);
     }
 
@@ -427,7 +446,10 @@ public class HomeworkService {
         if (feedback == null || feedback.isBlank())
             throw new BadRequestException("وضّح للطالب التعديلات المطلوبة");
         s.setFeedback(feedback); s.setStatus("RETURNED"); s.setReturnedAt(Instant.now());
-        return toSubmissionView(submissions.save(s), a);
+        var saved = submissions.save(s);
+        tellStudent(tenantId, s.getStudentId(), a.getId(), "المدرس رجّعلك الواجب للتعديل: " + a.getTitle(),
+                "المطلوب: " + feedback.trim() + " — عدّل وسلّم تاني من «الواجبات».");
+        return toSubmissionView(saved, a);
     }
 
     // ================= Comment bank =================

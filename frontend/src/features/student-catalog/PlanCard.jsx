@@ -63,9 +63,13 @@ export default function PlanCard({ p, busy, onSubscribe, onPay, onCode }) {
             <button type="button" onClick={onCode} className="btn-ghost"><KeyRound size={14} aria-hidden="true" /> معايا الكود</button>
           </>
         ) : p.active !== false && (
-          <button type="button" disabled={busy} onClick={onSubscribe} className={running ? 'btn-ghost' : 'btn-primary flex-1'}>
-            {busy ? <Spinner className="h-4 w-4 border-current/40 border-t-current" /> : running ? <><RefreshCw size={14} aria-hidden="true" /> جدّد بدري</> : p.status === 'NONE' ? 'اشترك' : <><RefreshCw size={14} aria-hidden="true" /> جدّد الاشتراك</>}
-          </button>
+          <>
+            <button type="button" disabled={busy} onClick={onSubscribe} className={running ? 'btn-ghost' : 'btn-primary flex-1'}>
+              {busy ? <Spinner className="h-4 w-4 border-current/40 border-t-current" /> : running ? <><RefreshCw size={14} aria-hidden="true" /> جدّد بدري</> : p.status === 'NONE' ? 'اشترك' : <><RefreshCw size={14} aria-hidden="true" /> جدّد الاشتراك</>}
+            </button>
+            {/* Paid the teacher in hand and got a code: no need to ask to subscribe first. */}
+            <button type="button" onClick={onCode} className="btn-ghost"><KeyRound size={14} aria-hidden="true" /> معايا كود</button>
+          </>
         )}
       </div>
     </li>

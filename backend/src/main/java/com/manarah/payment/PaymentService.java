@@ -1,6 +1,8 @@
 package com.manarah.payment;
 
 import com.manarah.common.events.DomainEvents;
+import com.manarah.common.exception.ApiExceptions.BadRequestException;
+import com.manarah.common.exception.ApiExceptions.ConflictException;
 import com.manarah.common.exception.ApiExceptions.NotFoundException;
 import com.manarah.common.tenant.TenantContext;
 import com.manarah.payment.PaymentDtos.*;
@@ -61,16 +63,37 @@ public class PaymentService {
         return new InvoiceDetail(toInvoiceView(inv), insts, pays);
     }
 
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("10000000");
+    private static final java.util.Set<String> METHODS = java.util.Set.of("CASH", "CARD", "BANK_TRANSFER", "TRANSFER", "INSTAPAY",
+            "VODAFONE_CASH", "WALLET", "FAWRY", "CHEQUE", "OTHER");
+
+    /**
+     * An invoice is money owed by a student of this school: the student must be one of the tenant's own, the total above
+     * zero, the discount within the total, and installments (when given) positive and adding up to what is owed.
+     * Before this, a negative total, a discount larger than the total or a student of another tenant were all stored.
+     */
     @Transactional
     public InvoiceDetail createInvoice(CreateInvoiceRequest req) {
         Long tenantId = TenantContext.require();
+        students.findByTenantIdAndId(tenantId, req.studentId()).orElseThrow(() -> NotFoundException.of("الطالب", req.studentId()));
+        BigDecimal total = positive(req.totalAmount(), "إجمالي الفاتورة");
+        BigDecimal discount = req.discount() != null ? req.discount() : BigDecimal.ZERO;
+        if (discount.signum() < 0 || discount.compareTo(total) > 0) throw new BadRequestException("الخصم من صفر لحد إجمالي الفاتورة");
+        BigDecimal net = total.subtract(discount);
+        if (req.installments() != null && !req.installments().isEmpty()) {
+            BigDecimal sum = BigDecimal.ZERO;
+            for (InstallmentInput in : req.installments()) sum = sum.add(positive(in.amount(), "قيمة القسط"));
+            if (sum.compareTo(net) != 0) throw new BadRequestException("مجموع الأقساط (" + sum.toPlainString() + ") لازم يساوي المطلوب بعد الخصم (" + net.toPlainString() + ")");
+        }
         Invoice inv = new Invoice();
         inv.setTenantId(tenantId);
         inv.setStudentId(req.studentId());
         inv.setCourseId(req.courseId());
-        inv.setTitle(req.title() != null ? req.title() : "رسوم دراسية");
-        inv.setTotalAmount(req.totalAmount());
-        inv.setDiscount(req.discount() != null ? req.discount() : BigDecimal.ZERO);
+        String title = req.title() == null || req.title().isBlank() ? "رسوم دراسية" : req.title().trim();
+        if (title.length() > 200) throw new BadRequestException("عنوان الفاتورة أطول من اللازم");
+        inv.setTitle(title);
+        inv.setTotalAmount(total);
+        inv.setDiscount(discount);
         inv.setDueDate(req.dueDate());
         invoices.save(inv);
         if (req.installments() != null && !req.installments().isEmpty()) {
@@ -88,33 +111,56 @@ public class PaymentService {
         return detail(inv.getId());
     }
 
+    private static BigDecimal positive(BigDecimal v, String what) {
+        if (v == null || v.signum() <= 0) throw new BadRequestException(what + " لازم يكون أكبر من صفر");
+        if (v.compareTo(MAX_AMOUNT) > 0) throw new BadRequestException(what + " أكبر من اللازم");
+        if (v.scale() > 2 && v.stripTrailingZeros().scale() > 2) throw new BadRequestException(what + " بحد أقصى قرشين بعد العلامة");
+        return v;
+    }
+
+    /**
+     * A payment received against one invoice: above zero and no more than what is still owed, and an installment it
+     * settles must be an unpaid one of the same invoice. Before this, negative and over-payments were added to the
+     * invoice, and any installment id (even another student's) was marked paid.
+     */
     @Transactional
     public InvoiceDetail recordPayment(UserPrincipal actor, RecordPaymentRequest req) {
         Long tenantId = TenantContext.require();
         Invoice inv = invoices.findByTenantIdAndId(tenantId, req.invoiceId())
                 .orElseThrow(() -> NotFoundException.of("الفاتورة", req.invoiceId()));
+        BigDecimal amount = positive(req.amount(), "المبلغ");
+        BigDecimal remaining = inv.remaining();
+        if (remaining.signum() <= 0) throw new ConflictException("الفاتورة دي متدفعة بالكامل");
+        if (amount.compareTo(remaining) > 0) throw new BadRequestException("المبلغ أكبر من الباقي على الفاتورة (" + remaining.toPlainString() + ")");
+        String method = req.method() == null || req.method().isBlank() ? "CASH" : req.method().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!METHODS.contains(method)) throw new BadRequestException("طريقة الدفع غير معروفة");
+        Installment settled = null;
+        if (req.installmentId() != null) {
+            settled = installments.findByTenantIdAndId(tenantId, req.installmentId())
+                    .filter(i -> i.getInvoiceId().equals(inv.getId()))
+                    .orElseThrow(() -> new BadRequestException("القسط ده مش تبع الفاتورة دي"));
+            if ("PAID".equals(settled.getStatus())) throw new ConflictException("القسط ده متدفع قبل كده");
+        }
         Payment p = new Payment();
         p.setTenantId(tenantId);
         p.setInvoiceId(req.invoiceId());
         p.setInstallmentId(req.installmentId());
-        p.setAmount(req.amount());
-        p.setMethod(req.method() != null ? req.method() : "CASH");
-        p.setReference(req.reference());
+        p.setAmount(amount);
+        p.setMethod(method);
+        p.setReference(req.reference() == null ? null : req.reference().trim());
         p.setRecordedBy(actor.getId());
         payments.save(p);
 
-        if (req.installmentId() != null) {
-            installments.findByTenantIdAndId(tenantId, req.installmentId()).ifPresent(inst -> {
-                inst.setStatus("PAID");
-                inst.setPaidAt(Instant.now());
-                installments.save(inst);
-            });
+        if (settled != null) {
+            settled.setStatus("PAID");
+            settled.setPaidAt(Instant.now());
+            installments.save(settled);
         }
-        inv.setPaidAmount(inv.getPaidAmount().add(req.amount()));
+        inv.setPaidAmount(inv.getPaidAmount().add(amount));
         inv.setStatus(resolveStatus(inv));
         invoices.save(inv);
 
-        events.publishEvent(new DomainEvents.PaymentRecorded(tenantId, inv.getStudentId(), inv.getId(), req.amount()));
+        events.publishEvent(new DomainEvents.PaymentRecorded(tenantId, inv.getStudentId(), inv.getId(), amount));
         return detail(inv.getId());
     }
 

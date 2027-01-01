@@ -1,5 +1,5 @@
 import { BookPlus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import api from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { GRADES } from '../../../lib/format'
@@ -15,6 +15,9 @@ export default function NewCourseModal({ open, onClose, teachers, onSaved }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  // A teacher adding their own course is the only name in the list: pick it for them instead of a blank «اختر».
+  const only = teachers?.length === 1 ? String(teachers[0].id) : ''
+  useEffect(() => { if (open && only && !form.teacherId) setForm((f) => ({ ...f, teacherId: only })) }, [open, only, form.teacherId])
   // The picked days and hours become the course's schedule line and its weekly slots in «الجدول الدراسي».
   const save = async () => {
     const problem = scheduleProblem(when, { needEnd: true })
@@ -41,7 +44,7 @@ export default function NewCourseModal({ open, onClose, teachers, onSaved }) {
         </>
       )}>
       <div className="space-y-4">
-        <Field label="عنوان الكورس">{(p) => <input {...p} className="input" value={form.title} onChange={set('title')} placeholder="مثال: الرياضيات — الصف الثالث الثانوي" />}</Field>
+        <Field label="عنوان الكورس" required>{(p) => <input {...p} className="input" value={form.title} onChange={set('title')} placeholder="مثال: الرياضيات — الصف الثالث الثانوي" />}</Field>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="المادة">{(p) => <input {...p} className="input" value={form.subject} onChange={set('subject')} placeholder="رياضيات" />}</Field>
           <Field label="السنة الدراسية">{(p) => (
@@ -58,7 +61,7 @@ export default function NewCourseModal({ open, onClose, teachers, onSaved }) {
               {teachers.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}
             </select>
           )}</Field>
-          <Field label="السعر (ج.م)">{(p) => <input {...p} type="number" inputMode="decimal" className="input" value={form.price} onChange={set('price')} />}</Field>
+          <Field label="السعر (ج.م)" hint="صفر يعني الكورس مجاني">{(p) => <input {...p} type="number" min="0" step="0.01" inputMode="decimal" className="input" value={form.price} onChange={set('price')} />}</Field>
         </div>
         <WeeklySchedulePicker value={when} onChange={setWhen} needEnd label="مواعيد الحصص (اختياري)" />
         <div><p className="label">صورة الكورس (اختياري)</p><ImageUpload value={form.coverUrl} label="رفع صورة الكورس" onChange={(url) => setForm((f) => ({ ...f, coverUrl: url }))} /></div>

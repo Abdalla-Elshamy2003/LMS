@@ -11,7 +11,9 @@ import Thumb from './Thumb'
 import VisibilityTag from './VisibilityTag'
 import { useFlashAction } from './useFlash'
 
-const EMPTY = { title: 'مفيش كورسات مطابقة', hint: 'جرّب بحث تاني' }
+const EMPTY_SEARCH = { title: 'مفيش كورسات مطابقة', hint: 'جرّب بحث تاني' }
+// With no search, an empty list means no teacher page has a course yet: courses of head office's own school live in «الكورسات».
+const EMPTY_NONE = { title: 'لسه مفيش كورسات في صفحات المدرسين', hint: 'أول ما مدرس يضيف كورس لصفحته هيظهر هنا بسعره. كورسات المدرسة نفسها في صفحة «الكورسات».' }
 const groupByTeacher = (rows) => Object.entries((rows || []).reduce((m, c) => { (m[c.teacher] ||= []).push(c); return m }, {}))
 
 /** Every course on the platform, grouped by teacher, with its price edited in place. */
@@ -68,7 +70,7 @@ export default function CoursesTab({ say, fail }) {
 
       {groups.length === 0 ? (
         <DataTable caption="الكورسات" columns={columns} rows={rows} loading={courses.loading} error={courses.error}
-          onRetry={courses.reload} empty={EMPTY} topic={q ? 'search' : 'courses'} rowActions={rowActions} />
+          onRetry={courses.reload} empty={q ? EMPTY_SEARCH : EMPTY_NONE} topic={q ? 'search' : 'courses'} rowActions={rowActions} />
       ) : groups.map(([teacher, list]) => (
         <section key={teacher} className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">

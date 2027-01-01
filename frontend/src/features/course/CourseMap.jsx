@@ -75,7 +75,7 @@ export function UnitsOverview({ course, progress, staff, student, resume, onOpen
   const orderUrl = `/courses/${course.summary.id}/modules/order`
   if (!units.length) return (
     <div className="card">
-      <EmptyState topic="courses" title="لسه مفيش وحدات" hint={staff ? 'ابدأ بإضافة أول وحدة — مثلاً «الوحدة الأولى: الجبر» — وبعدين ضيف دروسها جواها.' : 'المدرس لسه بيجهّز محتوى الكورس.'} />
+      <EmptyState topic="courses" title="لسه مفيش وحدات" hint={staff ? 'ابدأ بإضافة أول وحدة — مثلاً «الجبر» (الترقيم بيتحط لوحده) — وبعدين ضيف دروسها جواها.' : 'المدرس لسه بيجهّز محتوى الكورس.'} />
     </div>
   )
   return (

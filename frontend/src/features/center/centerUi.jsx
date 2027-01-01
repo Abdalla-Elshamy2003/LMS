@@ -96,12 +96,12 @@ const PAID = {
   false: 'bg-amber-50 text-amber-800 hover:bg-amber-100',
 }
 
-/** A session's fee as a switch: "paid X" or "not yet X". Pressing it flips the state. */
+/** A session's fee as a switch: "paid X" or "not yet X". Pressing it flips the state. «اتدفع», not «دفع»: «دفع» also reads as the verb "pay", so staff pressed it to collect and un-collected instead. */
 export function PaidToggle({ paid, amount, unpaidSuffix = '', ...rest }) {
   return (
-    <button type="button" aria-pressed={Boolean(paid)} {...rest}
+    <button type="button" aria-pressed={Boolean(paid)} title={paid ? 'اضغط لو الطالب لسه مدفعش' : 'اضغط لما تستلم الفلوس'} {...rest}
       className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition duration-150 disabled:pointer-events-none disabled:opacity-50 ${PAID[Boolean(paid)]}`}>
-      {paid ? 'دفع' : 'لسه'} <Money value={amount} />{!paid && unpaidSuffix}
+      {paid ? <><CheckCircle2 size={15} aria-hidden="true" /> اتدفع</> : 'لسه'} <Money value={amount} />{!paid && unpaidSuffix}
     </button>
   )
 }

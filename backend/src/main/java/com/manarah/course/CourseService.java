@@ -130,7 +130,7 @@ public class CourseService {
         c.setSubject(req.subject());
         c.setGradeLevel(req.gradeLevel());
         c.setDescription(req.description());
-        c.setPrice(req.price() != null ? req.price() : BigDecimal.ZERO);
+        c.setPrice(req.price() != null ? validPrice(req.price()) : BigDecimal.ZERO);
         c.setCoverUrl(coverUrl(req.coverUrl()));
         c.setSchedule(req.schedule());
         c.setGrade(req.grade());
@@ -371,6 +371,8 @@ public class CourseService {
         Long tenantId = TenantContext.require();
         Course c = courses.findByTenantIdAndId(tenantId, courseId).orElseThrow(() -> NotFoundException.of("الكورس", courseId));
         Integer pct = req.discountPercent();
+        if (pct != null && pct > 0 && (c.getPrice() == null || c.getPrice().signum() <= 0))
+            throw new com.manarah.common.exception.ApiExceptions.BadRequestException("الكورس ده مجاني — مفيش سعر يتعمل عليه خصم");
         if (pct != null && (pct < 0 || pct > 100))
             throw new com.manarah.common.exception.ApiExceptions.BadRequestException("نسبة الخصم يجب أن تكون بين 0 و100");
         c.setDiscountPercent(pct == null || pct == 0 ? null : pct);

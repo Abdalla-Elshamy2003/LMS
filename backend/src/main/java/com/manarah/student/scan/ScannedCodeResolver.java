@@ -24,4 +24,11 @@ public class ScannedCodeResolver {
                 .flatMap(Optional::stream)
                 .findFirst();
     }
+
+    /** Every student this code already points at, by any strategy (pass, card, student code) — used to keep a new card unambiguous. */
+    public List<Student> everyMatch(Collection<Long> tenantIds, String raw) {
+        String code = ScannedCode.normalize(raw);
+        if (code.isEmpty()) return List.of();
+        return strategies.stream().map(strategy -> strategy.find(tenantIds, code)).flatMap(Optional::stream).toList();
+    }
 }

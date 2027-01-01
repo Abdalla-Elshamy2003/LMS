@@ -203,6 +203,14 @@ public class GateService {
                 .ifPresent(other -> {
                     throw new ConflictException("هذا الكارت مربوط بالفعل بالطالب " + other.getFullName());
                 });
+        // The reader tries passes and cards before student codes, so a "card" equal to another student's code or
+        // pass would silently log every scan of that student under this one.
+        codeResolver.everyMatch(visible, uid).stream()
+                .filter(other -> !other.getId().equals(s.getId()))
+                .findFirst()
+                .ifPresent(other -> {
+                    throw new ConflictException("الكود ده بيخص الطالب " + other.getFullName() + " (" + other.getCode() + ") — مرّر كارت RFID فاضي");
+                });
         s.setCardUid(uid);
         students.save(s);
         return toPass(passTokens.ensure(s));
@@ -217,6 +225,8 @@ public class GateService {
         students.save(s);
     }
 
+    static final long REPEAT_WINDOW_SECONDS = 60;
+
     private ScanResult record(UserPrincipal actor, Student s) {
         // The log belongs to the student's own tenant, so it shows up in that academy's records too.
         Long tenantId = s.getTenantId();
@@ -225,6 +235,14 @@ public class GateService {
         LocalDate today = LocalDate.now(ZONE);
         var last = logs.findFirstByTenantIdAndStudentIdOrderByAtDesc(tenantId, s.getId()).orElse(null);
         boolean lastWasToday = last != null && LocalDate.ofInstant(last.getAt(), ZONE).equals(today);
+        // Readers often read a card twice and students tap again to be sure: a repeat within a minute is the same
+        // pass, not an exit — otherwise a student standing inside would show as gone.
+        if (last != null && last.getAt().isAfter(now.minusSeconds(REPEAT_WINDOW_SECONDS))) {
+            String was = "IN".equals(last.getDirection()) ? "الدخول" : "الخروج";
+            return new ScanResult(s.getId(), s.getCode(), s.getFullName(), s.getGrade(), s.getPhone(),
+                    last.getDirection(), last.getAt(), "الكارت ده اتقرا من ثواني — " + was + " متسجل بالفعل، مفيش حركة جديدة",
+                    courseSummaries.forStudent(tenantId, s.getId()), teacherOf(tenantId), List.of());
+        }
         String direction = (lastWasToday && "IN".equals(last.getDirection())) ? "OUT" : "IN";
 
         StudentGateLog log = new StudentGateLog();

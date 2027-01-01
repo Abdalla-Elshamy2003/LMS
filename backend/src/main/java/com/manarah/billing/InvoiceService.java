@@ -336,6 +336,12 @@ public class InvoiceService {
 
     /** An invoice by the number the student sends with their screenshot (on WhatsApp, say); "dr-abc" and "ABC" work too. */
     @Transactional
+    /** The transfer fee added on top of the teacher's price — the platform's, not the teacher's. */
+    public BigDecimal feeOf(Long invoiceId) {
+        if (invoiceId == null) return BigDecimal.ZERO;
+        return invoices.findById(invoiceId).map(PaymentInvoice::getFeeAmount).filter(java.util.Objects::nonNull).orElse(BigDecimal.ZERO);
+    }
+
     public InvoiceView byNumber(String number) {
         String n = Objects.toString(number, "").trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
         if (!n.startsWith("DR-")) n = "DR-" + n;

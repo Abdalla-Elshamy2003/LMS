@@ -114,14 +114,18 @@ public class AcademyController {
         image.setData(media.storeImage(academy.getTenantId(), "public-images", file, image.getContentType(), false));
         return service.addGalleryImage(actor, id, image);
     }
+    @org.springframework.beans.factory.annotation.Autowired
+    private AcademyAccess academyAccess;
+
     private TeacherAcademy published(String slug) {
         return (slug.equals("default") ? academies.findByDefaultHomeTrue() : academies.findBySlug(slug))
-            .filter(TeacherAcademy::isPublished).orElseThrow(() -> new NotFoundException("صفحة المدرس غير متاحة"));
+            .filter(TeacherAcademy::isPublished).filter(a -> !academyAccess.teacherBlocked(a))
+            .orElseThrow(() -> new NotFoundException("صفحة المدرس غير متاحة"));
     }
     /** The public directory: every published teacher page, as a card. */
     @GetMapping("/public/academies")
     public Object directory() {
-        return academies.findByPublishedTrueOrderByNameAsc().stream().map(a -> {
+        return academies.findByPublishedTrueOrderByNameAsc().stream().filter(a -> !academyAccess.teacherBlocked(a)).map(a -> {
             var taught = courses.findByTenantIdAndTeacherId(a.getTenantId(), a.getTeacherId()).stream()
                     .filter(c -> "ACTIVE".equals(c.getStatus())).toList();
             return Map.<String,Object>of("slug", a.getSlug(), "name", a.getName(), "tagline", Objects.toString(a.getTagline(), ""),
@@ -146,7 +150,7 @@ public class AcademyController {
             "courses", courses.findByTenantIdAndTeacherId(a.getTenantId(), a.getTeacherId()).stream().filter(c -> "ACTIVE".equals(c.getStatus()))
                 .map(c -> Map.<String,Object>of("id", c.getId(), "title", c.getTitle(), "grade", Objects.toString(c.getGradeLevel(), ""),
                     "year", Objects.toString(c.getGrade(), ""), "coverUrl", Objects.toString(c.getCoverUrl(), ""),
-                    "description", Objects.toString(c.getDescription(), ""),
+                    "description", Objects.toString(c.getDescription(), ""), "subject", Objects.toString(c.getSubject(), ""),
                     "price", c.getPrice(), "finalPrice", c.getFinalPrice(), "discountPercent", c.getDiscountPercent() == null ? 0 : c.getDiscountPercent())).toList());
     }
     @GetMapping("/public/academies/{slug}/images/{slot}")

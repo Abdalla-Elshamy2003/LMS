@@ -72,7 +72,8 @@ public class CenterBookService {
         if (price.signum() < 0 || price.compareTo(BigDecimal.valueOf(100000)) > 0) throw new BadRequestException("سعر الكتاب غير صحيح");
         b.setPrice(price);
         b.setReleaseDate(releaseDate(in.releaseDate()));
-        if (in.stock() != null && in.stock() < 0) throw new BadRequestException("عدد النسخ مينفعش يبقى بالسالب");
+        // Zero copies could never be reserved, yet the book shows as open for booking: a count starts at one, and blank means no limit.
+        if (in.stock() != null && in.stock() < 1) throw new BadRequestException("عدد النسخ نسخة واحدة على الأقل، أو سيبه فاضي لو مش محدود");
         b.setStock(in.stock());
         if (in.active() != null) b.setActive(in.active());
         books.save(b);

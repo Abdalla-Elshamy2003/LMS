@@ -42,9 +42,17 @@ export default function StudentProfile() {
       <>
         <PageHero group={routeId ? 'people' : 'assessment'} />
         <div className="card">
-          <EmptyState topic="students" title="لم يتم العثور على الطالب"
-            hint="قد يكون الرابط غير صحيح أو تعذّر تحميل البيانات."
-            action={<button type="button" onClick={profile.retry} className="btn-soft">إعادة المحاولة</button>} />
+          {profile.failure === 'forbidden' ? (
+            <EmptyState topic="students" title="الطالب ده مش ضمن حسابك"
+              hint="تقدر تشوف بيانات الطلاب المربوطين بحسابك بس. لو ده ابنك ومش ظاهر، كلّم الإدارة تربطه بحسابك."
+              action={<Link to="/app" className="btn-soft">ارجع للرئيسية</Link>} />
+          ) : (
+            <EmptyState topic="students" title="لم يتم العثور على الطالب"
+              hint={profile.failure === 'missing' ? 'الرابط غير صحيح أو الطالب اتشال.' : 'تعذّر تحميل البيانات — جرّب تاني.'}
+              action={profile.failure === 'missing'
+                ? <Link to="/app" className="btn-soft">ارجع للرئيسية</Link>
+                : <button type="button" onClick={profile.retry} className="btn-soft">إعادة المحاولة</button>} />
+          )}
         </div>
       </>
     )

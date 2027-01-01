@@ -23,7 +23,7 @@ export function CodeModal({ course, onClose, onDone }) {
   }
   return (
     <Modal open onClose={onClose} icon={KeyRound} title={`تفعيل كود — ${course.title}`}
-      footer={<button type="submit" form="redeem-code-form" disabled={redeem.pending} className="btn-primary">{redeem.pending ? <Busy /> : 'فعّل الكورس'}</button>}>
+      footer={<button type="submit" form="redeem-code-form" disabled={redeem.pending} className="btn-primary">{redeem.pending ? <Busy /> : course.plan ? 'فعّل الاشتراك' : 'فعّل الكورس'}</button>}>
       <form id="redeem-code-form" onSubmit={submit} className="space-y-4">
         <Field label="كود الاشتراك" hint="اكتب الكود اللي المدرس بعتهولك بعد ما أكّد التحويل."
           error={missing ? 'اكتب الكود اللي استلمته من المدرس' : redeem.error}>

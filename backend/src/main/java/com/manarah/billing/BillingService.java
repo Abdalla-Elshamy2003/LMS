@@ -222,7 +222,8 @@ public class BillingService {
         return view(p);
     }
 
-    public record TeacherTotal(String teacher, long payments, BigDecimal total, BigDecimal thisMonth) {}
+    /** {@code fees} are the transfer fees students paid on top (the platform's); {@code teacherShare} is what is the teacher's. */
+    public record TeacherTotal(String teacher, long payments, BigDecimal total, BigDecimal thisMonth, BigDecimal fees, BigDecimal teacherShare) {}
     public record Summary(long waiting, BigDecimal total, BigDecimal thisMonth, List<TeacherTotal> teachers) {}
 
     /** What the platform collected, per teacher: approved payments, all time and this month (Cairo time). */
@@ -236,9 +237,13 @@ public class BillingService {
         Map<Long, List<PaymentSubmission>> byTenant = approved.stream().collect(Collectors.groupingBy(PaymentSubmission::getTenantId));
         List<TeacherTotal> teachers = byTenant.entrySet().stream().map(e -> new TeacherTotal(
                 academies.findByTenantId(e.getKey()).map(TeacherAcademy::getName).orElse("—"), e.getValue().size(),
-                sum(e.getValue(), null), sum(e.getValue(), monthStart)))
+                sum(e.getValue(), null), sum(e.getValue(), monthStart), fees(e.getValue()), sum(e.getValue(), null).subtract(fees(e.getValue()))))
                 .sorted(Comparator.comparing(TeacherTotal::total).reversed()).toList();
         return new Summary(waiting, sum(approved, null), sum(approved, monthStart), teachers);
+    }
+
+    private BigDecimal fees(List<PaymentSubmission> list) {
+        return list.stream().map(p -> invoices.feeOf(p.getInvoiceId())).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static BigDecimal sum(List<PaymentSubmission> list, Instant since) {
