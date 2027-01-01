@@ -33,11 +33,13 @@ public class CenterService {
     private final CenterCodes codes;
     private final UserRepository users;
     private final com.manarah.audit.AuditService audit;
+    private final CenterQueries queries;
 
     public CenterService(CenterScope scope, CenterRepository centers, CenterTeacherRepository teachers, CenterGroupRepository groups,
                          CenterStudentRepository students, CenterSessionRepository sessions, CenterAttendanceRepository attendance,
                          CenterBookRepository books, CenterBookReservationRepository reservations, CenterCodes codes,
-                         UserRepository users, com.manarah.audit.AuditService audit) {
+                         UserRepository users, com.manarah.audit.AuditService audit, CenterQueries queries) {
+        this.queries = queries;
         this.scope = scope; this.centers = centers; this.teachers = teachers; this.groups = groups; this.students = students;
         this.sessions = sessions; this.attendance = attendance; this.books = books; this.reservations = reservations;
         this.codes = codes; this.users = users; this.audit = audit;
@@ -107,8 +109,9 @@ public class CenterService {
     public void deleteTeacher(UserPrincipal actor, Long id) {
         Long tenantId = scope.require(actor).getTenantId();
         CenterTeacher t = teacher(tenantId, id);
-        if (groups.existsByTenantIdAndTeacherId(tenantId, id) || books.existsByTenantIdAndTeacherId(tenantId, id))
-            throw new ConflictException("المدرس ده ليه مجموعات أو كتب — وقّفه بدل ما تمسحه عشان حساباته تفضل موجودة");
+        if (groups.existsByTenantIdAndTeacherId(tenantId, id) || books.existsByTenantIdAndTeacherId(tenantId, id)
+                || sessions.existsByTenantIdAndTeacherId(tenantId, id))
+            throw new ConflictException("المدرس ده ليه مجموعات أو حصص أو كتب — وقّفه بدل ما تمسحه عشان حساباته تفضل موجودة");
         teachers.delete(t);
         audit.record(actor, "CENTER_TEACHER_DELETED", "CenterTeacher", id, t.getName(), null);
     }
@@ -152,7 +155,9 @@ public class CenterService {
         if (g.getEndTime() != null && g.getEndTime().compareTo(g.getStartTime()) <= 0)
             throw new BadRequestException("ميعاد النهاية لازم يبقى بعد ميعاد البداية");
         g.setRoom(optional(in.room(), 60));
-        BigDecimal price = in.sessionPrice() == null ? BigDecimal.ZERO : in.sessionPrice();
+        // An emptied box is a mistake, not a free session: free is a zero someone typed.
+        BigDecimal price = in.sessionPrice();
+        if (price == null) throw new BadRequestException("اكتب سعر الحصة، أو ٠ لو المجموعة مجانية");
         if (price.signum() < 0 || price.compareTo(BigDecimal.valueOf(100000)) > 0) throw new BadRequestException("سعر الحصة غير صحيح");
         g.setSessionPrice(price);
         String name = in.name() == null || in.name().isBlank()
@@ -171,7 +176,11 @@ public class CenterService {
         CenterGroup g = group(tenantId, id);
         if (students.existsByTenantIdAndGroupId(tenantId, id))
             throw new ConflictException("المجموعة فيها طلاب — انقلهم أو وقّف المجموعة بدل ما تمسحها");
-        sessions.findByTenantIdAndGroupIdOrderBySessionDateDesc(tenantId, id).forEach(sessions::delete);
+        // Students who came and then moved still count in the accounts: deleting their sessions would erase that money.
+        List<CenterSession> held = sessions.findByTenantIdAndGroupIdOrderBySessionDateDesc(tenantId, id);
+        if (!held.isEmpty() && attendance.existsBySessionIdIn(held.stream().map(CenterSession::getId).toList()))
+            throw new ConflictException("المجموعة ليها حضور محسوب في الحسابات — وقّفها بدل ما تمسحها");
+        sessions.deleteAll(held);
         groups.delete(g);
         audit.record(actor, "CENTER_GROUP_DELETED", "CenterGroup", id, g.getName(), null);
     }
@@ -305,43 +314,37 @@ public class CenterService {
         Center c = scope.require(actor);
         Long tenantId = c.getTenantId();
         LocalDate today = CenterDays.today();
-        String todayKey = today.toString();
         Map<Long, CenterTeacher> byTeacher = teacherMap(tenantId);
         Map<Long, Long> perGroup = activeStudentsPerGroup(tenantId);
         List<CenterGroup> all = groups.findByTenantId(tenantId);
-        Map<Long, CenterSession> todaySessions = sessions.findByTenantIdAndSessionDateBetween(tenantId, todayKey, todayKey).stream()
-                .collect(Collectors.toMap(CenterSession::getGroupId, Function.identity()));
-        Map<Long, List<CenterAttendance>> presentBySession = todaySessions.isEmpty() ? Map.of()
-                : attendance.findByTenantIdAndSessionIdIn(tenantId, todaySessions.values().stream().map(CenterSession::getId).toList())
-                .stream().collect(Collectors.groupingBy(CenterAttendance::getSessionId));
+        Map<Long, CenterQueries.Day> day = queries.day(tenantId, today);
 
         List<TodayGroup> meeting = new ArrayList<>();
         long present = 0;
         BigDecimal collected = BigDecimal.ZERO, outstanding = BigDecimal.ZERO;
         for (CenterGroup g : all) {
-            CenterSession s = todaySessions.get(g.getId());
-            List<CenterAttendance> rows = s == null ? List.of() : presentBySession.getOrDefault(s.getId(), List.of());
-            BigDecimal got = rows.stream().filter(CenterAttendance::isPaid).map(CenterAttendance::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal owed = rows.stream().filter(a -> !a.isPaid()).map(CenterAttendance::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            present += rows.size(); collected = collected.add(got); outstanding = outstanding.add(owed);
-            if ((g.isActive() && CenterDays.meets(g.getDays(), today)) || s != null) {
+            CenterQueries.Day d = day.get(g.getId());
+            long here = d == null ? 0 : d.present();
+            BigDecimal got = d == null ? BigDecimal.ZERO : d.collected();
+            if (d != null) { present += here; collected = collected.add(got); outstanding = outstanding.add(d.outstanding()); }
+            if ((g.isActive() && CenterDays.meets(g.getDays(), today)) || d != null) {
                 CenterTeacher t = byTeacher.get(g.getTeacherId());
                 meeting.add(new TodayGroup(g.getId(), g.getName(), t == null ? "" : t.getName(), g.getSubject(), g.getStartTime(),
                         CenterDays.timeLabel(g.getStartTime(), g.getEndTime()), g.getRoom(),
-                        perGroup.getOrDefault(g.getId(), 0L), rows.size(), got));
+                        perGroup.getOrDefault(g.getId(), 0L), here, got));
             }
         }
         meeting.sort(Comparator.comparing(TodayGroup::startTime));
 
-        List<CenterBookReservation> allReservations = reservations.findByTenantIdOrderByIdDesc(tenantId);
-        long open = allReservations.stream().filter(r -> CenterBookReservation.RESERVED.equals(r.getStatus())).count();
+        Map<Long, CenterQueries.Copies> copies = queries.copies(tenantId);
+        long open = copies.values().stream().mapToLong(CenterQueries.Copies::reserved).sum();
         List<UpcomingBook> upcoming = books.findByTenantId(tenantId).stream()
                 .filter(b -> b.isActive() && b.getReleaseDate() != null && !b.getReleaseDate().isBefore(today.minusDays(7)))
                 .sorted(Comparator.comparing(CenterBook::getReleaseDate)).limit(6)
                 .map(b -> new UpcomingBook(b.getId(), b.getTitle(),
                         b.getTeacherId() == null ? "" : Optional.ofNullable(byTeacher.get(b.getTeacherId())).map(CenterTeacher::getName).orElse(""),
-                        b.getReleaseDate(), allReservations.stream().filter(r -> r.getBookId().equals(b.getId())
-                                && !CenterBookReservation.CANCELLED.equals(r.getStatus())).count()))
+                        b.getReleaseDate(), copies.getOrDefault(b.getId(), CenterQueries.Copies.NONE).reserved()
+                                + copies.getOrDefault(b.getId(), CenterQueries.Copies.NONE).delivered()))
                 .toList();
 
         return new Overview(c.getName(), today, CenterDays.name(CenterDays.dayOf(today)),
@@ -378,8 +381,7 @@ public class CenterService {
     }
 
     private Map<Long, Long> activeStudentsPerGroup(Long tenantId) {
-        return students.findByTenantIdOrderByIdDesc(tenantId).stream().filter(CenterStudent::isActive)
-                .collect(Collectors.groupingBy(CenterStudent::getGroupId, Collectors.counting()));
+        return queries.activeStudentsPerGroup(tenantId);
     }
 
     /** Saturday first, as the week runs in Egypt. */

@@ -24,10 +24,13 @@ public class CenterPassService {
     private final CenterService center;
     private final CenterAttendanceService attendance;
     private final CenterBookService bookService;
+    private final CenterQueries queries;
+    private final com.manarah.identity.repo.UserRepository users;
 
     public CenterPassService(CenterRepository centers, CenterStudentRepository students, CenterBookRepository books,
                              CenterBookReservationRepository reservations, CenterService center, CenterAttendanceService attendance,
-                             CenterBookService bookService) {
+                             CenterBookService bookService, CenterQueries queries, com.manarah.identity.repo.UserRepository users) {
+        this.queries = queries; this.users = users;
         this.centers = centers; this.students = students; this.books = books; this.reservations = reservations; this.center = center;
         this.attendance = attendance; this.bookService = bookService;
     }
@@ -46,23 +49,26 @@ public class CenterPassService {
         CenterService.StudentView card = center.cards(s.getTenantId()).view(s);
         CenterAttendanceService.History history = attendance.history(s.getTenantId(), s, 12);
         Map<Long, CenterTeacher> teachers = center.teacherMap(s.getTenantId());
-        List<CenterBookReservation> all = reservations.findByTenantIdOrderByIdDesc(s.getTenantId());
-        Map<Long, CenterBookReservation> mine = all.stream()
-                .filter(r -> r.getStudentId().equals(s.getId()) && !CenterBookReservation.CANCELLED.equals(r.getStatus()))
+        List<CenterBookReservation> own = reservations.findByTenantIdAndStudentId(s.getTenantId(), s.getId()).stream()
+                .sorted(Comparator.comparing(CenterBookReservation::getId).reversed()).toList();
+        Map<Long, CenterQueries.Copies> copies = queries.copies(s.getTenantId());
+        Map<Long, CenterBookReservation> mine = own.stream()
+                .filter(r -> !CenterBookReservation.CANCELLED.equals(r.getStatus()))
                 .collect(Collectors.toMap(CenterBookReservation::getBookId, Function.identity(), (a, b) -> a));
         LocalDate today = CenterDays.today();
         List<CenterBook> offered = books.findByTenantId(s.getTenantId()).stream()
                 .filter(b -> (b.isActive() && bookService.offeredTo(b, s)) || mine.containsKey(b.getId()))
                 .sorted(Comparator.comparing(CenterBook::getReleaseDate).reversed()).toList();
         List<PassBook> bookCards = offered.stream().map(b -> {
-            CenterBookService.BookView v = bookService.view(b, teachers.get(b.getTeacherId()), all, today);
+            CenterBookService.BookView v = bookService.view(b, teachers.get(b.getTeacherId()), copies, today);
             CenterBookReservation r = mine.get(b.getId());
             return new PassBook(b.getId(), b.getTitle(), b.getDescription(), v.teacherName(), v.subject(), b.getGrade(), b.getPrice(),
                     b.getReleaseDate(), v.released(), v.remaining() != null && v.remaining() == 0 && r == null,
                     r == null ? null : r.getCode(), r == null ? null : r.getStatus());
         }).toList();
-        Map<Long, CenterBook> bookById = offered.stream().collect(Collectors.toMap(CenterBook::getId, Function.identity()));
-        List<PassReservation> myReservations = all.stream().filter(r -> r.getStudentId().equals(s.getId())).map(r -> {
+        // All of the center's books, not just the ones on offer: an old or cancelled reservation still shows its title.
+        Map<Long, CenterBook> bookById = books.findByTenantId(s.getTenantId()).stream().collect(Collectors.toMap(CenterBook::getId, Function.identity()));
+        List<PassReservation> myReservations = own.stream().map(r -> {
             CenterBook b = bookById.get(r.getBookId());
             return new PassReservation(r.getCode(), r.getStatus(), b == null ? "" : b.getTitle(), r.getPrice(),
                     b == null ? null : b.getReleaseDate(), r.getReservedAt());
@@ -98,6 +104,11 @@ public class CenterPassService {
     private CenterStudent student(String token) {
         String t = token == null ? "" : token.trim().toLowerCase(Locale.ROOT);
         if (!CenterCodes.looksLikeToken(t)) throw new NotFoundException("الكارت ده مش موجود");
-        return students.findByToken(t).orElseThrow(() -> new NotFoundException("الكارت ده مش موجود، أو السنتر طلعلك كارت جديد بداله"));
+        CenterStudent s = students.findByToken(t).orElseThrow(() -> new NotFoundException("الكارت ده مش موجود، أو السنتر طلعلك كارت جديد بداله"));
+        // Head office stops a center by stopping its account; its cards stop with it, not only its dashboard.
+        boolean open = centers.findByTenantId(s.getTenantId()).flatMap(c -> users.findById(c.getOwnerUserId()))
+                .map(u -> "ACTIVE".equals(u.getStatus())).orElse(false);
+        if (!open) throw new NotFoundException("السنتر ده موقوف دلوقتي — كلّمه عشان تعرف التفاصيل");
+        return s;
     }
 }

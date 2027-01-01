@@ -10,7 +10,8 @@ public interface CenterAttendanceRepository extends JpaRepository<CenterAttendan
     Optional<CenterAttendance> findByTenantIdAndId(Long tenantId, Long id);
     Optional<CenterAttendance> findBySessionIdAndStudentId(Long sessionId, Long studentId);
     List<CenterAttendance> findByTenantIdAndSessionId(Long tenantId, Long sessionId);
-    List<CenterAttendance> findByTenantIdAndSessionIdIn(Long tenantId, Collection<Long> sessionIds);
+    long countBySessionId(Long sessionId);
+    boolean existsBySessionIdIn(Collection<Long> sessionIds);
     List<CenterAttendance> findByTenantIdAndStudentId(Long tenantId, Long studentId);
     List<CenterAttendance> findByTenantIdAndStudentIdAndPaidFalse(Long tenantId, Long studentId);
     boolean existsByStudentId(Long studentId);
