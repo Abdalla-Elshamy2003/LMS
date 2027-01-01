@@ -8,6 +8,7 @@ import org.postgresql.ds.PGSimpleDataSource;
 
 /** Standalone JDBC contract checks. Requires the task-created, network-isolated container.
  * No application datasource fallback, scanner, notification provider, or Spring startup. */
+@org.junit.jupiter.api.Tag("isolated-container")
 public final class PlatformReceiptWorkerDatabaseTest {
     private static final String URL = "jdbc:postgresql://127.0.0.1:5432/s1b1_disposable";
     private static int passed;

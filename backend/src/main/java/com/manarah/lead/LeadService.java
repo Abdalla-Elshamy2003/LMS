@@ -25,7 +25,7 @@ public class LeadService {
 
     @Transactional
     public void submit(ContactRequest req) {
-        Long tenantId = tenants.findAll().stream().findFirst()
+        Long tenantId = tenants.findHeadOffice()
                 .orElseThrow(() -> new NotFoundException("لا توجد مؤسسة")).getId();
         ContactLead l = new ContactLead();
         l.setTenantId(tenantId);

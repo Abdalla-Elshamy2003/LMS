@@ -90,6 +90,10 @@ public class JwtService {
                 && userVersion(versionOwner).equals(claims.get("uv", String.class));
     }
 
+    public Instant expiresAt(String token) {
+        return claims(token).getExpiration().toInstant();
+    }
+
     private Claims claims(String token) {
         return Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
     }

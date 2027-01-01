@@ -43,12 +43,14 @@ public class AnalyticsController {
         return analytics.adminDashboard();
     }
 
+    /** Your own figures; only an admin may ask for another teacher's. */
     @GetMapping("/teacher")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER','TEACHER','ASSISTANT')")
     public Map<String, Object> teacher(@AuthenticationPrincipal UserPrincipal me,
                                        @RequestParam(required = false) Long teacherId) {
         // An assistant sees the dashboard of the teacher they work for, not an empty one of their own.
         Long acting = teacherScope.teacherIdFor(me);
-        return analytics.teacherDashboard(teacherId != null ? teacherId : acting != null ? acting : me.getId());
+        return analytics.teacherDashboard(teacherId != null && me.isAdmin() ? teacherId : acting != null ? acting : me.getId());
     }
 
     @GetMapping("/student/{studentId}")

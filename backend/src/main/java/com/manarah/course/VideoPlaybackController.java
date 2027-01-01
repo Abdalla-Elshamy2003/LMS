@@ -44,11 +44,14 @@ public class VideoPlaybackController {
     private final com.manarah.video.VideoStore videoStore;
     /** Largest byte range served per request when streaming an uploaded MP4 through us; the player asks for the next. */
     private static final long CHUNK = 4L * 1024 * 1024;
+    private final com.manarah.security.TrustedClientIpResolver clientIps;
     public VideoPlaybackController(LessonMaterialRepository materials, LearningService learning, FileStorage storage, JwtService jwt,
             VideoWatchService watch, com.manarah.video.VideoAssetRepository videoAssets, com.manarah.video.VideoStore videoStore,
+            com.manarah.security.TrustedClientIpResolver clientIps,
             @Value("${manarah.video.vdocipher-secret:}") String apiSecret,
             @Value("${manarah.video.require-drm:false}") boolean requireDrm,
             @Value("${manarah.video.require-browser-fetch:true}") boolean requireBrowserFetch) {
+        this.clientIps = clientIps;
         this.materials=materials; this.learning=learning; this.storage=storage; this.jwt=jwt; this.watch=watch;
         this.apiSecret=apiSecret; this.requireDrm=requireDrm; this.requireBrowserFetch=requireBrowserFetch;
         this.videoAssets=videoAssets; this.videoStore=videoStore;
@@ -76,7 +79,7 @@ public class VideoPlaybackController {
         if (m.getVideoAssetId() != null) {
             if (requireDrm) throw new ForbiddenException("هذا الفيديو يحتاج نقله إلى الاستضافة المشفرة قبل المشاهدة");
             var asset = asset(m);
-            var opened = watch.open(actor, m, auth.courseId(), clientIp(request), request.getHeader("User-Agent"));
+            var opened = watch.open(actor, m, auth.courseId(), clientIps.bestEffort(request), request.getHeader("User-Agent"));
             boolean hls = com.manarah.video.VideoAsset.STREAMING.equals(asset.getStatus());
             String url = hls ? "/api/files/playback/" + id + "/hls/master.m3u8?session=" + opened.token()
                     : "/api/files/playback/" + id + "/stream?ticket=" + jwt.playbackTicket(actor,id) + "&session=" + opened.token();
@@ -98,7 +101,7 @@ public class VideoPlaybackController {
                 if (!data.hasNonNull("otp") || !data.hasNonNull("playbackInfo")) throw new IllegalStateException();
                 String url = "https://player.vdocipher.com/v2/?otp=" + java.net.URLEncoder.encode(data.get("otp").asText(), java.nio.charset.StandardCharsets.UTF_8)
                         + "&playbackInfo=" + java.net.URLEncoder.encode(data.get("playbackInfo").asText(), java.nio.charset.StandardCharsets.UTF_8);
-                var opened = watch.open(actor, m, auth.courseId(), clientIp(request), request.getHeader("User-Agent"));
+                var opened = watch.open(actor, m, auth.courseId(), clientIps.bestEffort(request), request.getHeader("User-Agent"));
                 return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Playback("DRM",url,mark,Instant.now().plusSeconds(300),
                         opened.token(), VideoWatchService.HEARTBEAT_SECONDS, watch.maxConcurrent(), opened.replaced(), watermarkId));
             } catch (Exception e) {
@@ -107,7 +110,7 @@ public class VideoPlaybackController {
             }
         }
         if (requireDrm) throw new ForbiddenException("هذا الفيديو يحتاج نقله إلى الاستضافة المشفرة قبل المشاهدة");
-        var opened = watch.open(actor, m, auth.courseId(), clientIp(request), request.getHeader("User-Agent"));
+        var opened = watch.open(actor, m, auth.courseId(), clientIps.bestEffort(request), request.getHeader("User-Agent"));
         Playback playback;
         if (m.getFileKey() != null && !m.getFileKey().isBlank())
             playback = new Playback("SESSION", "/api/files/playback/" + id + "/stream?ticket=" + jwt.playbackTicket(actor,id) + "&session=" + opened.token(),
@@ -286,11 +289,5 @@ public class VideoPlaybackController {
     private static ResponseEntity<String> playlist(String text) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Content-Type-Options","nosniff")
                 .contentType(MediaType.parseMediaType("application/vnd.apple.mpegurl")).body(text);
-    }
-
-    private static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) return forwarded.split(",")[0].trim();
-        return request.getRemoteAddr();
     }
 }

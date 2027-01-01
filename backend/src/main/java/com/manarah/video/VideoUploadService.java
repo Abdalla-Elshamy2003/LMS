@@ -84,7 +84,7 @@ public class VideoUploadService {
     /** One part sent to our own endpoint (the local store). Returns the part's ETag. No transaction: the body can take a while. */
     public String writePart(UserPrincipal actor, Long assetId, int partNumber, InputStream body) throws IOException {
         if (!(store instanceof LocalVideoStore local)) throw new BadRequestException("الأجزاء بتترفع على التخزين مباشرة");
-        VideoAsset a = uploading(actor, assetId);
+        VideoAsset a = uploading(actor, assets.findById(assetId), assetId);
         if (partNumber < 1 || partNumber > a.getParts()) throw new BadRequestException("رقم جزء غير صالح");
         return local.writePart(a, partNumber, body, PART_SIZE);
     }
@@ -92,7 +92,7 @@ public class VideoUploadService {
     /** A refused upload is recorded as such: the refusal must not roll back marking it aborted (nothing else is written first). */
     @Transactional(noRollbackFor = BadRequestException.class)
     public Completed complete(UserPrincipal actor, Long assetId, CompleteRequest req) {
-        VideoAsset a = uploading(actor, assetId);
+        VideoAsset a = uploading(actor, assets.findForUpdate(assetId), assetId);
         List<VideoStore.Part> parts = req == null || req.parts() == null ? List.of() : req.parts();
         Set<Integer> numbers = new HashSet<>();
         for (VideoStore.Part p : parts) {
@@ -129,7 +129,7 @@ public class VideoUploadService {
 
     @Transactional
     public void abort(UserPrincipal actor, Long assetId) {
-        VideoAsset a = uploading(actor, assetId);
+        VideoAsset a = uploading(actor, assets.findForUpdate(assetId), assetId);
         store.abortUpload(a);
         a.setStatus(VideoAsset.ABORTED);
         a.setUploadId(null);
@@ -137,8 +137,8 @@ public class VideoUploadService {
     }
 
     /** An upload still running, started by this person (or one who may edit the lesson) in this space. */
-    private VideoAsset uploading(UserPrincipal actor, Long assetId) {
-        VideoAsset a = assets.findById(assetId).filter(x -> x.getTenantId().equals(actor.getTenantId()))
+    private VideoAsset uploading(UserPrincipal actor, Optional<VideoAsset> found, Long assetId) {
+        VideoAsset a = found.filter(x -> x.getTenantId().equals(actor.getTenantId()))
                 .orElseThrow(() -> NotFoundException.of("الرفع", assetId));
         if (!a.getUploadedBy().equals(actor.getId())) learning.access(actor, learning.lessonCourse(actor, a.getLessonId()), true);
         if (!VideoAsset.UPLOADING.equals(a.getStatus())) throw new ConflictException("الرفع ده خلص أو اتلغى");

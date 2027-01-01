@@ -60,8 +60,10 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
     );
 
     private final StringRedisTemplate redis;
+    private final TrustedClientIpResolver clientIps;
 
-    public PublicEndpointRateLimitFilter(StringRedisTemplate redis) {
+    public PublicEndpointRateLimitFilter(StringRedisTemplate redis, TrustedClientIpResolver clientIps) {
+        this.clientIps = clientIps;
         this.redis = redis;
     }
 
@@ -72,7 +74,7 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
                 .filter(r -> r.matches(request.getMethod(), request.getRequestURI()))
                 .findFirst().orElse(null);
 
-        Boolean allowed = rule == null ? Boolean.TRUE : allow(rule, clientIp(request));
+        Boolean allowed = rule == null ? Boolean.TRUE : allow(rule, clientIps.bestEffort(request));
         if (allowed == null) {
             response.setStatus(503);
             response.setContentType("application/json;charset=UTF-8");
@@ -106,11 +108,5 @@ public class PublicEndpointRateLimitFilter extends OncePerRequestFilter {
                     applicationSubmission ? "application submission denied" : "failing open", e.getMessage());
             return applicationSubmission ? null : true;
         }
-    }
-
-    private static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) return forwarded.split(",")[0].trim();
-        return request.getRemoteAddr();
     }
 }

@@ -1,11 +1,12 @@
 package com.manarah.admin;
 
-import com.manarah.academy.TeacherAcademy;
-import com.manarah.academy.TeacherAcademyRepository;
 import com.manarah.identity.domain.Role;
 import com.manarah.identity.domain.User;
 import com.manarah.identity.repo.UserRepository;
+import com.manarah.org.domain.Branch;
+import com.manarah.org.domain.Tenant;
 import com.manarah.org.repo.BranchRepository;
+import com.manarah.org.repo.TenantRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,9 +14,6 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Comparator;
-import java.util.Optional;
 
 /**
  * Creates the platform owner's head-office admin from two environment variables — a username and a BCrypt hash, so
@@ -28,20 +26,21 @@ import java.util.Optional;
 public class AdminBootstrap {
     private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
     private final UserRepository users;
-    private final TeacherAcademyRepository academies;
+    private final TenantRepository tenants;
     private final BranchRepository branches;
     private final String username;
     private final String passwordHash;
 
-    public AdminBootstrap(UserRepository users, TeacherAcademyRepository academies, BranchRepository branches,
+    public AdminBootstrap(UserRepository users, TenantRepository tenants, BranchRepository branches,
                           @Value("${manarah.bootstrap.admin.username:}") String username,
                           @Value("${manarah.bootstrap.admin.password-hash:}") String passwordHash) {
-        this.users = users; this.academies = academies; this.branches = branches;
+        this.users = users; this.tenants = tenants; this.branches = branches;
         this.username = username == null ? "" : username.trim();
         this.passwordHash = passwordHash == null ? "" : passwordHash.trim();
     }
 
     @EventListener(ApplicationReadyEvent.class)
+    @Transactional
     public void onStart() {
         if (username.isEmpty() || passwordHash.isEmpty()) return;
         createIfMissing(username, passwordHash);
@@ -54,11 +53,7 @@ public class AdminBootstrap {
         if (!name.matches("[a-z0-9][a-z0-9._-]{2,49}")) { log.warn("Bootstrap admin skipped: invalid username"); return false; }
         if (!hash.matches("^\\$2[aby]\\$\\d{2}\\$[./A-Za-z0-9]{53}$")) { log.warn("Bootstrap admin skipped: the password hash is not BCrypt"); return false; }
         if (users.findByUsernameIgnoreCase(name).isPresent()) { log.info("Bootstrap admin '{}' already exists; left unchanged", name); return false; }
-        Optional<Long> headOffice = academies.findAll().stream().map(TeacherAcademy::getManagerTenantId).findFirst()
-                .or(() -> users.findAll().stream().filter(u -> u.getRole() == Role.SUPER_ADMIN)
-                        .min(Comparator.comparing(User::getId)).map(User::getTenantId));
-        if (headOffice.isEmpty()) { log.warn("Bootstrap admin skipped: no head office to put it in"); return false; }
-        Long tenantId = headOffice.get();
+        Long tenantId = tenants.findHeadOffice().orElseGet(this::firstHeadOffice).getId();
         User u = new User();
         u.setTenantId(tenantId);
         u.setBranchId(branches.findByTenantIdOrderByName(tenantId).stream().findFirst().map(b -> b.getId()).orElse(null));
@@ -71,5 +66,19 @@ public class AdminBootstrap {
         users.save(u);
         log.info("Bootstrap admin '{}' created in tenant {}", name, tenantId);
         return true;
+    }
+
+    /** A brand-new database: the platform's own tenant and a first branch, since nobody could sign in to add them. */
+    private Tenant firstHeadOffice() {
+        Tenant t = new Tenant();
+        t.setName("دروس");
+        t.setSlug("droos");
+        tenants.save(t);
+        Branch b = new Branch();
+        b.setTenantId(t.getId());
+        b.setName("الفرع الرئيسي");
+        branches.save(b);
+        log.info("Bootstrap created the head office tenant {}", t.getId());
+        return t;
     }
 }

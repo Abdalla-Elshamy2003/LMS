@@ -22,11 +22,13 @@ public class AuthService {
     private final LoginAttemptLimiter loginAttempts;
     private final com.manarah.academy.LinkedStudentAccounts linkedAccounts;
     private final com.manarah.identity.AccountBlocks blocks;
+    private final com.manarah.security.RevokedTokens revokedTokens;
     private final String dummyPasswordHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtService jwtService,
                        LoginAttemptLimiter loginAttempts, com.manarah.academy.LinkedStudentAccounts linkedAccounts,
-                       com.manarah.identity.AccountBlocks blocks) {
+                       com.manarah.identity.AccountBlocks blocks, com.manarah.security.RevokedTokens revokedTokens) {
+        this.revokedTokens = revokedTokens;
         this.blocks = blocks;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
@@ -47,6 +49,11 @@ public class AuthService {
         }
         loginAttempts.succeeded(identifier);
         return session(user);
+    }
+
+    /** Ends this session only; the person's other devices stay signed in. */
+    public void logout(String token) {
+        revokedTokens.revoke(token, jwtService.expiresAt(token));
     }
 
     @Transactional

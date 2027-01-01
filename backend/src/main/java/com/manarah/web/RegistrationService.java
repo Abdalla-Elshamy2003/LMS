@@ -365,7 +365,7 @@ public class RegistrationService {
     }
 
     private Tenant resolveTenant(String slug) {
-        var tenant = (slug != null ? tenants.findBySlug(slug) : tenants.findAll().stream().findFirst())
+        var tenant = (slug != null ? tenants.findBySlug(slug) : tenants.findHeadOffice())
                 .orElseThrow(() -> new NotFoundException("لا توجد مؤسسة"));
         academyAccess.rejectSelfEnrollment(tenant.getId());
         return tenant;
