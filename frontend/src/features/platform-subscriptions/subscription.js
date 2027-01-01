@@ -32,6 +32,18 @@ export function subscriptionLoadError(status) {
 export const SUBSCRIBER_ROLES = ['TEACHER', 'CENTER_ADMIN']
 export const canViewSubscription = (role) => SUBSCRIBER_ROLES.includes(role)
 
+/**
+ * Whether this person rents the platform: true, false, or null while the academy is still unknown. A center manager
+ * does; a teacher does only in an academy of their own, not as staff of the school (the server refuses them there).
+ */
+export function ownsSubscription(user, academy) {
+  if (user?.role === 'CENTER_ADMIN') return true
+  if (user?.role !== 'TEACHER') return false
+  if (!academy) return null
+  // The academy could not be read: ask the server, which decides anyway.
+  return academy.unknown === true || academy.teacherId === user.id
+}
+
 /** Renewal and plan change stay disabled until the backend endpoints exist (see MY_SUBSCRIPTION_REQUIREMENTS.md). */
 export const SUBSCRIPTION_CAPABILITIES = {
   canRenew: false,

@@ -11,7 +11,7 @@ import MarketingPage from '../features/marketing/MarketingPage'
 import { WHATSAPP_HREF } from '../features/marketing/contactChannels'
 import { fmtPlanMoney } from '../features/platform-subscriptions/plans'
 import { applicationStatus, invoiceStatus } from '../features/platform-subscriptions/applications'
-import { readApplication, trackingProblem } from '../features/platform-subscriptions/applicationFlow'
+import { forgetApplication, readApplication, trackingProblem } from '../features/platform-subscriptions/applicationFlow'
 import { trackingClient } from '../features/platform-subscriptions/applicationsApi'
 
 function Fact({ label, children }) {
@@ -83,7 +83,7 @@ function NoAccess({ title, children }) {
   )
 }
 
-function Tracking({ saved }) {
+function Tracking({ saved, onForget }) {
   const client = useMemo(() => trackingClient(saved.accessToken), [saved.accessToken])
   const base = `/platform/applications/${saved.publicRef}`
   const application = useResource(base, { client })
@@ -123,26 +123,27 @@ function Tracking({ saved }) {
       <Panel icon={FileText} title="الفاتورة"><PanelBody resource={invoice}>{(data) => <Invoice invoice={data} />}</PanelBody></Panel>
       <Panel icon={Smartphone} title="الدفع"><PanelBody resource={payment}>{(data) => <Payment payment={data} onRetry={payment.reload} />}</PanelBody></Panel>
 
-      <p className="text-xs leading-6 text-ink-500">مفيش حساب بيتفعّل قبل مراجعة الدفع. احتفظ برقم الطلب: المتابعة من الصفحة دي شغالة طول ما التاب ده مفتوح.</p>
+      <p className="text-xs leading-6 text-ink-500">مفيش حساب بيتفعّل قبل مراجعة الدفع. احتفظ برقم الطلب. تقدر ترجع للصفحة دي من نفس الجهاز والمتصفح في أي وقت.{' '}
+        <button type="button" onClick={onForget} className="font-semibold text-brand-700 underline underline-offset-2">إزالة الطلب من الجهاز ده</button> لو الجهاز مش بتاعك.</p>
     </div>
   )
 }
 
 /**
  * Tracking a subscription application (designs 05 and 06): only what the server states, starting with "received". The
- * access token comes from this tab's session, never from the URL.
+ * access token comes from this device's storage, never from the URL.
  */
 export default function ApplicationStatus() {
   usePageMeta({ title: 'متابعة طلب الاشتراك', path: '/application-status', noindex: true })
-  const [saved] = useState(() => readApplication())
+  const [saved, setSaved] = useState(() => readApplication())
   return (
     <MarketingPage>
       <PageHero title="متابعة" highlight="طلب الاشتراك" subtitle="حالة طلبك وفاتورتك زي ما هي مسجلة عندنا." />
       <section className="mx-auto max-w-3xl px-5 pb-20 pt-14">
         <Pinned magnet="blue" className="p-6 sm:p-8">
           {saved
-            ? <Tracking saved={saved} />
-            : <NoAccess title="مفيش طلب محفوظ هنا">المتابعة بتفتح من نفس التاب اللي قدمت منه الطلب. لو قفلته، ابعتلنا رقم الطلب أو البريد اللي سجلت بيه ونراجعه معاك.</NoAccess>}
+            ? <Tracking saved={saved} onForget={() => { forgetApplication(); setSaved(null) }} />
+            : <NoAccess title="مفيش طلب محفوظ هنا">المتابعة بتفتح من نفس الجهاز والمتصفح اللي قدمت منه الطلب. لو غيّرته، ابعتلنا رقم الطلب أو البريد اللي سجلت بيه ونراجعه معاك.</NoAccess>}
         </Pinned>
       </section>
     </MarketingPage>

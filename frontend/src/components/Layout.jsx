@@ -11,12 +11,14 @@ import { Wordmark } from './Brand'
 import MyTeachersBar from '../features/teachers/MyTeachersBar'
 import Sidebar from '../features/navigation/Sidebar'
 import { useCurrentPage } from '../features/navigation/useCurrentPage'
+import { OWNER_ONLY_ITEMS, withoutItems } from '../features/navigation/navConfig'
 import { useSidebarCollapsed } from '../features/navigation/useSidebarCollapsed'
 import Tour from '../features/tour/Tour'
 import TourProgress from '../features/tour/TourProgress'
 import { useTour } from '../features/tour/useTour'
 import { artFor } from '../lib/illustrations'
 import { OwnerSubscriptionProvider } from '../features/platform-subscriptions/PlatformSubscriptionContext'
+import { ownsSubscription } from '../features/platform-subscriptions/subscription'
 
 const ACADEMY_KEY = 'manarah_academy'
 const RAIL = 'bg-ink-900'
@@ -63,7 +65,7 @@ function useAcademy(isCenter) {
     const request = isCenter
       ? api.get('/center/me').then((r) => ({ name: r.data.name, center: true }))
       : api.get('/academy-context').then((r) => r.data)
-    request.then(setAcademy).catch(() => {})
+    request.then(setAcademy).catch(() => setAcademy({ unknown: true }))
   }, [isCenter])
   return academy
 }
@@ -99,7 +101,10 @@ export default function Layout() {
   const academy = useAcademy(isCenter)
   const scopedAcademy = readScopedAcademy()
 
-  const { sections, item: current, section, layout } = useCurrentPage()
+  const { sections: allSections, item: current, section, layout } = useCurrentPage()
+  // A school's own teacher rents nothing, so the two rental pages leave their menu.
+  const owner = ownsSubscription(user, academy)
+  const sections = useMemo(() => (user?.role === 'TEACHER' && !owner ? withoutItems(allSections, OWNER_ONLY_ITEMS) : allSections), [allSections, owner, user?.role])
   const pageTitle = current?.label || 'الرئيسية'
   usePageMeta({ title: pageTitle, noindex: true })
 
@@ -121,7 +126,7 @@ export default function Layout() {
   }
 
   return (
-    <OwnerSubscriptionProvider role={user?.role}>
+    <OwnerSubscriptionProvider owner={owner}>
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white">
         تخطّي إلى المحتوى

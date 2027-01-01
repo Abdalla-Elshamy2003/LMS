@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Lock } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { EmptyState } from '../components/ui'
+import { usePlatformSubscription } from '../features/platform-subscriptions/PlatformSubscriptionContext'
 import PageHero from '../components/shell/PageHero'
 import { Notice } from '../features/_shared'
 import { REVENUE_SHARE } from '../features/platform-subscriptions/plans'
@@ -18,13 +19,14 @@ import PayoutHistory from '../features/platform-subscriptions/components/PayoutH
  */
 export default function Settlements() {
   const { user } = useAuth()
+  const { notOwner } = usePlatformSubscription()
   const [period, setPeriod] = useState('')
-  if (!canViewSettlements(user?.role)) {
+  if (!canViewSettlements(user?.role) || notOwner) {
     // Off this role's menu, so the header cannot read the menu item: it is named here instead.
     return (
       <div className="space-y-5">
         <PageHero title="التسويات والأرباح" group="money" />
-        <div className="card"><EmptyState icon={Lock} title="الصفحة غير متاحة لحسابك" hint="التسويات وحصة المبيعات خاصة بحسابات المدرسين والسناتر." /></div>
+        <div className="card"><EmptyState icon={Lock} title="الصفحة غير متاحة لحسابك" hint="التسويات وحصة المبيعات خاصة بأصحاب الأكاديميات والسناتر." /></div>
       </div>
     )
   }

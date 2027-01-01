@@ -20,13 +20,13 @@ import PlanChangeOptions from '../features/platform-subscriptions/components/Pla
 export default function MySubscription() {
   const { user } = useAuth()
   const role = user?.role
-  const { subscription, usage, invoices, plans, loading, loaded, error, reload } = usePlatformSubscription()
-  if (!canViewSubscription(role)) {
+  const { subscription, usage, invoices, plans, loading, loaded, error, reload, notOwner } = usePlatformSubscription()
+  if (!canViewSubscription(role) || notOwner) {
     // Off this role's menu, so the header cannot read the menu item: it is named here instead.
     return (
       <div className="space-y-5">
         <PageHero title="اشتراكي" group="money" />
-        <div className="card"><EmptyState icon={Lock} title="الصفحة غير متاحة لحسابك" hint="اشتراك المنصة خاص بحسابات المدرسين والسناتر." /></div>
+        <div className="card"><EmptyState icon={Lock} title="الصفحة غير متاحة لحسابك" hint="اشتراك المنصة خاص بأصحاب الأكاديميات والسناتر." /></div>
       </div>
     )
   }

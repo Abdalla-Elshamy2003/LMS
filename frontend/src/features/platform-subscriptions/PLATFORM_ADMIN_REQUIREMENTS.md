@@ -44,7 +44,7 @@ Every write must be audited with the existing `/api/audit` conventions: actor, s
   "nextRenewalDate": "2026-11-09",
   "usage": {
     "teacherSeats": { "used": 5, "limit": 5 },
-    "activeStudents": { "used": 540, "limit": 600 },
+    "activeStudents": { "used": 540, "limit": 1000 },
     "storageBytes": { "used": 410000000000, "limit": 1000000000000 }
   },
   "paymentState": "VERIFIED"

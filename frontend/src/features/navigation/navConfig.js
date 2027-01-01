@@ -143,6 +143,13 @@ export function buildNavigation(role) {
     .filter((section) => section.items.length > 0)
 }
 
+/** Pages about renting the platform and its sales share: for the owner of an academy or center, not its staff. */
+export const OWNER_ONLY_ITEMS = ['mySubscription', 'settlements']
+
+export const withoutItems = (sections, ids) => sections
+  .map((section) => ({ ...section, items: section.items.filter((item) => !ids.includes(item.id)) }))
+  .filter((section) => section.items.length > 0)
+
 /** Navigable (route) items only, in display order - used for the page title and tests. */
 export const routeItems = (sections) => sections.flatMap((s) => s.items).filter((item) => item.to)
 

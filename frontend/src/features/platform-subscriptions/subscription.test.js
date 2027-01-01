@@ -3,7 +3,7 @@ import test from 'node:test'
 import { LEGACY_ROW, PLANS, planByKey } from './plans.fixtures.js'
 import { toPlan } from './plans.js'
 import {
-  INVOICE_STATES, ROLE_COPY, SUBSCRIPTION_CAPABILITIES, SUBSCRIPTION_STATUS, canViewSubscription, extraStudents,
+  INVOICE_STATES, ROLE_COPY, SUBSCRIPTION_CAPABILITIES, SUBSCRIPTION_STATUS, canViewSubscription, ownsSubscription, extraStudents,
   billingPeriod, extraStudentsCharge, fmtBytes, invoiceState, latestRenewalState, meterLevel, nextInvoiceEstimate,
   planChangeOptions, roleCopy, subscriptionLoadError, subscriptionStatus, teacherLimitState, toSubscription, usagePercent,
 } from './subscription.js'
@@ -113,4 +113,15 @@ test('latest renewal: unavailable, none yet, or the newest invoice with its stat
   assert.equal(latest.invoice.id, 2)
   assert.equal(latest.state, INVOICE_STATES.PENDING_REVIEW)
   assert.equal(latestRenewalState([{ id: 3, paymentState: 'WHATEVER' }]).state, null)
+})
+
+test('only the owner of an academy or center rents the platform', () => {
+  const teacher = { id: 7, role: 'TEACHER' }
+  assert.equal(ownsSubscription({ id: 1, role: 'CENTER_ADMIN' }, null), true)
+  assert.equal(ownsSubscription(teacher, null), null)
+  assert.equal(ownsSubscription(teacher, {}), false)
+  assert.equal(ownsSubscription(teacher, { teacherId: 8 }), false)
+  assert.equal(ownsSubscription(teacher, { teacherId: 7 }), true)
+  assert.equal(ownsSubscription(teacher, { unknown: true }), true)
+  assert.equal(ownsSubscription({ id: 7, role: 'STUDENT' }, { teacherId: 7 }), false)
 })
