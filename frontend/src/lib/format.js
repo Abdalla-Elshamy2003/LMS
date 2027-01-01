@@ -3,7 +3,11 @@ export const fmtNum = (n) => new Intl.NumberFormat('ar-EG').format(n ?? 0)
 export const fmtMoney = (n) =>
   new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 0 }).format(Number(n ?? 0)) + ' ج.م'
 
-export const fmtPct = (n) => `${(Math.round((n ?? 0) * 10) / 10).toLocaleString('ar-EG')}٪`
+/** A rate the server may not have yet: nothing recorded reads as a dash, never as 0٪. */
+export const fmtRate = (n) => (n == null ? '—' : `${Math.round(n).toLocaleString('ar-EG')}٪`)
+
+/** A mark as people write it: at most two decimals, whatever the stored number carries. */
+export const fmtScore = (n) => (n == null ? '—' : String(Math.round(n * 100) / 100))
 
 export function fmtDate(iso) {
   if (!iso) return '—'
@@ -49,6 +53,7 @@ export const ACADEMIC_STATUS = {
   AVERAGE: { label: 'متوسط', color: 'text-amber-800 bg-amber-50 border-amber-200', dot: 'bg-amber-500' },
   NEEDS_ATTENTION: { label: 'يحتاج متابعة', color: 'text-orange-800 bg-orange-50 border-orange-200', dot: 'bg-orange-500' },
   AT_RISK: { label: 'معرّض للخطر', color: 'text-rose-800 bg-rose-50 border-rose-200', dot: 'bg-rose-500' },
+  NO_DATA: { label: 'لسه مفيش بيانات', color: 'text-ink-700 bg-ink-100 border-ink-200', dot: 'bg-ink-400' },
 }
 
 export const STUDENT_STATUS = {

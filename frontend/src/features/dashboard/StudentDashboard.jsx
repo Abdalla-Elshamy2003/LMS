@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, BookOpen, Medal, Play, Sparkles, Trophy } from 'lucide-react'
 import { useResource } from '../../hooks/useResource'
-import { HeroFact, ProgressRing, Section, Skeleton } from '../../components/ui'
+import { HeroFact, Section, Skeleton } from '../../components/ui'
+import { RateRing } from '../_shared'
 import LearningHub from '../../components/LearningHub'
 import StudentCatalog from '../student-catalog/StudentCatalog'
 import DashboardBanner from './DashboardBanner'
@@ -51,7 +52,7 @@ export default function StudentDashboard({ user, data }) {
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {STUDENT_RINGS.map((ring) => (
             <li key={ring.key} className="flex flex-col items-center gap-2 text-center">
-              <ProgressRing value={d[ring.key] || 0} size={88} color={ringColors[ring.color]} />
+              <RateRing value={d[ring.key]} color={ringColors[ring.color]} />
               <span className="text-sm font-semibold text-ink-700">{ring.label}</span>
             </li>
           ))}

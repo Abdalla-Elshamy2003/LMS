@@ -5,6 +5,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location('contabo_deploy', Path(__file__).parents[1] / 'deploy.py')
 deployment = importlib.util.module_from_spec(spec)
@@ -54,6 +55,15 @@ class DeploymentBoundaries(unittest.TestCase):
             target.mkdir()
             deployment.extract_source(root / 'source.tgz', target)
             self.assertEqual((target / 'backend/src/source.java').read_bytes(), b'approved source')
+
+    def test_missing_database_roles_stop_the_deployment_with_instructions(self):
+        every = ['s1_receipt_intake', 's1_receipt_scan_worker', 's1_receipt_monitor', 's1_receipt_alert_delivery',
+                 's1_receipt_conclusive_authority', 's1_receipt_recovery_reviewer']
+        with mock.patch.object(deployment.subprocess, 'check_output', return_value='\n'.join(every) + '\n'):
+            deployment.require_receipt_roles()
+        with mock.patch.object(deployment.subprocess, 'check_output', return_value='\n'.join(every[:-1])):
+            with self.assertRaisesRegex(RuntimeError, 's1_receipt_recovery_reviewer.*receipt-roles.sql'):
+                deployment.require_receipt_roles()
 
 
 if __name__ == '__main__':

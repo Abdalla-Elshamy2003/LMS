@@ -50,11 +50,10 @@ public class AnalyticsService {
 
     public Map<String, Object> adminDashboard() {
         Long tenantId = TenantContext.require();
-        List<Student> all = students.findByTenantId(tenantId);
 
         Map<String, Object> kpis = new LinkedHashMap<>();
-        kpis.put("students", all.size());
-        kpis.put("activeStudents", all.stream().filter(s -> "ACTIVE".equals(s.getStatus())).count());
+        kpis.put("students", students.countByTenantId(tenantId));
+        kpis.put("activeStudents", students.countByTenantIdAndStatus(tenantId, "ACTIVE"));
         // Teacher and course counts span the academies this tenant manages, matching what the
         // staff and courses pages now list. Student and money figures deliberately stay scoped to
         // this tenant: each academy keeps its own roster and billing, and summing them here would
@@ -71,14 +70,10 @@ public class AnalyticsService {
             distribution.put(st.name(), students.countByTenantIdAndAcademicStatus(tenantId, st.name()));
         }
 
-        List<Map<String, Object>> top = all.stream()
-                .sorted(Comparator.comparingDouble(Student::getOverallPercent).reversed())
-                .limit(6).map(this::miniStudent).toList();
-
-        List<Map<String, Object>> atRisk = all.stream()
-                .filter(s -> "AT_RISK".equals(s.getAcademicStatus()) || "NEEDS_ATTENTION".equals(s.getAcademicStatus()))
-                .sorted(Comparator.comparingDouble(Student::getOverallPercent))
-                .limit(8).map(this::miniStudent).toList();
+        List<Map<String, Object>> top = students.findTop6ByTenantIdAndOverallPercentIsNotNullOrderByOverallPercentDesc(tenantId).stream()
+                .map(this::miniStudent).toList();
+        List<Map<String, Object>> atRisk = students.needingHelp(tenantId, org.springframework.data.domain.PageRequest.of(0, 8)).stream()
+                .map(this::miniStudent).toList();
 
         return Map.of(
                 "kpis", kpis,
@@ -90,29 +85,27 @@ public class AnalyticsService {
     public Map<String, Object> teacherDashboard(Long teacherId) {
         Long tenantId = TenantContext.require();
         var myCourses = courses.findByTenantIdAndTeacherId(tenantId, teacherId);
-        long studentCount = myCourses.stream()
-                .mapToLong(c -> enrollments.countStudying(tenantId, c.getId())).sum();
+        Map<Long, Long> sizes = new java.util.HashMap<>();
+        enrollments.studyingByCourse(tenantId, myCourses.stream().map(c -> c.getId()).toList()).forEach(x -> sizes.put(x.getCourseId(), x.getCount()));
         return Map.of(
                 "courses", myCourses.size(),
-                "students", studentCount,
+                "students", sizes.values().stream().mapToLong(Long::longValue).sum(),
                 "myCourses", myCourses.stream().map(c -> Map.of(
                         "id", c.getId(), "title", c.getTitle(),
-                        "students", enrollments.countStudying(tenantId, c.getId()))).toList());
+                        "students", sizes.getOrDefault(c.getId(), 0L))).toList());
     }
 
     public Map<String, Object> studentDashboard(Long studentId) {
         Long tenantId = TenantContext.require();
         Student s = students.findByTenantIdAndId(tenantId, studentId).orElse(null);
         if (s == null) return Map.of();
-        List<Student> all = students.findByTenantId(tenantId);
-        List<Student> ranked = all.stream()
-                .sorted(Comparator.comparingDouble(Student::getOverallPercent).reversed()).toList();
-        int rank = ranked.indexOf(s) + 1;
+        // Ranked among the students who have figures; one with nothing recorded yet has no rank.
+        Long rank = s.getOverallPercent() == null ? null : students.countByTenantIdAndOverallPercentGreaterThan(tenantId, s.getOverallPercent()) + 1;
 
         // Everything offered for the year this student signed up for, whether or not they're
         // enrolled yet — that catalogue is the starting point of their dashboard.
         var enrolledIds = enrollments.findByTenantIdAndStudentId(tenantId, studentId)
-                .stream().map(e -> e.getCourseId()).collect(java.util.stream.Collectors.toSet());
+                .stream().filter(e -> EnrollmentRepository.STUDYING.contains(e.getStatus())).map(e -> e.getCourseId()).collect(java.util.stream.Collectors.toSet());
         List<Map<String, Object>> yearCourses = s.getGrade() == null ? List.of()
                 : courses.findByTenantIdAndGradeAndStatus(tenantId, s.getGrade(), "ACTIVE").stream()
                     .map(c -> {
@@ -135,7 +128,7 @@ public class AnalyticsService {
         out.put("overallPercent", s.getOverallPercent());
         out.put("academicStatus", s.getAcademicStatus());
         out.put("rank", rank);
-        out.put("totalStudents", all.size());
+        out.put("totalStudents", students.countByTenantIdAndOverallPercentIsNotNull(tenantId));
         out.put("courses", enrolledIds.size());
         out.put("grade", s.getGrade() == null ? "" : s.getGrade());
         out.put("yearCourses", yearCourses);
@@ -153,7 +146,7 @@ public class AnalyticsService {
         return m;
     }
 
-    private static double round1(double v) {
-        return Math.round(v * 10.0) / 10.0;
+    private static Double round1(Double v) {
+        return v == null ? null : Math.round(v * 10.0) / 10.0;
     }
 }

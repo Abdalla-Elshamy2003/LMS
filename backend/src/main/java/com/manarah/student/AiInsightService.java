@@ -52,13 +52,39 @@ public class AiInsightService {
         return enabled && apiKey != null && !apiKey.isBlank();
     }
 
-    public Insight forStudent(String fullName, double overallPercent, double attendanceRate, double homeworkRate,
-                              double avgScore, String academicStatus, List<String> riskReasons) {
+    private static final int MAX_CACHED = 2000;
+    private static final int PER_USER_PER_HOUR = 15;
+
+    /** The analysis only depends on the figures, so the same figures are never paid for twice. */
+    private final Map<String, Insight> cache = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(64, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Insight> eldest) { return size() > MAX_CACHED; }
+    });
+    private final Map<String, Integer> asked = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The model gets the figures only: no name, code or contact ever leaves the system. */
+    public Insight forStudent(Long actorId, StudentDtos.StudentSummary s, List<String> riskReasons) {
         if (!isConfigured()) {
             throw new BadRequestException("تحليل الأداء بالذكاء الاصطناعي غير مُفعّل — يحتاج إعداد مفتاح API أولاً");
         }
-        String prompt = buildPrompt(fullName, overallPercent, attendanceRate, homeworkRate, avgScore,
-                academicStatus, riskReasons);
+        if (s.overallPercent() == null) throw new BadRequestException("لسه مفيش درجات ولا حضور كفاية للتحليل");
+        String prompt = buildPrompt(s, riskReasons);
+        String key = s.id() + prompt;
+        Insight known = cache.get(key);
+        if (known != null) return known;
+        allow(actorId);
+        Insight fresh = ask(prompt);
+        cache.put(key, fresh);
+        return fresh;
+    }
+
+    private void allow(Long actorId) {
+        long hour = java.time.Instant.now().getEpochSecond() / 3600;
+        asked.keySet().removeIf(k -> !k.endsWith(":" + hour));
+        if (asked.merge(actorId + ":" + hour, 1, Integer::sum) > PER_USER_PER_HOUR)
+            throw new com.manarah.common.exception.ApiExceptions.TooManyRequestsException("طلبت تحليلات كتير في الساعة دي. جرّب تاني بعد شوية");
+    }
+
+    private Insight ask(String prompt) {
         String content;
         try {
             Map<String, Object> body = Map.of(
@@ -94,18 +120,20 @@ public class AiInsightService {
         return insight;
     }
 
-    private String buildPrompt(String fullName, double overallPercent, double attendanceRate, double homeworkRate,
-                               double avgScore, String academicStatus, List<String> riskReasons) {
+    private static String percent(Double v) { return v == null ? "لا توجد بيانات بعد" : "%.1f%%".formatted(v); }
+
+    private String buildPrompt(StudentDtos.StudentSummary s, List<String> riskReasons) {
+        String standing = s.academicStatus() == null ? "غير محدّدة" : s.academicStatus();
         String reasons = (riskReasons == null || riskReasons.isEmpty()) ? "لا توجد" : String.join("، ", riskReasons);
         return """
                 أنت مستشار تعليمي يحلل أداء طالب بناءً على بيانات حقيقية من نظام إدارة تعليمي، وتكتب تحليلك
                 بالعربية الفصحى لولي أمر أو مدرّس.
 
-                بيانات الطالب "%s":
-                - المعدل العام: %.1f%%
-                - نسبة الحضور: %.1f%%
-                - نسبة إنجاز الواجبات: %.1f%%
-                - متوسط درجات الامتحانات: %.1f%%
+                بيانات الطالب:
+                - المعدل العام: %s
+                - نسبة الحضور: %s
+                - نسبة إنجاز الواجبات: %s
+                - متوسط درجات الامتحانات: %s
                 - الحالة الأكاديمية الحالية: %s
                 - أسباب مسجَّلة للمتابعة (إن وجدت): %s
 
@@ -113,8 +141,8 @@ public class AiInsightService {
                 أرجع النتيجة **فقط** كـJSON صالح بدون أي نص إضافي قبله أو بعده، بالشكل التالي بالضبط:
                 {"strengths": ["نقطة قوة 1", "نقطة قوة 2"], "weaknesses": ["نقطة ضعف 1"], "recommendations": ["توصية 1", "توصية 2"]}
                 كل مصفوفة تحتوي 2 إلى 3 عناصر قصيرة وواضحة.
-                """.formatted(fullName, overallPercent, attendanceRate, homeworkRate, avgScore,
-                academicStatus == null ? "غير محدّدة" : academicStatus, reasons);
+                """.formatted(percent(s.overallPercent()), percent(s.attendanceRate()), percent(s.homeworkRate()), percent(s.avgScore()),
+                standing, reasons);
     }
 
     private Insight parse(String content) {

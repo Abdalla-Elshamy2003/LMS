@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "manarah.demo.seed-enabled=false", "manarah.platform-admin.tenant-ids=900001,900002"})
 @AutoConfigureMockMvc
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@org.junit.jupiter.api.Tag("isolated-container")
 class PlatformApplicationAdminReadHttpSecurityTest {
     static final String SECRET = "dGVzdC1vbmx5LW1hbmFyYWgtand0LXNlY3JldC0zMi1ieXRlcy1taW4=";
     static final String ROOT = "/api/platform/admin/applications";

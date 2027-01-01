@@ -65,21 +65,26 @@ public class Student extends BaseEntity {
     @Column(nullable = false)
     private String status = "ACTIVE";
 
-    /** EXCELLENT, GOOD, AVERAGE, NEEDS_ATTENTION, AT_RISK (materialised) */
+    /** EXCELLENT, GOOD, AVERAGE, NEEDS_ATTENTION, AT_RISK, or NO_DATA while there is nothing to judge by (materialised) */
     @Column(name = "academic_status", nullable = false)
-    private String academicStatus = "AVERAGE";
+    private String academicStatus = AcademicStatus.NO_DATA.name();
 
-    @Column(name = "avg_score", nullable = false)
-    private double avgScore;
+    /** The four figures below are null while the student has nothing to measure — which is not 0%. */
+    @Column(name = "avg_score")
+    private Double avgScore;
 
-    @Column(name = "attendance_rate", nullable = false)
-    private double attendanceRate;
+    @Column(name = "attendance_rate")
+    private Double attendanceRate;
 
-    @Column(name = "homework_rate", nullable = false)
-    private double homeworkRate;
+    @Column(name = "homework_rate")
+    private Double homeworkRate;
 
-    @Column(name = "overall_percent", nullable = false)
-    private double overallPercent;
+    @Column(name = "overall_percent")
+    private Double overallPercent;
+
+    /** When the figures were last computed; null queues the student for {@link com.manarah.student.MetricsCatchUpJob}. */
+    @Column(name = "metrics_at")
+    private Instant metricsAt;
 
     @Column(columnDefinition = "TEXT")
     private String notes;

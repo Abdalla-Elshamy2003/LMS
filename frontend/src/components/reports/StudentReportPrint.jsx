@@ -1,8 +1,7 @@
 import { forwardRef } from 'react'
 import { ReportHeader, ReportFooter, ReportPage, StatBox } from './ReportChrome'
-import { ACADEMIC_STATUS, fmtDate } from '../../lib/format'
-
-const catLabel = (c) => ({ QUIZ: 'اختبار قصير', EXAM: 'امتحان', HOMEWORK: 'واجب', MIDTERM: 'نصف الفصل', FINAL: 'نهائي', OTHER: 'أخرى' }[c] || c)
+import { catLabel } from '../../features/profile/studentProfile.config'
+import { ACADEMIC_STATUS, fmtDate, fmtRate, fmtScore } from '../../lib/format'
 
 /** Printable student report (§46): attendance, grades, homework, progress — one A4 page. */
 const StudentReportPrint = forwardRef(function StudentReportPrint({ detail, grades, timeline }, ref) {
@@ -26,10 +25,10 @@ const StudentReportPrint = forwardRef(function StudentReportPrint({ detail, grad
         </div>
 
         <div className="mt-6 flex gap-4">
-          <StatBox label="المعدل العام" value={`${Math.round(s.overallPercent)}٪`} tone="brand" />
-          <StatBox label="نسبة الحضور" value={`${Math.round(s.attendanceRate)}٪`} tone="mint" />
-          <StatBox label="الواجبات" value={`${Math.round(s.homeworkRate)}٪`} tone="sun" />
-          <StatBox label="متوسط الدرجات" value={`${Math.round(s.avgScore)}٪`} tone="grape" />
+          <StatBox label="المعدل العام" value={fmtRate(s.overallPercent)} tone="brand" />
+          <StatBox label="نسبة الحضور" value={fmtRate(s.attendanceRate)} tone="mint" />
+          <StatBox label="الواجبات" value={fmtRate(s.homeworkRate)} tone="sun" />
+          <StatBox label="متوسط الدرجات" value={fmtRate(s.avgScore)} tone="grape" />
         </div>
 
         <div className="mt-8">
@@ -53,7 +52,7 @@ const StudentReportPrint = forwardRef(function StudentReportPrint({ detail, grad
                     <tr key={g.id} className="border-b border-ink-100">
                       <td className="py-2 font-semibold">{g.title}</td>
                       <td className="py-2 text-ink-500">{catLabel(g.category)}</td>
-                      <td className="py-2 font-bold">{g.score}/{g.maxScore}</td>
+                      <td className="py-2 font-bold">{fmtScore(g.score)}/{fmtScore(g.maxScore)}</td>
                       <td className={`py-2 font-bold ${pct >= 60 ? 'text-emerald-600' : 'text-rose-600'}`}>{pct}٪</td>
                     </tr>
                   )

@@ -32,6 +32,17 @@ export const dateTime = (value) => new Date(value).toLocaleString('ar-EG', {
   weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
 })
 
+/** What the server would refuse about a weekly slot, by field. */
+export function slotErrors(form) {
+  const errors = {}
+  if (!form.courseId) errors.courseId = 'اختار الكورس'
+  if (!form.startTime) errors.startTime = 'اكتب البداية'
+  if (!form.endTime) errors.endTime = 'اكتب النهاية'
+  else if (form.startTime && form.endTime <= form.startTime) errors.endTime = 'لازم تبقى بعد البداية'
+  if (form.deliveryMode !== 'IN_PERSON' && form.meetingUrl && !/^https?:\/\/\S+$/i.test(form.meetingUrl.trim())) errors.meetingUrl = 'اكتب الرابط كامل، بيبدأ بـ https://'
+  return errors
+}
+
 /** The slot that starts soonest from now, with its date in `at`. */
 export function nextOccurrence(slots) {
   const now = new Date()

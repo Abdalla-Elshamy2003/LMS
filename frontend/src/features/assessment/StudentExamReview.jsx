@@ -16,8 +16,8 @@ export default function StudentExamReview({ examId, onBack }) {
     <button onClick={onBack} className="btn-ghost"><ArrowRight size={16} /> رجوع</button>
     <div className="rounded-3xl bg-brand-950 p-6 text-white">
       <p className="text-xs text-mint-200">مراجعة إجاباتك</p><h3 className="mt-1 text-xl font-extrabold">{data.title}</h3>
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[['الدرجة', `${data.score} / ${data.maxScore}`], ['النسبة', Math.round(data.percent) + '٪'], ['صحيحة', counts.correct], ['خاطئة', counts.wrong]].map(([l, v]) => <div key={l} className="rounded-2xl bg-white/10 p-3"><b className="text-lg font-extrabold">{v}</b><p className="text-[11px] text-ink-200">{l}</p></div>)}</div>
-      {data.needsManualGrade && <p className="mt-3 text-xs text-amber-200">بعض الأسئلة المقالية ما زالت بانتظار تصحيح المدرس؛ الدرجة ستُحدَّث بعد اعتمادها.</p>}
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[['الدرجة', data.score == null ? '—' : `${data.score} / ${data.maxScore}`], ['النسبة', data.percent == null ? '—' : Math.round(data.percent) + '٪'], ['صحيحة', counts.correct], ['خاطئة', counts.wrong]].map(([l, v]) => <div key={l} className="rounded-2xl bg-white/10 p-3"><b className="text-lg font-extrabold">{v}</b><p className="text-[11px] text-ink-200">{l}</p></div>)}</div>
+      {data.needsManualGrade && <p className="mt-3 text-xs text-amber-200">بانتظار التصحيح: المدرس لسه بيصحّح الأسئلة المقالية، ودرجتك هتظهر هنا لما يخلّص.</p>}
       {!data.showCorrectAnswers && <p className="mt-3 text-xs text-ink-200">المدرس أتاح عرض إجاباتك ونتيجة كل سؤال دون كشف الإجابات النموذجية.</p>}
     </div>
     <div className="flex flex-wrap gap-2">{[['all', 'الكل'], ['wrong', `خاطئة (${counts.wrong})`], ['correct', `صحيحة (${counts.correct})`], ...(counts.pending ? [['pending', `بانتظار التصحيح (${counts.pending})`]] : [])].map(([k, v]) => <button key={k} className={filter === k ? 'btn-primary' : 'btn-ghost'} onClick={() => setFilter(k)}>{v}</button>)}</div>

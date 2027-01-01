@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import api from '../../../lib/api'
 import { useAuth } from '../../../lib/auth'
@@ -12,6 +12,7 @@ import { useEmailCodeStatus, useFocusInvalid } from '../authHooks'
 import { TEACHER_UNAVAILABLE, accountProblem, enrollProblem, priceOf, registerPayload, sortYears } from './registerRules'
 
 const NO_TEACHERS = []
+const SIGN_IN_FAILED = 'حسابك اتعمل، بس ماقدرناش ندخّلك عليه دلوقتي. دوس تاني وهندخّلك على طول.'
 const listOrEmpty = (data) => data || NO_TEACHERS
 
 /**
@@ -43,6 +44,7 @@ export function useRegisterForm() {
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
   const [invalid, setInvalid] = useState(null)
+  const created = useRef(null)
   const [formRef, focusInvalid] = useFocusInvalid()
 
   const teachers = useResource(fixedSlug ? null : '/public/academies', { initial: NO_TEACHERS, select: listOrEmpty })
@@ -105,13 +107,17 @@ export function useRegisterForm() {
     const problem = enrollProblem(form, slug)
     if (problem) return reject(problem)
     setInvalid(null)
-    if (emailMode && !emailVerificationToken) { setVerifyingEmail(true); setError(''); return undefined }
+    if (emailMode && !emailVerificationToken && !created.current) { setVerifyingEmail(true); setError(''); return undefined }
     setSaving(true); setError(''); setConflict(false)
     try {
-      const { data } = await api.post('/public/register', registerPayload(form, { slug, emailMode, emailVerificationToken }))
+      // The account may exist already from a try whose sign-in failed; asking again would answer "already registered".
+      if (!created.current) {
+        const { data } = await api.post('/public/register', registerPayload(form, { slug, emailMode, emailVerificationToken }))
+        created.current = data.accessToken
+      }
       // Mark the signup done before the session exists, so this page shows the pass instead of redirecting.
       setDone({ course: chosen || null, teacher, plan: paidChoice ? plan : null })
-      await loginWithToken(data.accessToken)
+      await loginWithToken(created.current)
       // Hand them their gate pass right away rather than dropping them straight on the dashboard —
       // this QR is what gets scanned at the door, so it's the one thing they need before arriving.
       try {
@@ -123,7 +129,7 @@ export function useRegisterForm() {
     } catch (err) {
       setDone(null)
       setVerifyingEmail(false)
-      setError(apiErrorMessage(err, 'تعذّر إتمام التسجيل، حاول مرة أخرى'))
+      setError(created.current ? SIGN_IN_FAILED : apiErrorMessage(err, 'تعذّر إتمام التسجيل، حاول مرة أخرى'))
       if (err.response?.status === 409) { setConflict(true); setStep(1) }
     } finally {
       setSaving(false)

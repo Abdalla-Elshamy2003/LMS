@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { Layers } from 'lucide-react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { apiErrorMessage } from '../lib/apiError'
 import { usePageMeta } from '../lib/seo'
+import { loginPath } from '../lib/returnTo'
 import { useResource } from '../hooks/useResource'
 import { EmptyState, Skeleton } from '../components/ui'
 import EmailCodeEntry from '../components/EmailCodeEntry'
@@ -24,6 +25,7 @@ const TITLE = 'اشتراك في باقة'
  */
 export default function PackageCheckout() {
   const { slug } = useParams()
+  const location = useLocation()
   const { user, loginWithToken } = useAuth()
   const { data: pkg, error: missing } = useResource(`/public/bundles/${slug}`)
   const emailMode = useEmailCodeMode()
@@ -54,7 +56,7 @@ export default function PackageCheckout() {
           password: emailMode ? null : form.password, emailVerificationToken, phone: form.phone.trim(), grade: form.grade || null })
         await loginWithToken(data.accessToken)
       }
-      location.href = '/app/my-package'
+      window.location.href = '/app/my-package'
     } catch (err) {
       setVerifyingEmail(false)
       setError(apiErrorMessage(err, 'تعذّر تفعيل الباقة، راجع الكود وجرّب تاني'))
@@ -116,7 +118,7 @@ export default function PackageCheckout() {
           <SubmitButton pending={saving} disabled={!(price > 0)}>تفعيل الباقة</SubmitButton>
           {!user && (
             <p className="text-center text-sm text-ink-600">
-              عندك حساب على دروس؟ <Link to="/login" className="font-semibold text-brand-700 underline">سجّل دخولك</Link> وارجع هنا — وحسابك نفسه هيتضافله كل المدرسين.
+              عندك حساب على دروس؟ <Link to={loginPath(location)} className="font-semibold text-brand-700 underline">سجّل دخولك</Link> وارجع هنا — وحسابك نفسه هيتضافله كل المدرسين.
             </p>
           )}
         </FormSheet>

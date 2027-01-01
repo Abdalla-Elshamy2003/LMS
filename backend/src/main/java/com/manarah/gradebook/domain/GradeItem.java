@@ -46,6 +46,11 @@ public class GradeItem extends BaseEntity {
     @Column(name = "source_id")
     private Long sourceId;
 
+    /** Who typed a manual mark; null for the others. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "created_by")
+    private Long createdBy;
+
     @Column(name = "recorded_at", nullable = false)
     private Instant recordedAt = Instant.now();
 }

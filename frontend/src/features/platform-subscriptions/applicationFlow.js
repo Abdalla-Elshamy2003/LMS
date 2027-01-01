@@ -89,18 +89,22 @@ export function trackingProblem(status) {
   return { kind: 'outage', message: 'خدمة المتابعة غير متاحة حالياً. حاول مرة أخرى.' }
 }
 
-const SESSION_KEY = 'droos_platform_application'
+const STORAGE_KEY = 'droos_platform_application'
 
 /**
- * What tracking needs, kept for this browser tab only (sessionStorage): the reference and its access token. The token
- * is sent as a header and never placed in a URL, on screen or in a log.
+ * What tracking needs, kept on this device so the application can be followed after the tab is closed: the reference
+ * and its access token, which the server expires. The token is sent as a header and never placed in a URL, on screen
+ * or in a log. «إزالة من الجهاز» on the tracking page forgets it.
  */
-export function saveApplication({ publicRef, accessToken }, storage = globalThis.sessionStorage) {
-  try { storage.setItem(SESSION_KEY, JSON.stringify({ publicRef, accessToken })); return true } catch { return false }
+export function saveApplication({ publicRef, accessToken }, storage = globalThis.localStorage) {
+  try { storage.setItem(STORAGE_KEY, JSON.stringify({ publicRef, accessToken })); return true } catch { return false }
 }
-export function readApplication(storage = globalThis.sessionStorage) {
+export function readApplication(storage = globalThis.localStorage) {
   try {
-    const saved = JSON.parse(storage.getItem(SESSION_KEY) || 'null')
+    const saved = JSON.parse(storage.getItem(STORAGE_KEY) || 'null')
     return saved?.publicRef && saved?.accessToken ? saved : null
   } catch { return null }
+}
+export function forgetApplication(storage = globalThis.localStorage) {
+  try { storage.removeItem(STORAGE_KEY) } catch { /* nothing was kept */ }
 }

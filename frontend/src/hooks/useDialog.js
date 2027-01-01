@@ -1,10 +1,21 @@
 import { useEffect, useRef } from 'react'
 
-const FOCUSABLE = 'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]'
+
+/** Open dialogs, oldest first: only the last one answers the keyboard, and the page scrolls again when none is left. */
+const openDialogs = []
+
+function lockScroll(locked) {
+  const root = document.documentElement
+  const hasScrollbar = window.innerWidth > root.clientWidth
+  root.style.overflow = locked ? 'hidden' : ''
+  // Keeps the scrollbar's place, so the page does not jump sideways.
+  root.style.scrollbarGutter = locked && hasScrollbar ? 'stable' : ''
+}
 
 /**
- * The accessible-dialog contract in one place: focus moves in, Tab stays inside, Escape closes,
- * and focus returns to whatever opened the dialog. Returns the ref to put on the dialog element.
+ * The accessible-dialog contract in one place: focus moves in, Tab stays inside, Escape closes, the page behind does
+ * not scroll, and focus returns to whatever opened the dialog. Returns the ref to put on the dialog element.
  */
 export function useDialog(open, onClose) {
   const dialogRef = useRef(null)
@@ -13,13 +24,17 @@ export function useDialog(open, onClose) {
 
   useEffect(() => {
     if (!open) return
+    const me = {}
+    if (openDialogs.push(me) === 1) lockScroll(true)
     const trigger = document.activeElement
     const node = dialogRef.current
     const focusables = () => (node ? Array.from(node.querySelectorAll(FOCUSABLE)) : [])
+      .filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0)
     ;(focusables()[0] || node)?.focus()
 
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') { e.stopPropagation(); closeRef.current?.(); return }
+      if (openDialogs[openDialogs.length - 1] !== me) return
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); closeRef.current?.(); return }
       if (e.key !== 'Tab') return
       const items = focusables()
       if (items.length === 0) return
@@ -28,7 +43,12 @@ export function useDialog(open, onClose) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKeyDown, true)
-    return () => { document.removeEventListener('keydown', onKeyDown, true); trigger?.focus?.() }
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true)
+      openDialogs.splice(openDialogs.indexOf(me), 1)
+      if (openDialogs.length === 0) lockScroll(false)
+      trigger?.focus?.()
+    }
   }, [open])
 
   return dialogRef

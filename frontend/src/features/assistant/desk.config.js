@@ -30,7 +30,7 @@ export const TASK_FILTERS = [
 
 export const matchesTaskFilter = (task, filter) => (filter === 'OPEN' ? task.status !== 'DONE' : filter === 'ALL' || task.status === filter)
 
-export const BLANK_TASK = { title: '', details: '', priority: 'NORMAL', dueDate: '', studentId: '', courseId: '', assignedTo: '' }
+export const BLANK_TASK = { title: '', details: '', priority: 'NORMAL', dueDate: '', student: null, courseId: '', assignedTo: '' }
 export const BLANK_NOTE = { kind: 'GENERAL', body: '', followUpOn: '' }
 export const BLANK_ASSISTANT = { fullName: '', email: '', phone: '', password: '' }
 

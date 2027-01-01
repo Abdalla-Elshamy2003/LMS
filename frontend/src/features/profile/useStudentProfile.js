@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../lib/api'
+import { apiErrorMessage } from '../../lib/apiError'
 
 const PAGE_SIZE = 30
 
@@ -15,6 +16,7 @@ export function useStudentProfile(routeId) {
   const [timelineTotalPages, setTimelineTotalPages] = useState(1)
   const [loadingMore, setLoadingMore] = useState(false)
   const [grades, setGrades] = useState(null)
+  const [moreError, setMoreError] = useState('')
   const [loading, setLoading] = useState(true)
   const [attempt, setAttempt] = useState(0)
   const [failure, setFailure] = useState(null) // 'forbidden' | 'missing' | 'error'
@@ -50,23 +52,28 @@ export function useStudentProfile(routeId) {
   const loadMoreTimeline = async () => {
     const next = timelinePage + 1
     setLoadingMore(true)
+    setMoreError('')
     try {
       const r = await api.get(`/students/${resolvedId}/timeline`, { params: { page: next, size: PAGE_SIZE } })
       setTimeline((prev) => [...prev, ...r.data.content])
       setTimelinePage(next)
+    } catch (e) {
+      setMoreError(apiErrorMessage(e, 'باقي النشاط ما اتحملش، جرّب تاني'))
     } finally {
       setLoadingMore(false)
     }
   }
 
-  const reloadGrades = useCallback(async () => {
-    const g = await api.get(`/gradebook/student/${resolvedId}`)
+  // A grade moves the averages too, so both are read again, without the page's loading state.
+  const refresh = useCallback(async () => {
+    const [s, g] = await Promise.all([api.get(`/students/${resolvedId}`), api.get(`/gradebook/student/${resolvedId}`)])
+    setDetail(s.data)
     setGrades(g.data)
   }, [resolvedId])
 
   return {
-    resolvedId, detail, failure, grades, timeline, loading, loadingMore,
+    resolvedId, detail, failure, grades, timeline, loading, loadingMore, moreError,
     hasMoreTimeline: timelinePage + 1 < timelineTotalPages,
-    loadMoreTimeline, reloadGrades, retry: () => setAttempt((n) => n + 1),
+    loadMoreTimeline, refresh, retry: () => setAttempt((n) => n + 1),
   }
 }

@@ -4,7 +4,7 @@ import api from '../../lib/api'
 import { fmtMoney } from '../../lib/format'
 import { useAction } from '../../hooks/useResource'
 import { Field, Section } from '../../components/ui'
-import { Ltr, Notice, PendingButton } from '../_shared'
+import { CourseSelect, Ltr, Notice, PendingButton } from '../_shared'
 
 /**
  * Puts a discount on one course (the price follows everywhere, checkout included) and hands the discounted course
@@ -26,18 +26,12 @@ export default function CourseDiscount({ courses, onChanged, onApplied }) {
     <Section title="خصم على كورس" description="اختر كورساً ونسبة الخصم. السعر هيتحسب تلقائياً في كل مكان وفي الدفع." className="lg:col-span-2">
       <form onSubmit={submit} className="space-y-4">
         <div className="grid grid-cols-[1fr_6.5rem] gap-3">
-          <Field label="الكورس">
-            {(p) => (
-              <select {...p} className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-                <option value="">اختر كورساً</option>
-                {courses.filter((c) => Number(c.price) > 0).map((c) => <option key={c.id} value={c.id}>{c.title} ({fmtMoney(c.price)})</option>)}
-              </select>
-            )}
-          </Field>
+          <CourseSelect courses={courses.filter((c) => Number(c.price) > 0)} value={courseId} onChange={setCourseId} allLabel="اختر كورساً" />
           <Field label="الخصم ٪">
             {(p) => <input {...p} type="number" min={1} max={99} className="input" value={percent} onChange={(e) => setPercent(Number(e.target.value))} />}
           </Field>
         </div>
+        {courseId && <p className="text-sm text-ink-600">السعر الحالي <Ltr className="font-bold">{fmtMoney(courses.find((c) => String(c.id) === courseId)?.price)}</Ltr></p>}
         <Notice tone="danger">{apply.error}</Notice>
         <PendingButton pending={apply.pending} disabled={!courseId} icon={TagIcon} className="btn-primary w-full">تطبيق الخصم وتجهيز إعلان</PendingButton>
       </form>

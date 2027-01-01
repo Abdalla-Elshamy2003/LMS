@@ -89,6 +89,18 @@ def get(path):
         return response.read()
 
 
+def require_receipt_roles():
+    """Migration V46 stops without these; found out before anything is built, backed up or replaced."""
+    wanted = {'s1_receipt_intake', 's1_receipt_scan_worker', 's1_receipt_monitor', 's1_receipt_alert_delivery',
+              's1_receipt_conclusive_authority', 's1_receipt_recovery_reviewer'}
+    found = subprocess.check_output(['docker', 'exec', 'lms-contabo-postgres-1', 'psql', '-U', 'manarah', '-d', 'manarah', '-tAc',
+                                     "SELECT rolname FROM pg_roles WHERE rolname LIKE 's1_receipt_%'"], text=True).split()
+    missing = sorted(wanted - set(found))
+    if missing:
+        raise RuntimeError('PostgreSQL is missing the roles ' + ', '.join(missing)
+                           + '. An administrator must run ops/db-roles/receipt-roles.sql once (see ops/contabo/README.md)')
+
+
 def deploy(commit):
     shared = ROOT / 'shared'
     previous = (ROOT / 'current').resolve(strict=True)
@@ -100,6 +112,7 @@ def deploy(commit):
     previous_env = dict(item.split('=', 1) for item in before_backend['Config']['Env'])
     if previous_env.get('MANARAH_STORAGE_PROVIDER') != 's3' or previous_env.get('MANARAH_VIDEO_STORAGE') != 'r2':
         raise RuntimeError('The expected R2 production configuration is not active')
+    require_receipt_roles()
     postgres_mounts = container('postgres')['Mounts']
     release = ROOT / 'releases' / ('github-' + commit)
     archive = ROOT / 'incoming' / (commit + '.tar.gz')

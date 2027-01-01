@@ -48,11 +48,13 @@ public class GateService {
     private final StudentPassTokens passTokens;
     private final StudentCourseSummaries courseSummaries;
     private final com.manarah.academy.LinkedStudentAccounts linked;
+    private final StudentAccessPolicy accessPolicy;
 
     public GateService(StudentRepository students, StudentGateLogRepository logs, UserRepository users,
                        com.manarah.academy.TeacherAcademyRepository academies, ScannedCodeResolver codeResolver,
                        StudentPassTokens passTokens, StudentCourseSummaries courseSummaries,
-                       com.manarah.academy.LinkedStudentAccounts linked) {
+                       com.manarah.academy.LinkedStudentAccounts linked, StudentAccessPolicy accessPolicy) {
+        this.accessPolicy = accessPolicy;
         this.courseSummaries = courseSummaries;
         this.linked = linked;
         this.students = students;
@@ -74,7 +76,10 @@ public class GateService {
      */
     public record ScanResult(Long studentId, String code, String fullName, String grade, String phone,
                              String direction, Instant at, String message,
-                             List<StudentCourseSummaries.Line> courses, Teacher teacher, List<Teacher> choices) {}
+                             List<StudentCourseSummaries.Line> courses, Teacher teacher, List<Teacher> choices,
+                             String status, String warning) {}
+    /** A day at the door: one page of movements (after the search), with the totals of the whole day. */
+    public record DayView(com.manarah.common.web.PageResponse<LogRow> rows, long total, long entries, long inside) {}
     public record Teacher(Long academyId, String name, String subject, String photoUrl) {}
 
     /** {@code teacher} is who the entry was recorded with — needed wherever a list spans several teachers. */
@@ -134,7 +139,7 @@ public class GateService {
             Student any = here.get(0);
             return new ScanResult(null, null, any.getFullName(), any.getGrade(), null, null, null,
                     "الطالب ده مشترك عند أكتر من مدرس هنا — اختار المدرس اللي هيتسجل عنده الحضور", List.of(), null,
-                    here.stream().map(s -> teacherOf(s.getTenantId())).filter(Objects::nonNull).toList());
+                    here.stream().map(s -> teacherOf(s.getTenantId())).filter(Objects::nonNull).toList(), null, null);
         }
         return record(actor, here.get(0));
     }
@@ -165,7 +170,7 @@ public class GateService {
         if (hit == null) throw new NotFoundException("هذا الكارت غير معروف أو لا يخص طالباً في هذه المساحة");
 
         Map<Long, Student> seats = new java.util.LinkedHashMap<>();
-        if (scope.contains(hit.getTenantId())) seats.put(hit.getTenantId(), hit);
+        if (scope.contains(hit.getTenantId()) && !"ARCHIVED".equals(hit.getStatus())) seats.put(hit.getTenantId(), hit);
         List<Long> sameStudent = linked.userIdsOfStudent(hit);
         if (!sameStudent.isEmpty())
             for (Student s : students.findByTenantIdInAndUserIdIn(scope, sameStudent))
@@ -212,7 +217,11 @@ public class GateService {
                     throw new ConflictException("الكود ده بيخص الطالب " + other.getFullName() + " (" + other.getCode() + ") — مرّر كارت RFID فاضي");
                 });
         s.setCardUid(uid);
-        students.save(s);
+        // Unique across every academy on the platform. A clash outside the caller's own is reported without saying whose it is.
+        try { students.saveAndFlush(s); }
+        catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ConflictException("الكارت ده مربوط بطالب في مكان تاني. جرّب كارت فاضي");
+        }
         return toPass(passTokens.ensure(s));
     }
 
@@ -241,7 +250,7 @@ public class GateService {
             String was = "IN".equals(last.getDirection()) ? "الدخول" : "الخروج";
             return new ScanResult(s.getId(), s.getCode(), s.getFullName(), s.getGrade(), s.getPhone(),
                     last.getDirection(), last.getAt(), "الكارت ده اتقرا من ثواني — " + was + " متسجل بالفعل، مفيش حركة جديدة",
-                    courseSummaries.forStudent(tenantId, s.getId()), teacherOf(tenantId), List.of());
+                    courseSummaries.forStudent(tenantId, s.getId()), teacherOf(tenantId), List.of(), s.getStatus(), warningFor(s));
         }
         String direction = (lastWasToday && "IN".equals(last.getDirection())) ? "OUT" : "IN";
 
@@ -259,25 +268,41 @@ public class GateService {
                 : ("IN".equals(direction) ? "اتسجل الحضور عند " : "اتسجل الانصراف من عند ") + teacher.name()
                   + (teacher.subject().isBlank() ? "" : " — " + teacher.subject());
         return new ScanResult(s.getId(), s.getCode(), s.getFullName(), s.getGrade(), s.getPhone(),
-                direction, now, message, courseSummaries.forStudent(tenantId, s.getId()), teacher, List.of());
+                direction, now, message, courseSummaries.forStudent(tenantId, s.getId()), teacher, List.of(), s.getStatus(), warningFor(s));
     }
 
-    /** Everything logged on a given day (defaults to today), newest first. */
-    public List<LogRow> day(UserPrincipal actor, LocalDate date) {
+    /** What the person at the door should know before letting the student in. The movement is logged either way. */
+    private static String warningFor(Student s) {
+        if (s.getBlockedAt() != null) return "حساب الطالب ده موقوف. راجع المدرس قبل ما يدخل";
+        return switch (s.getStatus()) {
+            case "SUSPENDED" -> "الطالب ده موقوف. راجع الإدارة قبل ما يدخل";
+            case "DROPPED" -> "الطالب ده منسحب";
+            case "GRADUATED" -> "الطالب ده متخرج";
+            case "INACTIVE" -> "الطالب ده غير نشط";
+            case "PENDING_PAYMENT" -> "الطالب ده لسه مدفعش";
+            default -> null;
+        };
+    }
+
+    /** What was logged on a given day (defaults to today), newest first, one page at a time. */
+    public DayView day(UserPrincipal actor, LocalDate date, String q, int page, int size) {
         requireStaff(actor);
-        Long tenantId = TenantContext.require();
         LocalDate d = date == null ? LocalDate.now(ZONE) : date;
         Instant from = d.atStartOfDay(ZONE).toInstant();
         Instant to = d.plusDays(1).atStartOfDay(ZONE).toInstant();
-        return toRows(logs.findByTenantIdInAndAtBetweenOrderByAtDesc(scope(actor), from, to));
+        List<Long> scope = scope(actor);
+        String like = "%" + (q == null ? "" : q.trim().toLowerCase(Locale.ROOT)) + "%";
+        var found = logs.search(scope, from, to, like, org.springframework.data.domain.PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 100))));
+        var rows = new com.manarah.common.web.PageResponse<>(toRows(found.getContent()), found.getNumber(), found.getSize(),
+                found.getTotalElements(), found.getTotalPages());
+        return new DayView(rows, logs.countByTenantIdInAndAtGreaterThanEqualAndAtLessThan(scope, from, to),
+                logs.countByTenantIdInAndDirectionAndAtGreaterThanEqualAndAtLessThan(scope, "IN", from, to), logs.countInside(scope, from, to));
     }
 
     /** One student's full history — shown on their profile so a parent/admin can review it. */
     public List<LogRow> forStudent(UserPrincipal actor, Long studentId) {
-        Long tenantId = TenantContext.require();
-        if (!actor.isStaff()) {
-            Long own = students.findByTenantIdAndUserId(tenantId, actor.getId()).map(Student::getId).orElse(null);
-            if (!studentId.equals(own)) throw new ForbiddenException("غير مسموح بعرض سجل طالب آخر");
+        if (actor.getRole() == com.manarah.identity.domain.Role.STUDENT) {
+            accessPolicy.assertCanView(actor, studentId);
             // The student's own history covers every teacher they study with, each entry marked with its teacher.
             var seats = linked.seatsOf(actor);
             if (seats.size() > 1) {
@@ -286,8 +311,26 @@ public class GateService {
                 all.sort(java.util.Comparator.comparing(StudentGateLog::getAt).reversed());
                 return toRows(all);
             }
+        } else if (actor.getRole() == com.manarah.identity.domain.Role.PARENT) {
+            accessPolicy.assertCanView(actor, studentId);
+        } else {
+            requireStaff(actor);
+            Student s = visibleStudent(actor, studentId);
+            return toRows(logs.findByTenantIdAndStudentIdOrderByAtDesc(s.getTenantId(), s.getId()));
         }
-        return toRows(logs.findByTenantIdAndStudentIdOrderByAtDesc(tenantId, studentId));
+        return toRows(logs.findByTenantIdAndStudentIdOrderByAtDesc(actor.getTenantId(), studentId));
+    }
+
+    /** The passes of many students at once, in the order asked for: what a sheet of cards is printed from. */
+    @Transactional
+    public List<PassView> passes(UserPrincipal actor, List<Long> studentIds) {
+        requireStaff(actor);
+        if (studentIds == null || studentIds.isEmpty() || studentIds.size() > 200) throw new BadRequestException("اختار من طالب لـ200 طالب في المرة");
+        List<Long> scope = scope(actor);
+        Map<Long, Student> byId = new HashMap<>();
+        students.findAllById(studentIds).stream().filter(s -> scope.contains(s.getTenantId())).forEach(s -> byId.put(s.getId(), s));
+        return studentIds.stream().distinct().map(byId::get).filter(Objects::nonNull)
+                .map(passTokens::ensure).map(s -> view(s, null)).toList();
     }
 
     /** The student, if they belong to a tenant this actor may reach - otherwise not found (never "forbidden", so ids cannot be probed). */
@@ -300,7 +343,10 @@ public class GateService {
     }
 
     private PassView toPass(Student s) {
-        var last = logs.findFirstByTenantIdAndStudentIdOrderByAtDesc(s.getTenantId(), s.getId()).orElse(null);
+        return view(s, logs.findFirstByTenantIdAndStudentIdOrderByAtDesc(s.getTenantId(), s.getId()).orElse(null));
+    }
+
+    private static PassView view(Student s, StudentGateLog last) {
         return new PassView(s.getPassToken(), s.getId(), s.getCode(), s.getFullName(), s.getGrade(),
                 s.getGradeLevel(), s.getSchool(), s.getPhone(), s.getStatus(), s.getAcademicStatus(),
                 s.getCardUid(), last == null ? null : last.getDirection(), last == null ? null : last.getAt());

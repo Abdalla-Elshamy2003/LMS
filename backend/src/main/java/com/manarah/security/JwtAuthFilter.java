@@ -25,10 +25,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final com.manarah.student.repo.StudentRepository students;
     private final com.manarah.identity.AccountBlocks blocks;
     private final com.fasterxml.jackson.databind.ObjectMapper json;
+    private final RevokedTokens revoked;
 
     public JwtAuthFilter(JwtService jwtService, com.manarah.academy.TeacherAcademyRepository academies, com.manarah.identity.repo.UserRepository users,
                          com.manarah.student.repo.StudentRepository students, com.manarah.identity.AccountBlocks blocks,
-                         com.fasterxml.jackson.databind.ObjectMapper json) {
+                         com.fasterxml.jackson.databind.ObjectMapper json, RevokedTokens revoked) {
+        this.revoked = revoked;
         this.jwtService = jwtService;
         this.academies = academies;
         this.users = users;
@@ -62,6 +64,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 var versionOwner = currentUser.getPrimaryUserId() == null ? currentUser
                         : users.findById(currentUser.getPrimaryUserId()).filter(u -> "ACTIVE".equals(u.getStatus())).orElseThrow();
                 if (!jwtService.isCurrentFor(token, currentUser, versionOwner)) throw new IllegalArgumentException("Stale token");
+                if (revoked.contains(token)) throw new IllegalArgumentException("Signed out");
                 // A teacher removing a student ends that seat at once. Normally the whole login is archived with it;
                 // when the student still has other teachers the login stays active, so the removed seat's own
                 // sessions are refused here instead (the student's other teachers are unaffected).
@@ -79,13 +82,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 String scope = request.getHeader("X-Academy-Id");
                 if (scope == null && request.getRequestURI().startsWith("/api/files/")) scope = request.getParameter("academy");
                 if (scope != null && !scope.isBlank()) {
-                    var academy = academies.findById(Long.valueOf(scope)).orElseThrow();
-                    if (principal.isAdmin() && !academy.isArchived() && academy.getManagerTenantId().equals(principal.getTenantId())) {
-                        Long branchId = users.findById(academy.getTeacherId()).orElseThrow().getBranchId();
-                        principal = new UserPrincipal(principal.getId(), academy.getTenantId(), branchId, principal.getFullName(), principal.getUsername(), principal.getRole());
-                    } else if (!academy.getTenantId().equals(principal.getTenantId())) {
-                        response.sendError(403, "Academy access denied"); return;
-                    }
+                    principal = within(principal, scope);
+                    // The session is fine, the space isn't theirs (or is gone): 403, so the app doesn't sign them out.
+                    if (principal == null) { SecurityContextHolder.clearContext(); refuse(response, "مساحة المدرس دي مش متاحة لحسابك", "ACADEMY_UNAVAILABLE"); return; }
                 }
                 var auth = new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
                 auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
@@ -97,13 +96,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             }
         }
         if (blocked != null) {
-            // Written here, not through sendError, so the body (and its Arabic reason) reaches the app intact.
-            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-            response.setCharacterEncoding("UTF-8");
-            response.setContentType("application/json;charset=UTF-8");
-            json.writeValue(response.getWriter(), com.manarah.common.exception.GlobalExceptionHandler.ErrorResponse.of(
-                    org.springframework.http.HttpStatus.FORBIDDEN, blocked,
-                    java.util.Map.of("code", com.manarah.common.exception.ApiExceptions.AccountBlockedException.CODE)));
+            refuse(response, blocked, com.manarah.common.exception.ApiExceptions.AccountBlockedException.CODE);
             return;
         }
         try {
@@ -111,6 +104,26 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    /** The caller as they act inside the teacher space {@code scope}, or null when they may not enter it. */
+    private UserPrincipal within(UserPrincipal principal, String scope) {
+        var academy = academies.findById(Long.valueOf(scope)).orElse(null);
+        if (academy == null) return null;
+        if (principal.isAdmin() && !academy.isArchived() && academy.getManagerTenantId().equals(principal.getTenantId())) {
+            Long branchId = users.findById(academy.getTeacherId()).orElseThrow().getBranchId();
+            return new UserPrincipal(principal.getId(), academy.getTenantId(), branchId, principal.getFullName(), principal.getUsername(), principal.getRole());
+        }
+        return academy.getTenantId().equals(principal.getTenantId()) ? principal : null;
+    }
+
+    /** Written here, not through sendError, so the body (and its Arabic reason) reaches the app intact. */
+    private void refuse(HttpServletResponse response, String message, String code) throws IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("application/json;charset=UTF-8");
+        json.writeValue(response.getWriter(), com.manarah.common.exception.GlobalExceptionHandler.ErrorResponse.of(
+                org.springframework.http.HttpStatus.FORBIDDEN, message, java.util.Map.of("code", code)));
     }
 
     private static String cookie(HttpServletRequest request, String name) {

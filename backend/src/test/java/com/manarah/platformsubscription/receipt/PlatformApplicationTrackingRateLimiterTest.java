@@ -33,7 +33,7 @@ class PlatformApplicationTrackingRateLimiterTest {
                 .when(redis).execute(any(RedisScript.class), anyList(), any(Object[].class));
         code(() -> limiter.ip("192.0.2.1"), 503, "TRACKING_UNAVAILABLE");
     }
-    @Test void isolatedRedisConcurrencyTtlAndBudgetSeparation() throws Exception {
+    @org.junit.jupiter.api.Tag("isolated-container") @Test void isolatedRedisConcurrencyTtlAndBudgetSeparation() throws Exception {
         if (!"1".equals(System.getenv("S1A_ISOLATED_CONTAINER"))
                 || !"127.0.0.1".equals(System.getenv("MANARAH_REDIS_HOST"))
                 || !"16389".equals(System.getenv("MANARAH_REDIS_PORT")))

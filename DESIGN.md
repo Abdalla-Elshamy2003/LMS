@@ -371,7 +371,7 @@ The board flipped to its coloured side. A flat brand 800 (or navy) field with wh
 - **Loading:** ink 100 skeleton blocks shaped like the coming content with a white shimmer, or a brand ring spinner.
 
 ### Illustration
-Generated flat illustrations live in `frontend/public/illustrations`, each with a `.webp.json` sidecar recording its prompt, and are registered in `frontend/src/lib/illustrations.js`. They are painted on Royal Ink Field blue in the four inks with navy outlines and no text, and are illustrative only, never presented as photos of real people.
+Generated flat illustrations live in `frontend/public/illustrations` and are registered in `frontend/src/lib/illustrations.js`; the prompt behind each one is kept in `frontend/illustration-prompts`, outside the published folder. They are painted on Royal Ink Field blue in the four inks with navy outlines and no text, and are illustrative only, never presented as photos of real people.
 
 ### Motion
 One curve everywhere: `cubic-bezier(0.16, 1, 0.3, 1)`. In the app, motion is 150 to 250ms and marks state changes only (hover, focus, page change, dialog). On public pages each section has one authored moment: a stroke drawing, or sheets fading up 12 to 20px with a 50ms stagger. Nothing decorative loops; the skeleton shimmer is the only keyframe the theme defines beside the stroke draw. Reduced motion collapses every animation and shows strokes finished.

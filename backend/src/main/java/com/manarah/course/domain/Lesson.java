@@ -37,6 +37,10 @@ public class Lesson extends BaseEntity {
     @Column(name = "release_at")
     private Instant releaseAt;
 
+    /** The lesson was scheduled for later and its students have not been told about it yet. */
+    @Column(name = "news_pending", nullable = false)
+    private boolean newsPending;
+
     /** AI-written recap the teacher generated for this lesson; shown to students under the video. */
     @Column(name = "ai_summary", columnDefinition = "TEXT")
     private String aiSummary;

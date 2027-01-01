@@ -83,6 +83,26 @@ export const SUBJECT_THEMES = {
     closing: 'السؤال الجاي.. هتفكر فيه بطريقتك.',
     headline: 'الفلسفة مش كلام صعب.. دي إزاي تسأل صح وتفكّر بعقلك.',
   },
+  general: {
+    label: 'مادة تانية',
+    words: true,
+    strip: [[BookOpen, 'شرح يبسّط الصعب'], [Lightbulb, 'تدريب يثبّت الفكرة'], [Target, 'مراجعة تربط المنهج']],
+    cta: 'ابدأ رحلتك',
+    symbols: ['افهم', 'اسأل', 'جرّب', 'لخّص', 'راجع', 'حل', 'اربط', 'ثبّت', 'ناقش', 'كرّر', 'اتأكد', 'انطلق'],
+    floats: ['؟', '✓', '!'],
+    glyph: '✓',
+    closing: 'الدرس الجاي.. هتدخله وانت فاهم.',
+    headline: 'المذاكرة مش حفظ وخلاص.. لما تفهم صح، كل حاجة بتسهل.',
+  },
 }
 
-export const themeFor = (key) => SUBJECT_THEMES[key] || SUBJECT_THEMES.math
+export const themeFor = (key) => SUBJECT_THEMES[key] || SUBJECT_THEMES.general
+
+const MATHS = /رياض|جبر|هندس|تفاضل|احصاء|إحصاء|math/i
+
+/**
+ * The theme key of a public page. «math» is also what a page that never chose a theme holds, so it only counts for a
+ * teacher whose subject is maths; an English teacher gets the neutral look rather than equations.
+ */
+export const pageTheme = ({ subjectTheme, subject }) =>
+  (!SUBJECT_THEMES[subjectTheme] || (subjectTheme === 'math' && subject && !MATHS.test(subject)) ? 'general' : subjectTheme)

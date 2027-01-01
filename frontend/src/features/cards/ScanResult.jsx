@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, XCircle } from 'lucide-react'
 import { TeacherBadge, TeacherChoices } from '../gate/ScanTeacher'
-import { Ltr } from '../_shared'
+import { Ltr, Notice } from '../_shared'
+import { EnrolledCourses } from '../gate/ScanShell'
 import { timeOf } from './ScanHistory'
 
 const PANEL = 'rounded-2xl border-2 p-5 sm:p-6'
@@ -41,6 +42,8 @@ export default function ScanResult({ error, pending, last, busy, onPick }) {
       </div>
       <TeacherBadge teacher={last.teacher} className="w-full sm:w-auto" />
       <span className="tabular font-display text-3xl font-extrabold text-ink-900">{timeOf(last.at)}</span>
+      <Notice tone="warning" className="w-full">{last.warning}</Notice>
+      {last.courses?.some((c) => c.unpaid) && <div className="w-full"><EnrolledCourses courses={last.courses.filter((c) => c.unpaid)} title="كورسات لسه ما اتدفعتش" /></div>}
     </div>
   )
 }

@@ -6,13 +6,16 @@ import { useAuth } from '../lib/auth'
 import { apiErrorMessage } from '../lib/apiError'
 import { ErrorState, HeroFact, Skeleton } from '../components/ui'
 import PageHero from '../components/shell/PageHero'
-import { LessonQuizOverlay, LessonQuizManager } from '../features/assessment/LessonQuiz'
+import { LessonQuizOverlay } from '../features/assessment/LessonQuiz'
+import LessonQuizManager from '../features/assessment/LessonQuizManager'
 import { UnitsOverview, UnitLessons } from '../features/course/CourseMap'
 import CourseDialogs from '../features/learning/CourseDialogs'
 import LessonStage from '../features/learning/LessonStage'
 import LessonDetails from '../features/learning/LessonDetails'
 import LessonSidebar from '../features/learning/LessonSidebar'
 import { isVideo, mediaUrl } from '../features/learning/lessonMedia'
+import { readAcademy } from '../lib/session'
+import { canPause } from '../lib/videoEmbed'
 
 const STAFF_ROLES = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'ASSISTANT', 'CONTENT_MANAGER']
 const HEAD_OFFICE = ['SUPER_ADMIN', 'BRANCH_ADMIN', 'ACADEMIC_MANAGER']
@@ -55,7 +58,7 @@ export default function LessonWorkspace() {
         const { data } = await api.get('/academies')
         const academy = data.find(a => String(a.id) === requestedAcademy)
         if (!academy) throw new Error('غير مسموح بفتح هذه المساحة')
-        const current = JSON.parse(sessionStorage.getItem('manarah_academy') || 'null')
+        const current = readAcademy()
         if (String(current?.id) !== requestedAcademy) {
           sessionStorage.setItem('manarah_academy', JSON.stringify({ id: academy.id, name: academy.name, slug: academy.slug }))
           const target = new URL(window.location.href)
@@ -200,8 +203,8 @@ export default function LessonWorkspace() {
             <div className="min-w-0 space-y-5">
               <LessonStage lesson={active} course={course} videos={videos} materials={materials} selected={selected} showPreview={showPreview}
                 staff={staff} player={player} onStart={() => setPreviewing(false)} onSelectVideo={setMaterialId} onAddMaterial={addMaterial} />
-              {student && !previewing && <LessonQuizOverlay lessonId={active.id} videoRef={video} endedAt={videoEndedAt} />}
-              {staff && <LessonQuizManager lessonId={active.id} videoRef={video} />}
+              {student && <LessonQuizOverlay lessonId={active.id} videoRef={video} endedAt={videoEndedAt} pausable={canPause(selected)} />}
+              {staff && <LessonQuizManager lessonId={active.id} videoRef={video} pausable={videos.some(canPause)} />}
               {notice && (
                 <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
                   <span className="min-w-0 flex-1">{notice}</span>

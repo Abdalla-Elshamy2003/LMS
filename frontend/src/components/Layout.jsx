@@ -1,32 +1,33 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { Bell, CircleHelp, Menu } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import api from '../lib/api'
 import { usePageMeta } from '../lib/seo'
 import { Avatar, PageLoader } from './ui'
 import GlobalSearch from './GlobalSearch'
+import MobileDrawer from './MobileDrawer'
 import { Wordmark } from './Brand'
 import MyTeachersBar from '../features/teachers/MyTeachersBar'
 import Sidebar from '../features/navigation/Sidebar'
 import { useCurrentPage } from '../features/navigation/useCurrentPage'
+import { OWNER_ONLY_ITEMS, withoutItems } from '../features/navigation/navConfig'
 import { useSidebarCollapsed } from '../features/navigation/useSidebarCollapsed'
 import Tour from '../features/tour/Tour'
 import TourProgress from '../features/tour/TourProgress'
 import { useTour } from '../features/tour/useTour'
 import { artFor } from '../lib/illustrations'
 import { OwnerSubscriptionProvider } from '../features/platform-subscriptions/PlatformSubscriptionContext'
+import { leaveAcademy, readAcademy } from '../lib/session'
+import { ownsSubscription } from '../features/platform-subscriptions/subscription'
 
-const ACADEMY_KEY = 'manarah_academy'
+/** The notifications page says so when something was read, so the bell does not wait for its next refresh. */
+const INBOX_READ = 'droos:inbox-read'
 const RAIL = 'bg-ink-900'
-const ICON_BUTTON = 'relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-200 bg-white text-ink-700 transition hover:border-brand-300 hover:text-brand-700'
+const ICON_BUTTON = 'relative h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-200 bg-white text-ink-700 transition hover:border-brand-300 hover:text-brand-700'
 
-const readScopedAcademy = () => {
-  try { return JSON.parse(sessionStorage.getItem(ACADEMY_KEY) || 'null') } catch { return null }
-}
-
-/** Unread notification count, refreshed every 20 seconds while the app is open. */
+/** Unread notification count, refreshed every 20 seconds while the tab is on screen, and at once when it comes back. */
 function useUnreadCount(enabled) {
   const [count, setCount] = useState(0)
   useEffect(() => {
@@ -34,8 +35,16 @@ function useUnreadCount(enabled) {
     let alive = true
     const load = () => api.get('/notifications/unread-count').then((r) => alive && setCount(r.data.count)).catch(() => {})
     load()
-    const id = setInterval(load, 20000)
-    return () => { alive = false; clearInterval(id) }
+    const refresh = () => { if (!document.hidden) load() }
+    const id = setInterval(refresh, 20000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener(INBOX_READ, load)
+    return () => {
+      alive = false
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener(INBOX_READ, load)
+    }
   }, [enabled])
   return count
 }
@@ -44,12 +53,12 @@ function NotificationBell() {
   const count = useUnreadCount(true)
   const nav = useNavigate()
   return (
-    <button type="button" data-tour="notifications" onClick={() => nav('/app/notifications')} className={ICON_BUTTON}
+    <button type="button" data-tour="notifications" onClick={() => nav('/app/notifications')} className={`${ICON_BUTTON} grid`}
       aria-label={count > 0 ? `الإشعارات، ${count} غير مقروءة` : 'الإشعارات'}>
       <Bell size={20} aria-hidden="true" />
       {count > 0 && (
         <span aria-hidden="true" className="absolute -start-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold text-white">
-          {count > 9 ? '9+' : count}
+          <bdi dir="ltr">{count > 9 ? '9+' : count}</bdi>
         </span>
       )}
     </button>
@@ -63,7 +72,7 @@ function useAcademy(isCenter) {
     const request = isCenter
       ? api.get('/center/me').then((r) => ({ name: r.data.name, center: true }))
       : api.get('/academy-context').then((r) => r.data)
-    request.then(setAcademy).catch(() => {})
+    request.then(setAcademy).catch(() => setAcademy({ unknown: true }))
   }, [isCenter])
   return academy
 }
@@ -82,7 +91,7 @@ function SidebarBrand({ academy, scopedAcademy }) {
 }
 
 function LeaveAcademyButton() {
-  const leave = () => { sessionStorage.removeItem(ACADEMY_KEY); window.location.assign('/app/academy') }
+  const leave = () => { leaveAcademy(); window.location.assign('/app/academy') }
   return (
     <button type="button" onClick={leave} className="mt-3 w-full rounded-xl bg-sun-400 p-3 text-xs font-bold text-ink-950 transition hover:bg-sun-300">
       العودة للإدارة الرئيسية
@@ -97,9 +106,12 @@ export default function Layout() {
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
   const isCenter = user?.role === 'CENTER_ADMIN'
   const academy = useAcademy(isCenter)
-  const scopedAcademy = readScopedAcademy()
+  const scopedAcademy = readAcademy()
 
-  const { sections, item: current, section, layout } = useCurrentPage()
+  const { sections: allSections, item: current, section, layout } = useCurrentPage()
+  // A school's own teacher rents nothing, so the two rental pages leave their menu.
+  const owner = ownsSubscription(user, academy)
+  const sections = useMemo(() => (user?.role === 'TEACHER' && !owner ? withoutItems(allSections, OWNER_ONLY_ITEMS) : allSections), [allSections, owner, user?.role])
   const pageTitle = current?.label || 'الرئيسية'
   usePageMeta({ title: pageTitle, noindex: true })
 
@@ -121,7 +133,7 @@ export default function Layout() {
   }
 
   return (
-    <OwnerSubscriptionProvider role={user?.role}>
+    <OwnerSubscriptionProvider owner={owner}>
     <div className="min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[80] focus:rounded-full focus:bg-ink-950 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white">
         تخطّي إلى المحتوى
@@ -133,22 +145,14 @@ export default function Layout() {
       </aside>
 
       {/* Mobile drawer: always expanded, closes on navigation */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
-            <motion.div className="fixed inset-0 z-40 bg-ink-950/50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} />
-            <motion.aside className={`fixed inset-y-0 start-0 z-50 w-72 max-w-[85vw] lg:hidden ${RAIL}`}
-              initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 360, damping: 36 }}>
-              <Sidebar {...sidebarProps} idPrefix="mobile-nav" onNavigate={() => setMobileOpen(false)} />
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
+      <MobileDrawer open={mobileOpen} onClose={() => setMobileOpen(false)} trap={!tour.active} className={RAIL}>
+        <Sidebar {...sidebarProps} idPrefix="mobile-nav" onNavigate={() => setMobileOpen(false)} />
+      </MobileDrawer>
 
       <div className={`app-main transition-[padding] duration-200 ${collapsed ? 'lg:ps-20' : 'lg:ps-64'}`}>
         <header className="sticky top-0 z-20 border-b border-ink-200 bg-white">
           <div className="flex items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6">
-            <button type="button" onClick={() => setMobileOpen(true)} aria-label="فتح القائمة" className={`${ICON_BUTTON} lg:hidden`}>
+            <button type="button" onClick={() => setMobileOpen(true)} aria-label="فتح القائمة" aria-haspopup="dialog" aria-expanded={mobileOpen} className={`${ICON_BUTTON} grid lg:hidden`}>
               <Menu size={20} aria-hidden="true" />
             </button>
             <div className="min-w-0 flex-1">
@@ -158,7 +162,8 @@ export default function Layout() {
             </div>
             {!isCenter && <span data-tour="search"><GlobalSearch /></span>}
             {!isCenter && <NotificationBell />}
-            <button type="button" data-tour="tour-button" onClick={tour.start} aria-label="جولة تعريفية" title="جولة تعريفية" className={ICON_BUTTON}>
+            <button type="button" data-tour="tour-button" onClick={tour.start} aria-label="جولة تعريفية" title="جولة تعريفية" className={`${ICON_BUTTON} hidden sm:grid`}>
+              {/* On phones the tour is in the menu; here it would cut the page title short. */}
               <CircleHelp size={20} aria-hidden="true" />
             </button>
             <NavLink to="/app/profile" aria-label="فتح الملف الشخصي"

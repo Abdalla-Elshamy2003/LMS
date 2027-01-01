@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import api from './api'
+import { TOKEN_KEY, clearSession, leaveAcademy } from './session'
 
 const AuthContext = createContext(null)
 
@@ -7,30 +8,40 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    const token = localStorage.getItem('manarah_token')
-    if (!token) { setLoading(false); return }
+  const [unreachable, setUnreachable] = useState(false)
+
+  /** Asks the server who this is. Only its refusal ends the session: an outage keeps it and offers a retry. */
+  const restore = useCallback(() => {
+    if (!localStorage.getItem(TOKEN_KEY)) { setUnreachable(false); setLoading(false); return }
+    setLoading(true)
     api.get('/auth/me')
-      .then((res) => setUser(res.data))
-      .catch(() => localStorage.removeItem('manarah_token'))
+      .then((res) => { setUser(res.data); setUnreachable(false) })
+      // The API client has already dropped a refused or blocked session, so a token still here means no clear answer.
+      .catch(() => setUnreachable(Boolean(localStorage.getItem(TOKEN_KEY))))
       .finally(() => setLoading(false))
   }, [])
+  useEffect(restore, [restore])
+  useEffect(() => {
+    if (!unreachable) return
+    window.addEventListener('online', restore)
+    return () => window.removeEventListener('online', restore)
+  }, [unreachable, restore])
 
   const login = async (email, password) => {
-    sessionStorage.removeItem('manarah_academy')
+    leaveAcademy()
     const res = await api.post('/auth/login', { email, password })
-    localStorage.setItem('manarah_token', res.data.accessToken)
-    setUser(res.data.user)
+    localStorage.setItem(TOKEN_KEY, res.data.accessToken)
+    setUser(res.data.user); setUnreachable(false)
     return res.data.user
   }
 
   // Used right after self-registration: the register endpoint already hands back a valid
   // access token, so we skip a second round-trip to /auth/login and just fetch the profile.
   const loginWithToken = async (accessToken) => {
-    sessionStorage.removeItem('manarah_academy')
-    localStorage.setItem('manarah_token', accessToken)
+    leaveAcademy()
+    localStorage.setItem(TOKEN_KEY, accessToken)
     const res = await api.get('/auth/me')
-    setUser(res.data)
+    setUser(res.data); setUnreachable(false)
     return res.data
   }
 
@@ -38,8 +49,8 @@ export function AuthProvider({ children }) {
   // (the server also re-issues the cookie videos are fetched with) and reloads, so nothing from the previous
   // teacher lingers in memory.
   const adoptSession = (accessToken, target = '/app') => {
-    localStorage.setItem('manarah_token', accessToken)
-    sessionStorage.removeItem('manarah_academy')
+    localStorage.setItem(TOKEN_KEY, accessToken)
+    leaveAcademy()
     location.href = target
   }
   const switchTeacher = async (userId, target) => {
@@ -53,15 +64,13 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     try { await api.post('/auth/logout') } catch { /* local state is still cleared */ }
-    sessionStorage.removeItem('manarah_academy')
     Object.keys(sessionStorage).filter(key => key.startsWith('manarah-homework-')).forEach(key => sessionStorage.removeItem(key))
-    localStorage.removeItem('manarah_token')
-    setUser(null)
+    clearSession()
     location.href = '/login'
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithToken, logout, switchTeacher, joinTeacher }}>
+    <AuthContext.Provider value={{ user, loading, unreachable, retry: restore, login, loginWithToken, logout, switchTeacher, joinTeacher }}>
       {children}
     </AuthContext.Provider>
   )

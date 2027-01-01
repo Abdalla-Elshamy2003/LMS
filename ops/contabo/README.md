@@ -32,6 +32,20 @@ No R2, AI, Fawaterak, database, or JWT credentials are stored in GitHub. They re
 
 `compose.production.yml` is the source template. The deployment command replaces `__RELEASE_SHA__` in image tags and writes the runnable Compose file into each release. Use the generated `/opt/lms/current/compose.production.yml` for normal server operations.
 
+## Once per database server: receipt roles
+
+Migration V46 needs six restricted roles. The deploy command and the backend both check for them first and stop with a clear message, before any migration runs. Create them once, as the PostgreSQL superuser, from a checked-out release:
+
+```bash
+docker exec -i lms-contabo-postgres-1 psql -v ON_ERROR_STOP=1 -U manarah -d manarah < ops/db-roles/receipt-roles.sql
+```
+
+The check in `deploy.py` only works after an administrator installs that version at `/opt/lms/ops/deploy-contabo.py`. Until then the backend's own check still protects the database.
+
+## Visitor addresses
+
+Rate limits, sign-in locks and the video watch log use the visitor's address from `X-Forwarded-For`, read from the right. The proxy in front of the frontend container must append the real address to that header or overwrite it, never pass the visitor's header through unchanged.
+
 ## Release procedure
 
 1. The runner archives the tested Git commit and sends it through the restricted SSH command. Older CI runs skip deployment when `main` has advanced.

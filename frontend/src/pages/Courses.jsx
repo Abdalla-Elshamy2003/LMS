@@ -13,6 +13,7 @@ import { DeleteCourseModal } from './TeacherStudio'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui'
 import PageHero from '../components/shell/PageHero'
 import StudentCatalog from '../features/student-catalog/StudentCatalog'
+import { Paged } from '../features/_shared'
 import CourseCard from '../features/learning/courses/CourseCard'
 import CourseFilters from '../features/learning/courses/CourseFilters'
 import EditCourseModal from '../features/learning/courses/EditCourseModal'
@@ -48,7 +49,7 @@ function CourseList({ user }) {
   const canManage = CAN_MANAGE.includes(user.role)
   const canEdit = CAN_EDIT.includes(user.role)
   const coursesRes = useResource('/courses')
-  const { data: teachers } = useResource('/users/by-role/TEACHER', { initial: [] })
+  const { data: teachers } = useResource(canManage ? '/users/by-role/TEACHER' : null, { initial: [] })
   const [childrenCourseIds, setChildrenCourseIds] = useState(null)
   const [childrenError, setChildrenError] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
@@ -131,9 +132,13 @@ function CourseList({ user }) {
             action={filtering ? <button type="button" className="btn-soft" onClick={() => setFilters(NO_FILTERS)}>إلغاء التصفية</button> : undefined} />
         </div>
       ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((c, i) => <CourseCard key={c.id} course={c} index={i} href={courseHref(c, user.role)} actions={canEdit ? courseActions(c) : null} />)}
-        </ul>
+        <Paged items={filtered} noun="كورس" resetKey={JSON.stringify(filters)}>
+          {(rows) => (
+            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {rows.map((c, i) => <CourseCard key={c.id} course={c} index={i} href={courseHref(c, user.role)} actions={canEdit ? courseActions(c) : null} />)}
+            </ul>
+          )}
+        </Paged>
       )}
 
       <NewCourseModal open={showNew} onClose={() => setShowNew(false)} teachers={teachers}

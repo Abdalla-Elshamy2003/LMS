@@ -2,4 +2,5 @@
 export const WHATSAPP_HREF = 'https://wa.me/201149405181'
 export const PHONE_LABEL = '+20 11 49405181'
 export const PHONE_HREF = 'tel:+201149405181'
-export const CONTACT_EMAIL = 'raniamedhat59@gmail.com'
+/** Set VITE_CONTACT_EMAIL when building to publish another address. */
+export const CONTACT_EMAIL = import.meta.env?.VITE_CONTACT_EMAIL || 'raniamedhat59@gmail.com'

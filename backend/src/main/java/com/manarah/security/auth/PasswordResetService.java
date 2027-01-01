@@ -56,11 +56,14 @@ public class PasswordResetService {
     private final PasswordResetTokenRepository tokens;
     private final PasswordEncoder passwords;
     private final Map<String, ExternalMessageSender> senders;
+    private final com.manarah.audit.AuditService audit;
     private final String appUrl;
 
     public PasswordResetService(UserRepository users, PasswordResetTokenRepository tokens,
                                 PasswordEncoder passwords, List<ExternalMessageSender> senderList,
+                                com.manarah.audit.AuditService audit,
                                 @Value("${manarah.public-app-url:}") String appUrl) {
+        this.audit = audit;
         this.users = users;
         this.tokens = tokens;
         this.passwords = passwords;
@@ -140,6 +143,7 @@ public class PasswordResetService {
                 .orElseThrow(() -> new BadRequestException("الحساب غير متاح"));
         user.setPasswordHash(passwords.encode(req.password()));
         users.save(user);
+        audit.record(com.manarah.security.UserPrincipal.from(user), "PASSWORD_CHANGED", "User", user.getId(), null, "reset link");
 
         row.setUsedAt(Instant.now());
         tokens.save(row);

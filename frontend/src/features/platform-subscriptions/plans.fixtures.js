@@ -16,7 +16,7 @@ const fixed = (id, key, name, price, teachers, students, storageBytes, extra, el
 export const ROWS = [
   fixed(1, 'starter', 'Starter', 499, 1, 100, 1e11, 10, ['TEACHER']),
   fixed(2, 'growth', 'Growth', 999, 3, 300, 3e11, 7, ['TEACHER', 'CENTER']),
-  fixed(3, 'academy', 'Academy', 1999, 5, 600, 1e12, 5, ['TEACHER', 'CENTER']),
+  fixed(3, 'academy', 'Academy', 1999, 10, 1000, 1e12, 5, ['TEACHER', 'CENTER']),
   {
     id: 4, code: 'ENTERPRISE', name: 'Enterprise', price: null, currency: 'EGP',
     catalogue: {

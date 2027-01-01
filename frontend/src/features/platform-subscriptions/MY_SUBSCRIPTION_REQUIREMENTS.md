@@ -186,7 +186,7 @@ Keep the payment state separate from the subscription status.
 ## 5. Business rules the server must own
 
 - Plan prices and limits: Starter 499 (1 teacher, 100 students, 100 GB, extra 10), Growth 999 (3, 300,
-  300 GB, extra 7), Academy 1999 (5, 600, 1 TB, extra 5), Enterprise by agreement. These must match `plans.js`.
+  300 GB, extra 7), Academy 1999 (10, 1,000, 1 TB, extra 5), Enterprise by agreement. These must match `plans.js`.
 - The extra-student charge is (active students above the limit) × the plan's extra price, per cycle.
 - The 14 bonus days are added once per owner, on the first confirmed payment only. Renewals never get them.
 - A center at its teacher-seat limit cannot add another teacher until the plan changes. Enforce this on the

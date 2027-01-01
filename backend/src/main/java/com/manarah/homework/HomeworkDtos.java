@@ -34,11 +34,11 @@ public class HomeworkDtos {
                                           Boolean allowLate, Double latePenaltyPercent, List<RubricCriterion> rubric) {
     }
 
-    /** Partial update; null fields are untouched. {@code clearFile}/{@code clearDeadline} remove existing values. */
+    /** Partial update; null fields are untouched. The {@code clear…} flags remove existing values. */
     public record UpdateAssignmentRequest(String title, String description, String fileKey, Instant startAt, Instant deadline,
                                           Double maxScore, Boolean allowLate, Double latePenaltyPercent,
                                           List<RubricCriterion> rubric, Boolean clearFile, Boolean clearDeadline,
-                                          Boolean clearRubric) {
+                                          Boolean clearRubric, Boolean clearStart) {
     }
 
     public record SubmissionView(Long id, Long assignmentId, Long studentId, String studentName, String text,

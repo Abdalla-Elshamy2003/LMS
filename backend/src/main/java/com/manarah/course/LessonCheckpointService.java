@@ -1,12 +1,16 @@
 package com.manarah.course;
 
 import com.manarah.common.exception.ApiExceptions.BadRequestException;
+import com.manarah.common.exception.ApiExceptions.ConflictException;
 import com.manarah.common.exception.ApiExceptions.NotFoundException;
 import com.manarah.common.tenant.TenantContext;
 import com.manarah.course.domain.LessonCheckpoint;
 import com.manarah.course.domain.LessonCheckpointAnswer;
+import com.manarah.course.domain.LessonMaterial;
 import com.manarah.course.repo.LessonCheckpointAnswerRepository;
 import com.manarah.course.repo.LessonCheckpointRepository;
+import com.manarah.course.repo.LessonMaterialRepository;
+import com.manarah.exam.AnswerGrader;
 import com.manarah.exam.domain.Question;
 import com.manarah.exam.domain.QuestionOption;
 import com.manarah.exam.repo.QuestionOptionRepository;
@@ -52,10 +56,15 @@ public class LessonCheckpointService {
     private final QuestionOptionRepository options;
     private final StudentRepository students;
     private final LearningService learning;
+    private final LessonMaterialRepository materials;
+    private final com.manarah.exam.ExamService exams;
 
     public LessonCheckpointService(LessonCheckpointRepository checkpoints, LessonCheckpointAnswerRepository answers,
                                    QuestionRepository questions, QuestionOptionRepository options,
-                                   StudentRepository students, LearningService learning) {
+                                   StudentRepository students, LearningService learning,
+                                   LessonMaterialRepository materials, com.manarah.exam.ExamService exams) {
+        this.materials = materials;
+        this.exams = exams;
         this.checkpoints = checkpoints;
         this.answers = answers;
         this.questions = questions;
@@ -91,9 +100,12 @@ public class LessonCheckpointService {
         Long tenantId = TenantContext.require();
         learning.access(actor, learning.lessonCourse(actor, lessonId), true);
         if (req.questionId() == null) throw new BadRequestException("اختر سؤالاً من بنك الأسئلة");
-        questions.findByTenantIdAndId(tenantId, req.questionId())
-                .orElseThrow(() -> NotFoundException.of("السؤال", req.questionId()));
+        // The bank's own rule on who may use a question.
+        if ("ESSAY".equals(exams.getQuestion(actor, req.questionId()).type()))
+            throw new BadRequestException("السؤال المقالي محتاج تصحيح منك، فمكانه الامتحان أو الواجب مش جوه الدرس");
         if (req.atSeconds() != null && req.atSeconds() < 0) throw new BadRequestException("التوقيت لا يمكن أن يكون سالباً");
+        if (req.atSeconds() != null && materials.findByTenantIdAndLessonId(tenantId, lessonId).stream().noneMatch(LessonCheckpointService::canPause))
+            throw new BadRequestException("الدرس ده مفيهوش فيديو نقدر نوقفه عند ثانية معيّنة — سيب التوقيت فاضي والسؤال هيظهر للطالب بعد الدرس");
         if (checkpoints.countByTenantIdAndLessonId(tenantId, lessonId) >= 50)
             throw new BadRequestException("الحد الأقصى 50 سؤالاً للدرس الواحد");
         LessonCheckpoint c = new LessonCheckpoint();
@@ -110,12 +122,21 @@ public class LessonCheckpointService {
                 q.getImageKey(), optionsOf(tenantId, q.getId(), true), q.getCorrectAnswer(), q.getExplanation(), 0, 0);
     }
 
+    /** Only a video our own player runs can stop at a second; YouTube, Vimeo and the DRM host play in their own frame. */
+    private static boolean canPause(LessonMaterial m) {
+        if (!"VIDEO".equals(m.getType())) return false;
+        if (m.getVideoAssetId() != null || m.getFileKey() != null && !m.getFileKey().isBlank()) return true;
+        String url = m.getUrl() == null ? "" : m.getUrl().toLowerCase(Locale.ROOT);
+        return !url.isBlank() && !url.matches("https?://([\\w-]+\\.)*(youtube\\.com|youtube-nocookie\\.com|youtu\\.be|vimeo\\.com|vdocipher\\.com)(/.*)?");
+    }
+
     @Transactional
     public void remove(UserPrincipal actor, Long checkpointId) {
         Long tenantId = TenantContext.require();
         LessonCheckpoint c = checkpoints.findByTenantIdAndId(tenantId, checkpointId)
                 .orElseThrow(() -> NotFoundException.of("السؤال", checkpointId));
         learning.access(actor, learning.lessonCourse(actor, c.getLessonId()), true);
+        answers.deleteByTenantIdAndCheckpointIdIn(tenantId, List.of(checkpointId));
         checkpoints.delete(c);
     }
 
@@ -145,11 +166,13 @@ public class LessonCheckpointService {
         LessonCheckpoint c = checkpoints.findByTenantIdAndId(tenantId, checkpointId)
                 .orElseThrow(() -> NotFoundException.of("السؤال", checkpointId));
         learning.access(actor, learning.lessonCourse(actor, c.getLessonId()), false);
+        learning.requireReleasedLesson(actor, c.getLessonId());
         Long studentId = ownStudentId(actor);
         Question q = questions.findByTenantIdAndId(tenantId, c.getQuestionId())
                 .orElseThrow(() -> NotFoundException.of("السؤال", c.getQuestionId()));
 
         boolean correct = grade(tenantId, q, req);
+        answers.lockStudent(studentId);
         var row = answers.findByTenantIdAndCheckpointIdAndStudentId(tenantId, checkpointId, studentId)
                 .orElseGet(() -> {
                     var fresh = new LessonCheckpointAnswer();
@@ -161,25 +184,26 @@ public class LessonCheckpointService {
         row.setCorrect(correct);
         row.setAnswerText(req.answerText());
         row.setAnsweredAt(Instant.now());
-        answers.save(row);
+        try { answers.saveAndFlush(row); }
+        catch (org.springframework.dao.DataIntegrityViolationException sentTwice) {
+            throw new ConflictException("إجابتك بتتبعت بالفعل — استنى ثانية وجرّب تاني");
+        }
         return new AnswerResult(correct, correct ? null : keyOf(tenantId, q), q.getExplanation());
     }
 
     // ---------- helpers ----------
 
     private boolean grade(Long tenantId, Question q, AnswerRequest req) {
-        if (usesOptions(q.getType())) {
-            Set<Long> picked = new HashSet<>(req.selectedOptions() == null ? List.of() : req.selectedOptions());
-            Set<Long> key = options.findByTenantIdAndQuestionIdOrderByPosition(tenantId, q.getId()).stream()
-                    .filter(QuestionOption::isCorrect).map(QuestionOption::getId).collect(java.util.stream.Collectors.toSet());
-            return !key.isEmpty() && key.equals(picked);
-        }
-        if ("ESSAY".equals(q.getType())) return false; // needs a human; recorded but never auto-marked correct
-        return normalize(q.getCorrectAnswer()).equals(normalize(req.answerText()));
+        List<Long> key = !AnswerGrader.usesOptions(q.getType()) ? List.of()
+                : options.findByTenantIdAndQuestionIdOrderByPosition(tenantId, q.getId()).stream()
+                        .filter(QuestionOption::isCorrect).map(QuestionOption::getId).toList();
+        // An essay needs a human: it is kept, but never marked right on its own.
+        return Boolean.TRUE.equals(AnswerGrader.isCorrect(q.getType(), q.getCorrectAnswer(), key, req.answerText(), req.selectedOptions()));
     }
 
     private String keyOf(Long tenantId, Question q) {
-        if (!usesOptions(q.getType())) return q.getCorrectAnswer();
+        // Alternatives are kept as "a|b"; the student reads them as "a أو b".
+        if (!AnswerGrader.usesOptions(q.getType())) return q.getCorrectAnswer() == null ? null : q.getCorrectAnswer().replaceAll("\\s*\\|\\s*", " أو ");
         return options.findByTenantIdAndQuestionIdOrderByPosition(tenantId, q.getId()).stream()
                 .filter(QuestionOption::isCorrect).map(QuestionOption::getText)
                 .reduce((a, b) -> a + "، " + b).orElse(null);
@@ -189,24 +213,6 @@ public class LessonCheckpointService {
         return options.findByTenantIdAndQuestionIdOrderByPosition(tenantId, questionId).stream()
                 .map(o -> new CheckpointOption(o.getId(), o.getText(), withKey ? o.isCorrect() : null))
                 .toList();
-    }
-
-    private static boolean usesOptions(String type) {
-        return "MCQ".equals(type) || "MULTI_SELECT".equals(type) || "TRUE_FALSE".equals(type);
-    }
-
-    /** Mirrors the exam grader: case, spacing, Arabic diacritics and Arabic-Indic digits are ignored. */
-    private static String normalize(String s) {
-        if (s == null) return "";
-        StringBuilder digits = new StringBuilder();
-        for (char ch : s.toCharArray()) {
-            if (ch >= '٠' && ch <= '٩') digits.append((char) ('0' + ch - '٠'));
-            else if (ch >= '۰' && ch <= '۹') digits.append((char) ('0' + ch - '۰'));
-            else digits.append(ch);
-        }
-        String n = digits.toString().trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
-        n = n.replaceAll("[\\u064B-\\u0652\\u0640]", "");
-        return n.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي');
     }
 
     private Long ownStudentId(UserPrincipal actor) {

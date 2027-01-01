@@ -10,7 +10,7 @@
 
 | | |
 |---|---|
-| **الباك-إند** | Java 21 · Spring Boot 3.3 · Spring Security (JWT) · Spring Data JPA · Flyway |
+| **الباك-إند** | Java 21 · Spring Boot 3.5 · Spring Security (JWT) · Spring Data JPA · Flyway |
 | **قاعدة البيانات** | PostgreSQL (إنتاج ودوكر ومحلي) |
 | **التخزين المؤقت / rate limiting** | Redis |
 | **تخزين الملفات** | S3-compatible (MinIO محليًا) — أو Local disk لنسخة واحدة فقط |
@@ -30,6 +30,12 @@
 
 الـ profile الافتراضي أصبح `postgres` ومحتاج قاعدة Postgres حقيقية شغالة (`MANARAH_DB_URL`/`MANARAH_DB_USERNAME`/`MANARAH_DB_PASSWORD`) وRedis (`MANARAH_REDIS_HOST`). أسهل طريقة لتشغيل Postgres وRedis محلياً هي `docker compose up -d postgres redis`، وبعدها:
 
+قبل أول تشغيل على أي سيرفر Postgres جديد لازم تتعمل أدوار قاعدة البيانات مرة واحدة (بحساب superuser)، ومن غيرها التطبيق بيقف برسالة واضحة قبل ما ينفذ أي migration:
+
+```bash
+psql -v ON_ERROR_STOP=1 -U <superuser> -d postgres -f ops/db-roles/receipt-roles.sql
+```
+
 من **PowerShell**:
 
 ```powershell
@@ -41,7 +47,7 @@ $env:JAVA_HOME = $p.jdk
 
 - يعمل على `http://localhost:8091`
 - توثيق الـ API (Swagger): `http://localhost:8091/swagger-ui.html`
-- عند أول تشغيل يتم إنشاء قاعدة البيانات وتعبئتها ببيانات تجريبية عربية غنية تلقائياً.
+- عند أول تشغيل بتتعمل الجداول تلقائياً. البيانات التجريبية اختيارية: `MANARAH_DEMO_SEED_ENABLED=true` مع `MANARAH_DEMO_PASSWORD`.
 - محتاج كمان `MANARAH_JWT_SECRET` و`MANARAH_REDIS_HOST` (شغّل Redis محليًا بـ `docker run -d -p 6379:6379 redis:7-alpine` لو مش عايز تشغّل الـ compose كامل).
 
 ### 2) الفرونت-إند
@@ -71,6 +77,14 @@ docker compose up --build -d
 - البيانات محفوظة في Docker volumes منفصلة (`manarah-postgres`، `manarah-redis`، `manarah-minio`، `manarah-data` للملفات لو `MANARAH_STORAGE_PROVIDER=local`) وتفضل موجودة حتى لو اتعمل `docker compose down` (استخدم `down -v` لمسحها فعليًا).
 - لاختبار تشغيل أكتر من نسخة backend محليًا (التحقق من إن التطبيق فعلاً stateless)، راجع التعليق آخر `docker-compose.yml`.
 
+- أدوار قاعدة البيانات بتتعمل لوحدها مع أول تشغيل لـ volume جديد. لو عندك volume قديم، شغّل مرة واحدة:
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U manarah -d manarah < ops/db-roles/receipt-roles.sql
+```
+
+**أول أدمن من غير بيانات تجريبية:** حط في `.env` اسم المستخدم في `MANARAH_BOOTSTRAP_ADMIN_USERNAME` وهاش BCrypt لكلمة المرور في `MANARAH_BOOTSTRAP_ADMIN_PASSWORD_HASH` (الأمر مكتوب في `.env.example`). أول تشغيل بيعمل الإدارة الرئيسية وحساب الأدمن، ومش بيغيّر أي حساب موجود. امسح المتغيرين بعد أول دخول.
+
 أوامر مفيدة:
 
 ```bash
@@ -86,7 +100,7 @@ docker compose up --build -d       # إعادة البناء بعد أي تعد�
 
 ## 🔑 حسابات تجريبية
 
-كلمة المرور للجميع: **`manarah123`**
+بتتعمل بس لما `MANARAH_DEMO_SEED_ENABLED=true`. كلمة المرور للجميع هي اللي كتبتها في `MANARAH_DEMO_PASSWORD`.
 
 | الدور | البريد |
 |---|---|
@@ -104,10 +118,10 @@ docker compose up --build -d       # إعادة البناء بعد أي تعد�
 
 | القسم | الحالة |
 |---|---|
-| 1. الأدوار والصلاحيات (RBAC) — 10 أدوار | ✅ JWT + Method Security |
+| 1. الأدوار والصلاحيات (RBAC) — 11 دور | ✅ JWT + Method Security |
 | 2. إدارة الطلاب (ملف كامل + حالات + حالة أكاديمية مُحتسبة) | ✅ |
 | 3. نظام أولياء الأمور (حساب + متابعة الأبناء) | ✅ |
-| 4. تنبيهات ذكية لأولياء الأمور (WhatsApp/SMS/Email/Push/In-App) | ✅ (In-App فعلي · الخارجية Stub) |
+| 4. تنبيهات ذكية لأولياء الأمور (WhatsApp/SMS/Email/Push/In-App) | ✅ (In-App · Email · WhatsApp · SMS بعد الإعداد · Push لسه Stub) |
 | 5. الحضور (يدوي + QR ديناميكي متغيّر) | ✅ |
 | 6. الكورسات (كورس › فصول › دروس › مواد) | ✅ |
 | 7. رفع المحاضرات والملفات + تتبّع المشاهدة | ✅ (رفع الملفات + جدول lesson_progress) |
@@ -133,7 +147,7 @@ docker compose up --build -d       # إعادة البناء بعد أي تعد�
 | 49. تعدد المستأجرين (Multi-tenant) | ✅ `tenant_id` في كل جدول |
 
 ### ملاحظات صريحة
-- **قنوات WhatsApp/SMS/Email/Push**: منفّذة كـ **منافذ (ports)** مع مُرسِلات وهمية تسجّل النية فقط (لا توجد مفاتيح مزوّد خدمة). القناة **In-App** فعلية بالكامل. لتفعيل الإرسال الحقيقي: استبدل `StubSenders` بمُحوّلات Twilio / Meta WhatsApp / SMTP / FCM.
+- **قنوات الإرسال**: الإيميل (Brevo أو SMTP) وWhatsApp Cloud API وبوابات SMS شغالة بجد، لكنها مقفولة لحد ما تتظبط مفاتيحها في `.env`. من غير إعداد بتتسجل الرسالة «معلّقة» ومش بتتبعت. Push لسه Stub.
 - **Live Classes (§8)**: نقطة توسعة — يُدمج Zoom/Meet عبر إضافة رابط للجلسة.
 - **تصدير التقارير PDF (§47)**: البيانات متاحة عبر الـ API؛ التصدير كملف PDF نقطة توسعة.
 
@@ -170,6 +184,16 @@ backend/src/main/java/com/manarah/
 **نمط الأحداث (Domain Events):** الخدمات الأساسية تُطلق أحداثاً (`StudentAbsent`, `ScoreRecorded`, `HomeworkMissed`, ...) وتستهلكها المهام العرضية (التنبيهات، كشف التعثّر، الخط الزمني، سجل الدرجات، التلعيب) كمستمعين `@TransactionalEventListener` — فصل نظيف يسمح بإضافة قواعد §34 دون تعديل الخدمات.
 
 **الحالة المُشتقّة مُجسّدة (Materialized):** معدل الطالب ونسبة الحضور والحالة الأكاديمية ومستوى الخطر تُحسب وتُخزّن عند وقوع الأحداث — مما يجعل «أصبح الطالب متعثراً» قابلاً للرصد وإطلاق تنبيه.
+
+---
+
+## 🧪 الاختبارات
+
+```bash
+cd frontend && npm test && npm run build
+```
+
+اختبارات الباك-إند محتاجة Redis وقاعدة Postgres مخصصة للاختبار اسمها بينتهي بـ `_disposable` وعليها التعليق `manarah-disposable-test`؛ الخطوات الكاملة في خطوة «Prepare the disposable test database» في `.github/workflows/ci.yml`. المجموعة `isolated-container` مستبعدة هناك لأنها محتاجة حاويات معزولة خاصة بكاتبها.
 
 ---
 

@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../../lib/apiError'
 import { EmptyState, ErrorState, SkeletonList, Spinner, Tag } from '../../components/ui'
 import PageHero from '../../components/shell/PageHero'
 import CatalogCourseCard, { CatalogGroup, priceOf } from './CatalogCourseCard'
+import { Paged } from '../_shared'
 import PlanCard from './PlanCard'
 import PayModal from './PayModal'
 import { CodeModal, YearModal } from './CatalogModals'
@@ -59,7 +60,9 @@ export default function StudentCatalog({ compact = false }) {
   const offered = data.courses.filter((c) => c.state === 'NONE')
   const closed = data.courses.filter((c) => c.state === 'CLOSED')
   const expired = data.courses.filter((c) => c.state === 'EXPIRED')
-  const shownOffered = compact ? offered.slice(0, 6) : offered
+  // The course a link asked for leads its list, so it is never on a later page.
+  const lead = (list) => [...list].sort((a, b) => (b.id === focus) - (a.id === focus))
+  const shownOffered = compact ? offered.slice(0, 6) : lead(offered)
   const planOf = (c) => (c.planId ? data.plans?.find((p) => p.id === c.planId) : null)
 
   // A free course opens now; a paid one asks for its year's subscription and shows how to pay.
@@ -167,14 +170,14 @@ export default function StudentCatalog({ compact = false }) {
       )}
 
       {studying.length > 0 && (
-        <CatalogGroup title="كورساتك" hint={`${studying.length} كورس مفتوح`}>
-          {studying.map((c) => (
+        <Paged items={lead(studying)} size={9} noun="كورس">{(rows) => <CatalogGroup title="كورساتك" hint={`${studying.length} كورس مفتوح`}>
+          {rows.map((c) => (
             <CatalogCourseCard key={c.id} c={c} owned focused={focus === c.id}
               badge={<Tag tone="success" icon={CheckCircle2}>{c.state === 'COMPLETED' ? 'خلّصته' : 'مفتوح'}</Tag>}>
               <Link to={courseHref(c, user.role)} className="btn-primary w-full"><PlayCircle size={16} aria-hidden="true" /> ادخل على الكورس</Link>
             </CatalogCourseCard>
           ))}
-        </CatalogGroup>
+        </CatalogGroup>}</Paged>
       )}
 
       {expired.length > 0 && (
@@ -190,8 +193,8 @@ export default function StudentCatalog({ compact = false }) {
       )}
 
       {shownOffered.length > 0 && (
-        <CatalogGroup title={data.grade ? `متاح ${forYear(data.grade)}` : 'كورسات المدرس'} hint="اشتراك واحد بيفتح كل كورسات السنة، واللي المدرس ينزّله بعدين بيتفتح لوحده.">
-          {shownOffered.map((c) => {
+        <Paged items={shownOffered} size={9} noun="كورس">{(rows) => <CatalogGroup title={data.grade ? `متاح ${forYear(data.grade)}` : 'كورسات المدرس'} hint="اشتراك واحد بيفتح كل كورسات السنة، واللي المدرس ينزّله بعدين بيتفتح لوحده.">
+          {rows.map((c) => {
             const free = c.free || priceOf(c) <= 0
             return (
               <CatalogCourseCard key={c.id} c={c} plan={planOf(c)} focused={focus === c.id}
@@ -210,7 +213,7 @@ export default function StudentCatalog({ compact = false }) {
               </Link>
             </li>
           )}
-        </CatalogGroup>
+        </CatalogGroup>}</Paged>
       )}
 
       {!compact && closed.length > 0 && (

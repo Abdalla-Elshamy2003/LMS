@@ -90,8 +90,8 @@ public class ExamController {
 
     @GetMapping("/questions/{id}")
     @PreAuthorize(STAFF)
-    public QuestionView getQuestion(@PathVariable Long id) {
-        return service.getQuestion(id);
+    public QuestionView getQuestion(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
+        return service.getQuestion(actor, id);
     }
 
     @PostMapping("/questions")
@@ -102,14 +102,16 @@ public class ExamController {
 
     @PutMapping("/questions/{id}")
     @PreAuthorize(AUTHORS)
-    public QuestionView updateQuestion(@PathVariable Long id, @Valid @RequestBody CreateQuestionRequest req) {
-        return service.updateQuestion(id, req);
+    public QuestionView updateQuestion(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @Valid @RequestBody CreateQuestionRequest req) {
+        QuestionView saved = service.updateQuestion(actor, id, req);
+        audit.record(actor, "QUESTION_UPDATED", "Question", id, null, null);
+        return saved;
     }
 
     @DeleteMapping("/questions/{id}")
     @PreAuthorize(AUTHORS)
     public void deleteQuestion(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
-        service.deleteQuestion(id);
+        service.deleteQuestion(actor, id);
         audit.record(actor, "QUESTION_DELETED", "Question", id, null, null);
     }
 
@@ -140,23 +142,30 @@ public class ExamController {
         if (actor.getRole() == Role.STUDENT) return service.availableForStudent(ownStudentId(actor));
         // A course-less exam has no ownership to check against, so only admins see it — otherwise it
         // would sit in every teacher's list and stay editable by all of them.
+        var visible = learning.visibleCourseIds(actor);
         return service.list().stream()
-                .filter(e -> e.courseId() != null ? courseAccess.visible(e.courseId()) : actor.isAdmin())
+                .filter(e -> e.courseId() != null ? visible.contains(e.courseId()) : actor.isAdmin())
                 .toList();
     }
 
     @GetMapping("/{id}")
     @PreAuthorize(STAFF)
     public ExamDetail get(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
-        return authorized(actor, id);
+        authorized(actor, id);
+        return service.get(id);
     }
 
-    private ExamDetail authorized(UserPrincipal actor, Long id) {
-        ExamDetail exam = service.get(id);
-        if (exam.summary().courseId() != null) learning.access(actor, exam.summary().courseId(), true);
+    private com.manarah.exam.domain.Exam authorized(UserPrincipal actor, Long id) {
+        var exam = service.requireExam(id);
+        requireWrite(actor, exam.getCourseId());
+        return exam;
+    }
+
+    /** Older exams may have no course; only the admins look after those. */
+    private void requireWrite(UserPrincipal actor, Long courseId) {
+        if (courseId != null) learning.access(actor, courseId, true);
         else if (!actor.isAdmin())
             throw new com.manarah.common.exception.ApiExceptions.ForbiddenException("هذا الامتحان غير مرتبط بكورس؛ إدارته من الإدارة فقط");
-        return exam;
     }
 
     @PostMapping
@@ -170,22 +179,25 @@ public class ExamController {
     @PreAuthorize(AUTHORS)
     public ExamDetail update(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @RequestBody UpdateExamRequest req) {
         authorized(actor, id);
-        return service.update(id, req);
+        if (req.courseId() != null) learning.access(actor, req.courseId(), true);
+        return service.update(actor, id, req);
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize(AUTHORS)
     public void delete(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
-        ExamDetail exam = authorized(actor, id);
+        var exam = authorized(actor, id);
         service.delete(id);
-        audit.record(actor, "EXAM_DELETED", "Exam", id, exam.summary().title(), null);
+        audit.record(actor, "EXAM_DELETED", "Exam", id, exam.getTitle(), null);
     }
 
     @PostMapping("/{id}/close")
     @PreAuthorize(AUTHORS)
     public ExamDetail close(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
         authorized(actor, id);
-        return service.setStatus(id, "CLOSED");
+        ExamDetail closed = service.setStatus(id, "CLOSED");
+        audit.record(actor, "EXAM_CLOSED", "Exam", id, null, null);
+        return closed;
     }
 
     @PostMapping("/{id}/reopen")
@@ -199,7 +211,7 @@ public class ExamController {
     @PreAuthorize(AUTHORS)
     public ExamDetail addQuestion(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @Valid @RequestBody AddQuestionRequest req) {
         authorized(actor, id);
-        return service.addQuestion(id, req);
+        return service.addQuestion(actor, id, req);
     }
 
     @DeleteMapping("/{id}/questions/{questionId}")
@@ -228,6 +240,7 @@ public class ExamController {
     @PreAuthorize(AUTHORS)
     public ExamDetail autoGenerate(@AuthenticationPrincipal UserPrincipal actor, @Valid @RequestBody AutoGenerateRequest req) {
         if (req.courseId() != null) learning.access(actor, req.courseId(), true);
+        if (req.examId() != null) authorized(actor, req.examId());
         return service.autoGenerate(actor, req);
     }
 
@@ -251,7 +264,7 @@ public class ExamController {
     @PreAuthorize("hasRole('STUDENT')")
     public AttemptView start(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id,
                              @RequestParam(required = false) Long studentId) {
-        courseAccess.requireCourse(service.get(id).summary().courseId());
+        courseAccess.requireCourse(service.requireExam(id).getCourseId());
         return service.startAttempt(id, ownStudentId(actor));
     }
 
@@ -264,8 +277,7 @@ public class ExamController {
     @PostMapping("/attempts/{attemptId}/grade")
     @PreAuthorize(GRADERS)
     public void manualGrade(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long attemptId, @Valid @RequestBody ManualGradeRequest req) {
-        Long courseId = service.courseIdForAttempt(attemptId);
-        if (courseId != null) learning.access(actor, courseId, true);
+        requireWrite(actor, service.courseIdForAttempt(attemptId));
         service.manualGrade(attemptId, req);
     }
 
@@ -278,18 +290,14 @@ public class ExamController {
     @GetMapping("/attempts/{attemptId}/answers")
     @PreAuthorize(GRADERS)
     public List<ReviewAnswer> answers(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long attemptId) {
-        Long courseId = service.courseIdForAttempt(attemptId);
-        if (courseId == null) throw new BadRequestException("المحاولة غير مرتبطة بكورس");
-        learning.access(actor, courseId, true);
+        requireWrite(actor, service.courseIdForAttempt(attemptId));
         return service.reviewAnswers(attemptId);
     }
 
     @GetMapping("/attempts/{attemptId}/integrity")
     @PreAuthorize(GRADERS)
     public IntegrityReport integrity(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long attemptId) {
-        Long courseId = service.courseIdForAttempt(attemptId);
-        if (courseId == null) throw new BadRequestException("المحاولة غير مرتبطة بكورس");
-        learning.access(actor, courseId, true);
+        requireWrite(actor, service.courseIdForAttempt(attemptId));
         return service.integrity(attemptId);
     }
 

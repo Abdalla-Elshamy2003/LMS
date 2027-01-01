@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Avatar, ProgressBar, Tag } from '../../components/ui'
 import DataTable from '../_shared/DataTable'
-import { ACADEMIC_STATUS } from '../../lib/format'
+import { ACADEMIC_STATUS, fmtRate } from '../../lib/format'
 import { ACADEMIC_TONE } from './dashboard.config'
-
-const pct = (n) => `${Math.round(n)}٪`
 
 function StudentLink({ student, color }) {
   return (
@@ -28,7 +26,7 @@ const RANKED_COLUMNS = [
     cell: (s) => (
       <span className="flex items-center justify-end gap-2">
         <span className="hidden w-16 sm:block"><ProgressBar value={s.overallPercent} label={`معدل ${s.name}`} /></span>
-        <b className="tabular text-ink-900">{pct(s.overallPercent)}</b>
+        <b className="tabular text-ink-900">{fmtRate(s.overallPercent)}</b>
       </span>
     ),
   },
@@ -36,7 +34,7 @@ const RANKED_COLUMNS = [
 
 const FOLLOW_UP_COLUMNS = [
   { key: 'name', header: 'الطالب', primary: true, cell: (s) => <StudentLink student={s} color="bg-ink-700" /> },
-  { key: 'rates', header: 'الحضور · المعدل', cell: (s) => <span className="tabular whitespace-nowrap text-xs text-ink-600">{pct(s.attendanceRate)} · {pct(s.overallPercent)}</span> },
+  { key: 'rates', header: 'الحضور · المعدل', cell: (s) => <span className="tabular whitespace-nowrap text-xs text-ink-600">{fmtRate(s.attendanceRate)} · {fmtRate(s.overallPercent)}</span> },
   {
     key: 'academicStatus', header: 'الحالة',
     cell: (s) => (ACADEMIC_STATUS[s.academicStatus] ? <Tag tone={ACADEMIC_TONE[s.academicStatus]}>{ACADEMIC_STATUS[s.academicStatus].label}</Tag> : '—'),

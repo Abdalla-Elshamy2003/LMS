@@ -4,7 +4,7 @@ import api from '../../lib/api'
 import { fmtDateTime } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
 import { EmptyState, ErrorState, Field, Section, SkeletonList, Tag } from '../../components/ui'
-import { Notice, PendingButton } from '../_shared'
+import { Notice, PendingButton, useConfirm } from '../_shared'
 import { NOTE_KINDS, dayLabel } from './labels'
 import { BLANK_NOTE, ROW_BTN } from './desk.config'
 
@@ -42,10 +42,12 @@ export default function StudentNotes({ studentId }) {
     { onSuccess: () => { setForm(BLANK_NOTE); notes.reload() } })
   const change = useAction((request) => request(), { onSuccess: notes.reload })
 
+  const [confirm, dialog] = useConfirm()
+
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const submit = (e) => { e.preventDefault(); add.run(form) }
   const setStatus = (n, status) => change.run(() => api.put(`/assistant/notes/${n.id}/status`, { status }))
-  const remove = (n) => window.confirm('حذف هذه الملاحظة؟') && change.run(() => api.delete(`/assistant/notes/${n.id}`))
+  const remove = (n) => confirm({ title: 'تمسح الملاحظة دي؟', text: n.body, label: 'امسح', onConfirm: () => change.run(() => api.delete(`/assistant/notes/${n.id}`)) })
   const list = notes.data
 
   return (
@@ -77,6 +79,7 @@ export default function StudentNotes({ studentId }) {
           {list.map((n) => <NoteRow key={n.id} note={n} pending={change.pending} onStatus={setStatus} onRemove={remove} />)}
         </ul>
       )}
+      {dialog}
     </Section>
   )
 }

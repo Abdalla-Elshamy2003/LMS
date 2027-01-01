@@ -4,9 +4,10 @@ import api from '../lib/api'
 import { fmtNum } from '../lib/format'
 import { useAction, useResource } from '../hooks/useResource'
 import { Tag } from '../components/ui'
-import { DataTable, Ltr, Notice } from '../features/_shared'
+import { DataTable, Notice } from '../features/_shared'
+import DeliveryLog from '../features/campaigns/DeliveryLog'
 import RuleModal from '../features/campaigns/RuleModal'
-import { TRIGGERS } from '../features/campaigns/rules.config'
+import { TRIGGERS, channelLabel, splitChannels } from '../features/campaigns/rules.config'
 import PageHero from '../components/shell/PageHero'
 
 const EMPTY = { title: 'لا توجد قواعد', hint: 'أضف قاعدة عشان التنبيه يتبعت لوحده لما شرطها يتحقق.' }
@@ -25,7 +26,7 @@ const COLUMNS = [
   { key: 'threshold', header: 'الحد', align: 'end', sortable: true, cell: (r) => (r.threshold != null ? fmtNum(r.threshold) : '—') },
   {
     key: 'channels', header: 'القنوات',
-    cell: (r) => <span className="flex flex-wrap gap-1">{r.channels.split(',').map((c) => <Tag key={c} tone="brand"><Ltr>{c}</Ltr></Tag>)}</span>,
+    cell: (r) => <span className="flex flex-wrap gap-1">{splitChannels(r.channels).map((c) => <Tag key={c} tone="brand">{channelLabel(c)}</Tag>)}</span>,
   },
   {
     key: 'notify', header: 'بيتبعت لـ',
@@ -58,6 +59,7 @@ export default function Rules() {
           { label: 'تعديل', icon: Pencil, onClick: () => setEditing(r) },
           { label: r.active ? 'إيقاف القاعدة' : 'تفعيل القاعدة', icon: Power, disabled: toggle.pending, onClick: () => toggle.run(r.id) },
         ]} />
+      <DeliveryLog />
       {editing && <RuleModal rule={editing.id ? editing : undefined} onClose={() => setEditing(null)} onSaved={saved} />}
     </>
   )

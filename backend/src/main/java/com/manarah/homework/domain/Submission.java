@@ -34,6 +34,10 @@ public class Submission extends BaseEntity {
     @Column(name = "submitted_at")
     private Instant submittedAt;
 
+    /** The moment that decides lateness: a revision the teacher asked for keeps the one of the work it revises. */
+    @Column(name = "counted_at")
+    private Instant countedAt;
+
     private Double score;
 
     @Column(columnDefinition = "TEXT")

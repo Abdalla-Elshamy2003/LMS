@@ -56,7 +56,7 @@ public class HttpSmsSender implements ExternalMessageSender {
     private final String authHeader;
     private final String extraParams;
     private final String defaultCountryCode;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder().requestFactory(ChannelHttp.withTimeouts()).build();
 
     public HttpSmsSender(
             @Value("${manarah.sms.enabled:false}") boolean enabled,
@@ -87,8 +87,13 @@ public class HttpSmsSender implements ExternalMessageSender {
     }
 
     @Override
+    public boolean isDeliverable() {
+        return enabled && !url.isEmpty();
+    }
+
+    @Override
     public boolean send(String recipient, String title, String body) {
-        if (!enabled || url.isEmpty()) {
+        if (!isDeliverable()) {
             log.info("[SMS STUB] outbound message skipped because the channel is not configured");
             return false;
         }
@@ -132,10 +137,10 @@ public class HttpSmsSender implements ExternalMessageSender {
                         .headers(this::applyAuth)
                         .retrieve().toBodilessEntity();
             }
-            log.info("[SMS] gateway accepted delivery for recipient ending in {}", maskedSuffix(to));
+            log.info("[SMS] gateway accepted delivery for recipient ending in {}", Mask.phone(to));
             return true;
         } catch (Exception e) {
-            log.error("[SMS] delivery failed for recipient ending in {}: {}", maskedSuffix(to), e.getClass().getSimpleName());
+            log.error("[SMS] delivery failed for recipient ending in {}: {}", Mask.phone(to), e.getClass().getSimpleName());
             return false;
         }
     }
@@ -159,9 +164,5 @@ public class HttpSmsSender implements ExternalMessageSender {
 
     private static String safe(String v) {
         return v == null ? "" : v;
-    }
-
-    private static String maskedSuffix(String raw) {
-        return raw == null || raw.length() < 4 ? "****" : "****" + raw.substring(raw.length() - 4);
     }
 }

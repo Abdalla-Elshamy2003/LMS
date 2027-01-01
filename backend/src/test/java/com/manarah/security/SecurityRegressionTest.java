@@ -136,7 +136,7 @@ class SecurityRegressionTest {
 
     @Test
     void bruteForceIsRateLimitedWithoutAccountEnumeration() throws Exception {
-        String body = "{\"email\":\"nobody-security-test@example.com\",\"password\":\"wrong-password-123\"}";
+        String body = "{\"email\":\"nobody-" + java.util.UUID.randomUUID() + "@example.com\",\"password\":\"wrong-password-123\"}";
         for (int i = 0; i < 8; i++) mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.message").value("بيانات الدخول غير صحيحة"));
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body))

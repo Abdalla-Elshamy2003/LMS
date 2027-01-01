@@ -21,7 +21,7 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * Cover images for courses and video lessons. Teachers and content staff upload; anyone can view,
+ * Cover images for courses and video lessons. Teachers, their assistants and content staff upload; anyone can view,
  * because the image appears on the public teacher page. Every upload is decoded and re-checked, so a
  * renamed script or a decompression bomb is rejected rather than stored.
  */
@@ -38,7 +38,7 @@ public class ImageController {
     }
 
     @PostMapping("/api/images")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER','TEACHER','CONTENT_MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER','TEACHER','ASSISTANT','CONTENT_MANAGER')")
     @Transactional
     public Map<String, Object> upload(@AuthenticationPrincipal UserPrincipal actor, @RequestParam MultipartFile file) throws Exception {
         String type = ImageFiles.validatedType(file);

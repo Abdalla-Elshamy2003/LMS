@@ -20,9 +20,9 @@ export default function ExamReview({ row, onBack }) {
   // The row was read before any grading here: the total is the sum of what each answer holds now.
   const score = answers ? Math.round(answers.reduce((sum, a) => sum + Number(a.awardedPoints || 0), 0) * 100) / 100 : row.score
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><button onClick={onBack} disabled={busy} className="btn-ghost"><ArrowRight size={16} /> العودة للنتائج</button><div className="text-end"><h3 className="font-extrabold">{row.studentName}</h3><p className="text-xs text-ink-500">{score} / {row.maxScore} · {pending ? `${pending} سؤال بانتظار تصحيحك` : 'كل الأسئلة مصحَّحة'}</p></div></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><button onClick={onBack} disabled={busy} className="btn-ghost"><ArrowRight size={16} /> العودة للنتائج</button><div className="text-end"><h3 className="font-extrabold">{row.studentName}</h3><p className="text-xs text-ink-500">{score} / {row.maxScore} · {pending ? `${pending} سؤال بانتظار تصحيحك — النتيجة هتوصل للطالب بعد آخر سؤال` : 'كل الأسئلة مصحَّحة'}</p></div></div>
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-    {!answers ? <PageLoader /> : answers.map((a, i) => {
+    {!answers ? (error ? <button onClick={() => { setError(''); load() }} className="btn-soft">إعادة المحاولة</button> : <PageLoader />) : answers.map((a, i) => {
       const v = draft[a.questionId] || { points: a.awardedPoints, feedback: a.feedback || '' }
       const change = patch => setDraft(d => ({ ...d, [a.questionId]: { ...v, ...patch } }))
       return <div key={a.questionId} className={`rounded-2xl border p-4 ${a.correct == null ? 'border-amber-300 bg-amber-50/30' : a.correct ? 'border-emerald-200' : 'border-rose-200'}`}>

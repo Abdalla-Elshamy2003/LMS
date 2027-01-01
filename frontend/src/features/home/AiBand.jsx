@@ -14,7 +14,7 @@ export default function AiBand() {
           </SectionHead>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
             <Link to="/features" className="btn btn-lg bg-white text-brand-800 hover:bg-brand-50">شوف كل المميزات <ArrowLeft size={18} aria-hidden="true" /></Link>
-            <p className="marker-note -rotate-2 text-xl text-sun-300">مدعوم بـ <bdi dir="ltr">Gemini</bdi></p>
+            <p className="marker-note -rotate-2 text-xl text-sun-300">المستر دايماً صاحب القرار</p>
           </div>
         </div>
         <ul className="divide-y divide-white/25 border-y border-white/25">

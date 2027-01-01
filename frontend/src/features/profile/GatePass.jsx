@@ -27,6 +27,7 @@ const HISTORY_COLUMNS = [
 export default function GatePass() {
   const [pass, setPass] = useState(null)
   const [history, setHistory] = useState([])
+  const [historyError, setHistoryError] = useState('')
   const [qr, setQr] = useState('')
   const [error, setError] = useState('')
 
@@ -37,8 +38,10 @@ export default function GatePass() {
         if (!live) return
         setPass(data)
         setQr(await qrDataUrl(studentVerifyUrl(data.token), { width: 260 }))
-        const log = await api.get(`/gate/students/${data.studentId}/log`)
-        if (live) setHistory(log.data)
+        // The pass is what the student came for: a failed history is said under it, never instead of it.
+        api.get(`/gate/students/${data.studentId}/log`)
+          .then((log) => live && setHistory(log.data))
+          .catch((e) => live && setHistoryError(apiErrorMessage(e, 'سجل الحركات ما اتحملش')))
       })
       .catch((e) => live && setError(apiErrorMessage(e, 'تعذّر تجهيز كارت الدخول')))
     return () => { live = false }
@@ -75,7 +78,7 @@ export default function GatePass() {
         </div>
       </section>
       <h2 className="section-title pt-2">آخر حركات الدخول والخروج</h2>
-      <DataTable caption="آخر حركات الدخول والخروج" columns={HISTORY_COLUMNS} rows={history.slice(0, 6)} topic="attendance"
+      <DataTable caption="آخر حركات الدخول والخروج" columns={HISTORY_COLUMNS} rows={history.slice(0, 6)} error={historyError} topic="attendance"
         empty={{ title: 'لسه مفيش حركات مسجّلة.' }} dense maxHeight={null} />
     </div>
   )

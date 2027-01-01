@@ -4,6 +4,7 @@ import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { Field, Modal } from '../../components/ui'
 import { PendingButton } from '../_shared'
+import { checkInText } from './sessionForm'
 
 /**
  * Two ways in: scan the teacher's real QR with a phone camera (opens /checkin/:token directly),
@@ -35,8 +36,8 @@ export default function CheckInModal({ session, onClose }) {
       {result ? (
         <div className="flex flex-col items-center py-4 text-center" role="status">
           <CheckCircle2 size={56} aria-hidden="true" className="text-emerald-600" />
-          <h3 className="mt-3 font-display text-lg font-extrabold text-ink-900">تم تسجيل حضورك بنجاح</h3>
-          <p className="mt-1 text-sm text-ink-600">{result.status === 'LATE' ? `تم تسجيلك متأخراً (${result.lateMinutes} دقيقة)` : 'تم تسجيلك حاضراً'}</p>
+          <h3 className="mt-3 font-display text-lg font-extrabold text-ink-900">{result.already ? 'حضورك متسجل قبل كده' : 'تم تسجيل حضورك بنجاح'}</h3>
+          <p className="mt-1 text-sm text-ink-600">{checkInText(result)}</p>
         </div>
       ) : (
         <form id="check-in-form" onSubmit={submit} noValidate className="space-y-4">

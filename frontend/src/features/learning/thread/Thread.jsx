@@ -15,12 +15,12 @@ export function MessageBubble({ mine, author, at, children }) {
 }
 
 /** Reply field + send. Enter sends, Shift+Enter makes a new line. */
-export function ReplyBox({ value, onChange, onSend, pending, showLabel = false }) {
+export function ReplyBox({ value, onChange, onSend, pending, maxLength, showLabel = false }) {
   const submit = (e) => { e.preventDefault(); onSend() }
   const onKeyDown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend() } }
   return (
     <form onSubmit={submit} className="flex items-end gap-2">
-      <textarea aria-label="اكتب ردك" value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown}
+      <textarea aria-label="اكتب ردك" value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} maxLength={maxLength}
         className="input min-h-[48px] flex-1 resize-none" rows={2} placeholder="اكتب ردك هنا..." />
       <button type="submit" disabled={pending || !value.trim()} aria-label="إرسال الرد" className="btn-primary h-12 px-4">
         {pending ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : <Send size={17} aria-hidden="true" />}

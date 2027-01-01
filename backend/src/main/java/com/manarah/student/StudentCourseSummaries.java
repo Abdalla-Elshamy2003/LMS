@@ -18,7 +18,8 @@ public class StudentCourseSummaries {
     /** A trial enrollment is a paid course the student picked but has not paid for yet; it still counts as "chosen". */
     private static final Set<String> CURRENT = Set.of("ACTIVE", "TRIAL");
 
-    public record Line(String title, String year, String schedule) {}
+    /** {@code unpaid}: picked, still waiting for its payment. */
+    public record Line(String title, String year, String schedule, boolean unpaid) {}
 
     private final EnrollmentRepository enrollments;
     private final CourseRepository courses;
@@ -31,9 +32,8 @@ public class StudentCourseSummaries {
     public List<Line> forStudent(Long tenantId, Long studentId) {
         return enrollments.findByTenantIdAndStudentId(tenantId, studentId).stream()
                 .filter(e -> CURRENT.contains(e.getStatus()))
-                .map(e -> courses.findByTenantIdAndId(tenantId, e.getCourseId()).orElse(null))
-                .filter(java.util.Objects::nonNull)
-                .map(c -> new Line(c.getTitle(), blankToNull(c.getGrade()), blankToNull(c.getSchedule())))
+                .flatMap(e -> courses.findByTenantIdAndId(tenantId, e.getCourseId())
+                        .map(c -> new Line(c.getTitle(), blankToNull(c.getGrade()), blankToNull(c.getSchedule()), "TRIAL".equals(e.getStatus()))).stream())
                 .toList();
     }
 

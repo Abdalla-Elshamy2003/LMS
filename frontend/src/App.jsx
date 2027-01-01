@@ -1,8 +1,11 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './lib/auth'
 import { PageLoader } from './components/ui'
+import { loginPath } from './lib/returnTo'
 import Layout from './components/Layout'
+import ConnectionNotice from './components/ConnectionNotice'
+import PageGate from './features/navigation/PageGate'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import ForgotPassword from './pages/ForgotPassword'
@@ -59,6 +62,7 @@ const PaymentReturn = lazy(() => import('./pages/PaymentReturn'))
 const GateLog = lazy(() => import('./pages/GateLog'))
 const CardScanner = lazy(() => import('./pages/CardScanner'))
 const CardPrint = lazy(() => import('./pages/CardPrint'))
+const Places = lazy(() => import('./pages/Places'))
 const Reports = lazy(() => import('./pages/Reports'))
 const SubscriptionPlansPage = lazy(() => import('./pages/SubscriptionPlansPage'))
 const AssistantDesk = lazy(() => import('./pages/AssistantDesk'))
@@ -85,12 +89,15 @@ const CenterSettings = lazy(() => import('./features/center/CenterSettings'))
 const CentersAdmin = lazy(() => import('./features/center/CentersAdmin'))
 const AdminsAdmin = lazy(() => import('./features/center/AdminsAdmin'))
 
+const PageMissing = lazy(() => import('./features/navigation/PageMissing'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
 function Protected({ children }) {
-  const { user, loading } = useAuth()
+  const { user, loading, unreachable, retry } = useAuth()
+  const location = useLocation()
+  if (!user && unreachable) return <ConnectionNotice onRetry={retry} pending={loading} />
   if (loading) return <div className="min-h-screen grid place-items-center"><PageLoader /></div>
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to={loginPath(location)} replace />
   return children
 }
 
@@ -137,65 +144,69 @@ export default function App() {
       {/* A center student's card: public like the one above; a signed-in center that opens it records attendance. */}
       <Route path="/c/:token" element={standalone(<CenterPass />)} />
       <Route path="/app" element={<Protected><Layout /></Protected>}>
-        <Route index element={<Dashboard />} />
-        <Route path="students" element={<Students />} />
-        <Route path="students/:id" element={<StudentProfile />} />
-        <Route path="profile" element={<AccountProfile />} />
-        <Route path="academic-profile" element={<StudentProfile />} />
-        <Route path="family" element={<Dashboard />} />
-        <Route path="family/finance" element={<FamilyFinance />} />
-        <Route path="courses" element={<Courses />} />
-        <Route path="payment/return" element={<PaymentReturn />} />
-        <Route path="learning" element={<LearningHub />} />
-        <Route path="schedule" element={<Schedule />} />
-        <Route path="courses/:id" element={<CourseDetail />} />
-        <Route path="attendance" element={<Attendance />} />
-        <Route path="gate-log" element={<GateLog />} />
-        <Route path="card-scanner" element={<CardScanner />} />
-        <Route path="cards" element={<CardPrint />} />
-        <Route path="reports" element={<Reports />} />
-        <Route path="subscriptions" element={<SubscriptionPlansPage />} />
-        <Route path="exams" element={<Exams />} />
-        <Route path="homework" element={<Homework />} />
-        <Route path="payments" element={<Payments />} />
-        <Route path="staff" element={<Staff />} />
-        <Route path="leads" element={<Leads />} />
-        <Route path="certificates" element={<Certificates />} />
-        <Route path="leaderboard" element={<Leaderboard />} />
-        <Route path="notifications" element={<Notifications />} />
-        <Route path="support" element={<SupportCenter />} />
-        <Route path="community" element={<Community />} />
-        <Route path="campaigns" element={<Campaigns />} />
-        <Route path="academy" element={<AcademySettings />} />
-        <Route path="bundles" element={<Bundles />} />
-        <Route path="control" element={<ControlCenter />} />
-        {/* One teacher on one page: "new" makes the teacher with their courses, an id edits them. */}
-        <Route path="control/teachers/:academyId" element={<TeacherStudio />} />
-        <Route path="blocks" element={<BlocksPage />} />
-        <Route path="my-package" element={<MyPackage />} />
-        {/* A student's invoices; the payment gateway sends them back to an invoice's own page. */}
-        <Route path="my-payments" element={<MyPayments />} />
-        <Route path="my-payments/:id" element={<InvoicePage />} />
-        {/* «اشتراكي»: the platform rental of a TEACHER or CENTER_ADMIN (the page notices other roles itself). */}
-        <Route path="my-subscription" element={<MySubscription />} />
-        {/* Renewing it (design 15): the summary, InstaPay steps and the receipt form, opened from «اشتراكي». */}
-        <Route path="my-subscription/renew" element={<MySubscriptionRenew />} />
-        {/* «التسويات والأرباح»: the 30/70 sales share of a TEACHER or CENTER_ADMIN (the page notices other roles itself). */}
-        <Route path="settlements" element={<Settlements />} />
-        <Route path="assistant" element={<AssistantDesk />} />
-        <Route path="assistants" element={<Assistants />} />
-        <Route path="rules" element={<Rules />} />
-        <Route path="audit" element={<Audit />} />
-        <Route path="centers" element={<CentersAdmin />} />
-        <Route path="admins" element={<AdminsAdmin />} />
-        <Route path="center/scan" element={<CenterScan />} />
-        <Route path="center/attendance" element={<CenterAttendance />} />
-        <Route path="center/teachers" element={<CenterTeachers />} />
-        <Route path="center/students" element={<CenterStudents />} />
-        <Route path="center/cards" element={<CenterCards />} />
-        <Route path="center/accounts" element={<CenterAccounts />} />
-        <Route path="center/books" element={<CenterBooks />} />
-        <Route path="center/settings" element={<CenterSettings />} />
+        <Route element={<PageGate />}>
+          <Route index element={<Dashboard />} />
+          <Route path="students" element={<Students />} />
+          <Route path="students/:id" element={<StudentProfile />} />
+          <Route path="profile" element={<AccountProfile />} />
+          <Route path="academic-profile" element={<StudentProfile />} />
+          <Route path="family" element={<Dashboard />} />
+          <Route path="family/finance" element={<FamilyFinance />} />
+          <Route path="courses" element={<Courses />} />
+          <Route path="payment/return" element={<PaymentReturn />} />
+          <Route path="learning" element={<LearningHub />} />
+          <Route path="schedule" element={<Schedule />} />
+          <Route path="courses/:id" element={<CourseDetail />} />
+          <Route path="attendance" element={<Attendance />} />
+          <Route path="gate-log" element={<GateLog />} />
+          <Route path="card-scanner" element={<CardScanner />} />
+          <Route path="cards" element={<CardPrint />} />
+          <Route path="places" element={<Places />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="subscriptions" element={<SubscriptionPlansPage />} />
+          <Route path="exams" element={<Exams />} />
+          <Route path="homework" element={<Homework />} />
+          <Route path="payments" element={<Payments />} />
+          <Route path="staff" element={<Staff />} />
+          <Route path="leads" element={<Leads />} />
+          <Route path="certificates" element={<Certificates />} />
+          <Route path="leaderboard" element={<Leaderboard />} />
+          <Route path="notifications" element={<Notifications />} />
+          <Route path="support" element={<SupportCenter />} />
+          <Route path="community" element={<Community />} />
+          <Route path="campaigns" element={<Campaigns />} />
+          <Route path="academy" element={<AcademySettings />} />
+          <Route path="bundles" element={<Bundles />} />
+          <Route path="control" element={<ControlCenter />} />
+          {/* One teacher on one page: "new" makes the teacher with their courses, an id edits them. */}
+          <Route path="control/teachers/:academyId" element={<TeacherStudio />} />
+          <Route path="blocks" element={<BlocksPage />} />
+          <Route path="my-package" element={<MyPackage />} />
+          {/* A student's invoices; the payment gateway sends them back to an invoice's own page. */}
+          <Route path="my-payments" element={<MyPayments />} />
+          <Route path="my-payments/:id" element={<InvoicePage />} />
+          {/* «اشتراكي»: the platform rental of a TEACHER or CENTER_ADMIN (the page notices other roles itself). */}
+          <Route path="my-subscription" element={<MySubscription />} />
+          {/* Renewing it (design 15): the summary, InstaPay steps and the receipt form, opened from «اشتراكي». */}
+          <Route path="my-subscription/renew" element={<MySubscriptionRenew />} />
+          {/* «التسويات والأرباح»: the 30/70 sales share of a TEACHER or CENTER_ADMIN (the page notices other roles itself). */}
+          <Route path="settlements" element={<Settlements />} />
+          <Route path="assistant" element={<AssistantDesk />} />
+          <Route path="assistants" element={<Assistants />} />
+          <Route path="rules" element={<Rules />} />
+          <Route path="audit" element={<Audit />} />
+          <Route path="centers" element={<CentersAdmin />} />
+          <Route path="admins" element={<AdminsAdmin />} />
+          <Route path="center/scan" element={<CenterScan />} />
+          <Route path="center/attendance" element={<CenterAttendance />} />
+          <Route path="center/teachers" element={<CenterTeachers />} />
+          <Route path="center/students" element={<CenterStudents />} />
+          <Route path="center/cards" element={<CenterCards />} />
+          <Route path="center/accounts" element={<CenterAccounts />} />
+          <Route path="center/books" element={<CenterBooks />} />
+          <Route path="center/settings" element={<CenterSettings />} />
+          <Route path="*" element={<PageMissing />} />
+        </Route>
       </Route>
       <Route path="*" element={standalone(<NotFound />)} />
     </Routes>

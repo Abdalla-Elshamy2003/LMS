@@ -29,6 +29,7 @@ public class ExamService {
     private static final Set<String> RESULT_POLICIES = Set.of("NEVER", "AFTER_SUBMIT", "AFTER_CLOSE");
     private static final Set<String> EVENT_TYPES = Set.of("TAB_HIDDEN", "TAB_VISIBLE", "FULLSCREEN_EXIT", "FULLSCREEN_ENTER",
             "COPY_BLOCKED", "PASTE_BLOCKED", "RESUME", "WINDOW_BLUR");
+    private static final Set<String> VISIBLE_TO_STUDENTS = Set.of("PUBLISHED", "CLOSED");
     private static final int MAX_EVENTS = 300;
 
     private final QuestionRepository questions;
@@ -43,6 +44,9 @@ public class ExamService {
     private final org.springframework.context.ApplicationEventPublisher events;
     private final AiQuestionGenerator aiQuestionGenerator;
     private final com.manarah.academy.TeacherAcademyRepository academies;
+    private final com.manarah.course.repo.LessonCheckpointRepository checkpoints;
+    private final com.manarah.gradebook.repo.GradeItemRepository gradeItems;
+    private final com.manarah.common.storage.UploadOwnership uploadOwnership;
     /** Field-injected (lazily) so the exam service does not pull the notification graph into its constructor. */
     @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
     private com.manarah.notification.NotificationService notifications;
@@ -54,7 +58,13 @@ public class ExamService {
                        com.manarah.enrollment.repo.EnrollmentRepository enrollments,
                        org.springframework.context.ApplicationEventPublisher events,
                        AiQuestionGenerator aiQuestionGenerator,
-                       com.manarah.academy.TeacherAcademyRepository academies) {
+                       com.manarah.academy.TeacherAcademyRepository academies,
+                       com.manarah.course.repo.LessonCheckpointRepository checkpoints,
+                       com.manarah.gradebook.repo.GradeItemRepository gradeItems,
+                       com.manarah.common.storage.UploadOwnership uploadOwnership) {
+        this.checkpoints = checkpoints;
+        this.gradeItems = gradeItems;
+        this.uploadOwnership = uploadOwnership;
         this.academies = academies;
         this.questions = questions;
         this.options = options;
@@ -76,21 +86,38 @@ public class ExamService {
         Long tenantId = TenantContext.require();
         Set<Long> courseIds = enrollments.findByTenantIdAndStudentId(tenantId, studentId).stream()
                 .filter(e -> Set.of("ACTIVE", "COMPLETED").contains(e.getStatus())).map(e -> e.getCourseId()).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-        List<StudentExamRow> rows = new ArrayList<>();
-        for (Long courseId : courseIds) {
-            String courseTitle = courses.findByTenantIdAndId(tenantId, courseId).map(c -> c.getTitle()).orElse("—");
-            for (Exam e : exams.findByTenantIdAndCourseId(tenantId, courseId)) {
-                if (!"PUBLISHED".equals(e.getStatus()) && !"CLOSED".equals(e.getStatus())) continue;
-                StudentExam attempt = studentExams.findByTenantIdAndExamIdAndStudentId(tenantId, e.getId(), studentId).orElse(null);
-                boolean done = attempt != null && ("SUBMITTED".equals(attempt.getStatus()) || "GRADED".equals(attempt.getStatus()));
-                Double score = done ? attempt.getScore() : null;
-                Double maxScore = done ? attempt.getMaxScore() : null;
-                Double percent = (done && maxScore != null && maxScore > 0) ? round1(score / maxScore * 100) : null;
-                rows.add(new StudentExamRow(e.getId(), e.getTitle(), courseTitle,
-                        attempt == null ? "NOT_STARTED" : attempt.getStatus(), score, maxScore, percent));
-            }
-        }
-        return rows;
+        Map<Long, StudentExam> attempts = attemptsOf(tenantId, studentId);
+        Map<Long, String> titles = courseTitles(tenantId, courseIds);
+        return exams.findByTenantIdAndCourseIdIn(tenantId, courseIds).stream()
+                .filter(e -> VISIBLE_TO_STUDENTS.contains(e.getStatus()))
+                .map(e -> {
+                    StudentExam a = attempts.get(e.getId());
+                    boolean marked = isMarked(a);
+                    return new StudentExamRow(e.getId(), e.getTitle(), titles.getOrDefault(e.getCourseId(), "—"),
+                            a == null ? "NOT_STARTED" : a.getStatus(), marked ? a.getScore() : null,
+                            marked ? a.getMaxScore() : null, marked ? percent(a) : null);
+                }).toList();
+    }
+
+    private Map<Long, StudentExam> attemptsOf(Long tenantId, Long studentId) {
+        Map<Long, StudentExam> byExam = new HashMap<>();
+        for (StudentExam a : studentExams.findByTenantIdAndStudentId(tenantId, studentId)) byExam.put(a.getExamId(), a);
+        return byExam;
+    }
+
+    private Map<Long, String> courseTitles(Long tenantId, Collection<Long> courseIds) {
+        Map<Long, String> titles = new HashMap<>();
+        for (Course c : courses.findAllById(courseIds)) if (tenantId.equals(c.getTenantId())) titles.put(c.getId(), c.getTitle());
+        return titles;
+    }
+
+    /** Every question has its mark. Until then the score is a partial sum that nobody outside the staff should read. */
+    private static boolean isMarked(StudentExam a) {
+        return a != null && "GRADED".equals(a.getStatus());
+    }
+
+    private static double percent(StudentExam a) {
+        return a.getMaxScore() > 0 ? round1(a.getScore() / a.getMaxScore() * 100) : 0;
     }
 
     /** Drafts (not yet saved) via AI — the caller reviews/edits then saves each via createQuestion. */
@@ -113,11 +140,15 @@ public class ExamService {
         List<Double> percents = new ArrayList<>();
         long submitted = 0, pendingManual = 0, flagged = 0;
         int[] distribution = new int[5];
+        Map<Long, String> names = new HashMap<>();
+        students.findAllById(attempts.stream().map(StudentExam::getStudentId).toList()).forEach(st -> names.put(st.getId(), st.getFullName()));
         for (StudentExam se : attempts) {
-            String name = students.findByTenantIdAndId(tenantId, se.getStudentId()).map(s -> s.getFullName()).orElse("طالب");
-            double pct = se.getMaxScore() > 0 ? round1(se.getScore() / se.getMaxScore() * 100) : 0;
+            String name = names.getOrDefault(se.getStudentId(), "طالب");
+            double pct = percent(se);
             boolean done = "SUBMITTED".equals(se.getStatus()) || "GRADED".equals(se.getStatus());
-            if (done) { submitted++; percents.add(pct); distribution[Math.min(4, (int) Math.floor(pct / 20))]++; }
+            if (done) submitted++;
+            // An unmarked essay counts zero so far; it would drag the averages down until the teacher gets to it.
+            if (isMarked(se)) { percents.add(pct); distribution[Math.min(4, (int) Math.floor(pct / 20))]++; }
             if (se.isNeedsManualGrade()) pendingManual++;
             int eventCount = integrityEvents(se).size();
             if (se.getTabSwitches() >= 3 || se.getFullscreenExits() >= 2) flagged++;
@@ -153,8 +184,10 @@ public class ExamService {
                 byQuestion.computeIfAbsent(a.getQuestionId(), k -> new ArrayList<>()).add(a);
         Map<Long, Double> points = pointsMap(exam);
         List<QuestionStat> stats = new ArrayList<>();
-        for (ExamQuestion eq : examQuestions.findByTenantIdAndExamIdOrderByPosition(tenantId, exam.getId())) {
-            Question q = questions.findByTenantIdAndId(tenantId, eq.getQuestionId()).orElse(null);
+        List<ExamQuestion> examItems = examQuestions.findByTenantIdAndExamIdOrderByPosition(tenantId, exam.getId());
+        Map<Long, Question> byId = questionsById(tenantId, examItems.stream().map(ExamQuestion::getQuestionId).toList());
+        for (ExamQuestion eq : examItems) {
+            Question q = byId.get(eq.getQuestionId());
             if (q == null) continue;
             List<StudentAnswer> answers = byQuestion.getOrDefault(q.getId(), List.of());
             long answered = answers.stream().filter(a -> (a.getAnswerText() != null && !a.getAnswerText().isBlank())
@@ -175,7 +208,7 @@ public class ExamService {
             throw new BadRequestException("نوع السؤال أو الصعوبة غير صالح");
         if (req.stem() == null || req.stem().isBlank() || req.stem().length() > 10000) throw new BadRequestException("اكتب نص السؤال (حتى 10000 حرف)");
         if (req.points() != null && (!Double.isFinite(req.points()) || req.points() <= 0 || req.points() > 10000)) throw new BadRequestException("درجة السؤال يجب أن تكون موجبة وحتى 10000");
-        if (needsOptions(req.type())) {
+        if (AnswerGrader.usesOptions(req.type())) {
             if (req.options() == null || req.options().size() < 2 || req.options().size() > 20 || req.options().stream().anyMatch(o -> o == null || o.text() == null || o.text().isBlank())) throw new BadRequestException("أضف اختيارين صالحين على الأقل");
             long correct = req.options().stream().filter(OptionInput::correct).count();
             if (correct == 0) throw new BadRequestException("حدّد الإجابة الصحيحة للسؤال");
@@ -198,13 +231,19 @@ public class ExamService {
     public QuestionView createQuestion(UserPrincipal actor, CreateQuestionRequest req) {
         Long tenantId = TenantContext.require();
         validateQuestion(req);
+        requireImage(actor, req.imageKey(), null);
         Question q = new Question();
         q.setTenantId(tenantId);
         apply(q, req);
         q.setCreatedBy(actor.getId());
         questions.save(q);
         saveOptions(tenantId, q, req);
-        return toQuestionView(q, true);
+        return toQuestionView(actor, q);
+    }
+
+    private void requireImage(UserPrincipal actor, String key, String existingKey) {
+        requireFileKey(key, actor.getTenantId(), "exams");
+        uploadOwnership.requireOwned(actor, key, existingKey);
     }
 
     private void apply(Question q, CreateQuestionRequest req) {
@@ -215,7 +254,7 @@ public class ExamService {
         q.setType(req.type());
         q.setStem(req.stem().trim());
         q.setPoints(req.points() != null ? req.points() : 1);
-        q.setCorrectAnswer(needsOptions(req.type()) || "ESSAY".equals(req.type()) ? null : req.correctAnswer().trim());
+        q.setCorrectAnswer(AnswerGrader.usesOptions(req.type()) || "ESSAY".equals(req.type()) ? null : req.correctAnswer().trim());
         q.setLearningObjective(nn(req.learningObjective()));
         q.setTags(nn(req.tags()));
         q.setExplanation(nn(req.explanation()));
@@ -223,7 +262,7 @@ public class ExamService {
     }
 
     private void saveOptions(Long tenantId, Question q, CreateQuestionRequest req) {
-        if (!needsOptions(req.type()) || req.options() == null) return;
+        if (!AnswerGrader.usesOptions(req.type()) || req.options() == null) return;
         int pos = 0;
         for (OptionInput oi : req.options()) {
             QuestionOption o = new QuestionOption();
@@ -239,10 +278,12 @@ public class ExamService {
     /** Editing is blocked once any exam containing this question has student attempts: changing the key
      *  after students answered would silently rewrite their results. */
     @Transactional
-    public QuestionView updateQuestion(Long id, CreateQuestionRequest req) {
+    public QuestionView updateQuestion(UserPrincipal actor, Long id, CreateQuestionRequest req) {
         Long tenantId = TenantContext.require();
         Question q = questions.findByTenantIdAndId(tenantId, id).orElseThrow(() -> NotFoundException.of("السؤال", id));
+        requireEditable(actor, q);
         validateQuestion(req);
+        requireImage(actor, req.imageKey(), q.getImageKey());
         for (ExamQuestion eq : examQuestions.findByTenantIdAndQuestionId(tenantId, id))
             if (studentExams.countByTenantIdAndExamId(tenantId, eq.getExamId()) > 0)
                 throw new BadRequestException("لا يمكن تعديل سؤال أجاب عنه طلاب بالفعل؛ أنشئ نسخة جديدة منه");
@@ -252,15 +293,18 @@ public class ExamService {
         saveOptions(tenantId, q, req);
         // Keep exam totals in sync when the base points changed and no override exists.
         for (ExamQuestion eq : examQuestions.findByTenantIdAndQuestionId(tenantId, id)) recomputeTotal(tenantId, eq.getExamId());
-        return toQuestionView(q, true);
+        return toQuestionView(actor, q);
     }
 
     @Transactional
-    public void deleteQuestion(Long id) {
+    public void deleteQuestion(UserPrincipal actor, Long id) {
         Long tenantId = TenantContext.require();
         Question q = questions.findByTenantIdAndId(tenantId, id).orElseThrow(() -> NotFoundException.of("السؤال", id));
+        requireEditable(actor, q);
         if (!examQuestions.findByTenantIdAndQuestionId(tenantId, id).isEmpty())
             throw new BadRequestException("السؤال مستخدم في امتحان؛ أزله من الامتحان أولاً");
+        if (!checkpoints.findByTenantIdAndQuestionId(tenantId, id).isEmpty())
+            throw new BadRequestException("السؤال مستخدم جوه درس — شيله من أسئلة الدرس الأول");
         options.deleteByQuestionId(id);
         questions.delete(q);
     }
@@ -268,13 +312,30 @@ public class ExamService {
     public PageResponse<QuestionView> searchQuestions(UserPrincipal actor, String subject, String difficulty, String type,
                                                       String q, boolean mine, int page, int size) {
         Long tenantId = TenantContext.require();
-        // Inside a teacher's own academy the whole bank is theirs, so only school tenants are scoped.
-        boolean teacher = actor != null && actor.getRole() == Role.TEACHER && academies.findByTenantId(tenantId).isEmpty();
+        boolean teacher = sharesBank(actor);
         Long ownerId = mine && actor != null ? actor.getId() : null;
         var p = questions.search(tenantId, nn(subject), nn(difficulty), nn(type), nn(q), ownerId,
                 teacher ? 1 : 0, teacher ? actor.getId() : -1L, teacher ? mySubjects(tenantId, actor.getId()) : NO_SUBJECTS,
                 PageRequest.of(page, Math.max(1, Math.min(200, size))));
-        return PageResponse.of(p, question -> toQuestionView(question, true));
+        List<QuestionView> views = toQuestionViews(tenantId, p.getContent(), q1 -> !teacher || actor.getId().equals(q1.getCreatedBy()));
+        return PageResponse.of(new org.springframework.data.domain.PageImpl<>(views, p.getPageable(), p.getTotalElements()), v -> v);
+    }
+
+    /** In a school several teachers write into one bank. Inside a teacher's own academy the whole bank is theirs. */
+    private boolean sharesBank(UserPrincipal actor) {
+        return actor.getRole() == Role.TEACHER && academies.findByTenantId(actor.getTenantId()).isEmpty();
+    }
+
+    /** What a teacher may open or put in an exam is exactly what the bank search shows them. */
+    private void requireReadable(UserPrincipal actor, Question q) {
+        if (sharesBank(actor) && !actor.getId().equals(q.getCreatedBy())
+                && !mySubjects(actor.getTenantId(), actor.getId()).contains(q.getSubject()))
+            throw new ForbiddenException("السؤال ده بتاع مدرس تاني");
+    }
+
+    private void requireEditable(UserPrincipal actor, Question q) {
+        if (sharesBank(actor) && !actor.getId().equals(q.getCreatedBy()))
+            throw new ForbiddenException("السؤال ده كتبه مدرس تاني، فتقدر تستخدمه بس مش تغيّره — اعمل سؤال جديد بصيغتك");
     }
 
     /** Placeholder so the {@code IN} clause is never handed an empty list; it matches no real subject (and, unlike NUL, PostgreSQL accepts it). */
@@ -290,29 +351,28 @@ public class ExamService {
         return subjects.isEmpty() ? NO_SUBJECTS : subjects;
     }
 
-    public QuestionView getQuestion(Long id) {
-        Long tenantId = TenantContext.require();
-        return toQuestionView(questions.findByTenantIdAndId(tenantId, id).orElseThrow(() -> NotFoundException.of("السؤال", id)), true);
+    public QuestionView getQuestion(UserPrincipal actor, Long id) {
+        Question q = questions.findByTenantIdAndId(TenantContext.require(), id).orElseThrow(() -> NotFoundException.of("السؤال", id));
+        requireReadable(actor, q);
+        return toQuestionView(actor, q);
     }
 
     // ================= Exam authoring =================
 
     public List<ExamSummary> list() {
         Long tenantId = TenantContext.require();
-        return exams.findByTenantId(tenantId).stream().map(this::toExamSummary).toList();
+        return toExamSummaries(tenantId, exams.findByTenantId(tenantId));
     }
 
     public ExamDetail get(Long examId) {
         Long tenantId = TenantContext.require();
         Exam exam = exams.findByTenantIdAndId(tenantId, examId).orElseThrow(() -> NotFoundException.of("الامتحان", examId));
-        List<QuestionView> qs = new ArrayList<>();
+        List<ExamQuestion> items = examQuestions.findByTenantIdAndExamIdOrderByPosition(tenantId, examId);
+        Map<Long, Question> byId = questionsById(tenantId, items.stream().map(ExamQuestion::getQuestionId).toList());
+        items = items.stream().filter(eq -> byId.containsKey(eq.getQuestionId())).toList();
+        List<QuestionView> qs = toQuestionViews(tenantId, items.stream().map(eq -> byId.get(eq.getQuestionId())).toList(), q -> false);
         List<Double> overrides = new ArrayList<>();
-        for (ExamQuestion eq : examQuestions.findByTenantIdAndExamIdOrderByPosition(tenantId, examId)) {
-            Question q = questions.findByTenantIdAndId(tenantId, eq.getQuestionId()).orElse(null);
-            if (q == null) continue;
-            qs.add(toQuestionView(q, true));
-            overrides.add(eq.getPointsOverride());
-        }
+        for (ExamQuestion eq : items) overrides.add(eq.getPointsOverride());
         return new ExamDetail(toExamSummary(exam), exam.getDescription(), exam.isShuffleQuestions(), exam.isShuffleOptions(),
                 exam.isFullscreen(), exam.isDisableCopy(), exam.isDetectTabSwitch(), exam.getStartAt(), exam.getEndAt(), qs,
                 exam.getShowResults(), exam.isShowCorrectAnswers(), overrides);
@@ -321,9 +381,9 @@ public class ExamService {
     @Transactional
     public ExamDetail create(UserPrincipal actor, CreateExamRequest req) {
         Long tenantId = TenantContext.require();
-        if (req.courseId() != null) courses.findByTenantIdAndId(tenantId, req.courseId())
-                .orElseThrow(() -> NotFoundException.of("الكورس", req.courseId()));
+        requireCourse(tenantId, req.courseId());
         requireFileKey(req.pdfKey(), tenantId, "exams");
+        uploadOwnership.requireOwned(actor, req.pdfKey(), null);
         if (req.title() == null || req.title().isBlank() || req.title().length() > 200) throw new BadRequestException("اكتب عنواناً للامتحان (حتى 200 حرف)");
         if (req.durationMinutes() != null && (req.durationMinutes() < 1 || req.durationMinutes() > 600)) throw new BadRequestException("مدة الامتحان من دقيقة إلى 600 دقيقة");
         if (req.passPercent() != null && (!Double.isFinite(req.passPercent()) || req.passPercent() < 0 || req.passPercent() > 100)) throw new BadRequestException("نسبة النجاح من صفر إلى 100");
@@ -351,10 +411,17 @@ public class ExamService {
         return get(e.getId());
     }
 
+    /** An exam belongs to a course: without one nobody but the admins could open it, and no student would ever see it. */
+    private void requireCourse(Long tenantId, Long courseId) {
+        if (courseId == null) throw new BadRequestException("اختر الكورس اللي الامتحان تبعه");
+        courses.findByTenantIdAndId(tenantId, courseId).filter(c -> !Course.DELETED.equals(c.getStatus()))
+                .orElseThrow(() -> NotFoundException.of("الكورس", courseId));
+    }
+
     /** Settings that only affect *future* visibility (schedule end, review policy, title) may change at any
      *  time; anything that changes what a student sees while answering is frozen once attempts exist. */
     @Transactional
-    public ExamDetail update(Long examId, UpdateExamRequest req) {
+    public ExamDetail update(UserPrincipal actor, Long examId, UpdateExamRequest req) {
         Long tenantId = TenantContext.require();
         Exam e = exams.findByTenantIdAndId(tenantId, examId).orElseThrow(() -> NotFoundException.of("الامتحان", examId));
         boolean hasAttempts = studentExams.countByTenantIdAndExamId(tenantId, examId) > 0;
@@ -362,9 +429,20 @@ public class ExamService {
         if (req.description() != null) e.setDescription(nn(req.description()));
         if (req.showResults() != null) { if (!RESULT_POLICIES.contains(req.showResults())) throw new BadRequestException("سياسة عرض النتائج غير صالحة"); e.setShowResults(req.showResults()); }
         if (req.showCorrectAnswers() != null) e.setShowCorrectAnswers(req.showCorrectAnswers());
-        if (Boolean.TRUE.equals(req.clearSchedule())) { e.setStartAt(null); e.setEndAt(null); }
-        if (req.startAt() != null) { if (hasAttempts) throw new BadRequestException("لا يمكن تغيير موعد البداية بعد بدء المحاولات"); e.setStartAt(req.startAt()); }
+        if (req.courseId() != null && !req.courseId().equals(e.getCourseId())) {
+            if (hasAttempts) throw new BadRequestException("لا يمكن نقل الامتحان لكورس تاني بعد بدء المحاولات");
+            requireCourse(tenantId, req.courseId());
+            e.setCourseId(req.courseId());
+        }
+        boolean clearBoth = Boolean.TRUE.equals(req.clearSchedule());
+        boolean clearStart = clearBoth || Boolean.TRUE.equals(req.clearStart());
+        if ((clearStart && e.getStartAt() != null || req.startAt() != null) && hasAttempts)
+            throw new BadRequestException("لا يمكن تغيير موعد البداية بعد بدء المحاولات");
+        if (clearStart) e.setStartAt(null);
+        if (clearBoth || Boolean.TRUE.equals(req.clearEnd())) e.setEndAt(null);
+        if (req.startAt() != null) e.setStartAt(req.startAt());
         if (req.endAt() != null) e.setEndAt(req.endAt());
+        replacePaper(actor, e, req, hasAttempts);
         if (e.getStartAt() != null && e.getEndAt() != null && !e.getEndAt().isAfter(e.getStartAt())) throw new BadRequestException("موعد النهاية يجب أن يأتي بعد البداية");
         if (req.passPercent() != null) { if (!Double.isFinite(req.passPercent()) || req.passPercent() < 0 || req.passPercent() > 100) throw new BadRequestException("نسبة النجاح من صفر إلى 100"); e.setPassPercent(req.passPercent()); }
         boolean frozen = req.durationMinutes() != null || req.shuffleQuestions() != null || req.shuffleOptions() != null
@@ -379,6 +457,20 @@ public class ExamService {
         e.setUpdatedAt(Instant.now());
         exams.save(e);
         return get(examId);
+    }
+
+    private void replacePaper(UserPrincipal actor, Exam e, UpdateExamRequest req, boolean hasAttempts) {
+        boolean clear = Boolean.TRUE.equals(req.clearPdf()) && e.getPdfKey() != null;
+        boolean replace = req.pdfKey() != null && !req.pdfKey().isBlank() && !req.pdfKey().equals(e.getPdfKey());
+        if (!clear && !replace) return;
+        if (hasAttempts) throw new BadRequestException("لا يمكن تغيير ورقة الامتحان بعد بدء المحاولات");
+        if (clear && !replace && !"DRAFT".equals(e.getStatus()) && examQuestions.countByTenantIdAndExamId(e.getTenantId(), e.getId()) == 0)
+            throw new BadRequestException("الامتحان منشور ومفيهوش أسئلة — ارفع ورقة بديلة بدل ما تشيلها");
+        if (replace) {
+            requireFileKey(req.pdfKey(), e.getTenantId(), "exams");
+            uploadOwnership.requireOwned(actor, req.pdfKey(), e.getPdfKey());
+        }
+        e.setPdfKey(replace ? req.pdfKey() : null);
     }
 
     @Transactional
@@ -397,20 +489,34 @@ public class ExamService {
         Exam e = exams.findByTenantIdAndId(tenantId, examId).orElseThrow(() -> NotFoundException.of("الامتحان", examId));
         if (!Set.of("PUBLISHED", "CLOSED").contains(status)) throw new BadRequestException("حالة غير صالحة");
         if ("DRAFT".equals(e.getStatus())) throw new BadRequestException("انشر الامتحان أولاً");
+        if ("PUBLISHED".equals(status)) requireOpenWindow(e);
+        // Closing hands in whoever is still solving, from their last saved answers: a closed exam may show its answers.
+        else for (StudentExam running : lockRunning(tenantId, examId)) finish(e, running, new SubmitRequest(draftAnswers(running), null));
         e.setStatus(status);
         e.setUpdatedAt(Instant.now());
         exams.save(e);
         return get(examId);
     }
 
+    private List<StudentExam> lockRunning(Long tenantId, Long examId) {
+        return studentExams.findRunningForUpdate(tenantId, examId);
+    }
+
+    /** Publishing with the closing date behind us would look done and still open for nobody. */
+    private static void requireOpenWindow(Exam e) {
+        if (e.getEndAt() != null && !e.getEndAt().isAfter(Instant.now()))
+            throw new BadRequestException("موعد إغلاق الامتحان عدّى — غيّر الموعد أو شيله الأول");
+    }
+
     @Transactional
-    public ExamDetail addQuestion(Long examId, AddQuestionRequest req) {
+    public ExamDetail addQuestion(UserPrincipal actor, Long examId, AddQuestionRequest req) {
         Long tenantId = TenantContext.require();
         Exam exam = exams.findByTenantIdAndId(tenantId, examId).orElseThrow(() -> NotFoundException.of("الامتحان", examId));
         if (!studentExams.findByTenantIdAndExamId(tenantId, examId).isEmpty()) throw new BadRequestException("لا يمكن تغيير الأسئلة بعد بدء محاولات الطلاب");
         if (req.pointsOverride() != null && (!Double.isFinite(req.pointsOverride()) || req.pointsOverride() <= 0)) throw new BadRequestException("درجة السؤال يجب أن تكون أكبر من صفر");
         Question q = questions.findByTenantIdAndId(tenantId, req.questionId())
                 .orElseThrow(() -> NotFoundException.of("السؤال", req.questionId()));
+        requireReadable(actor, q);
         if (!examQuestions.existsByTenantIdAndExamIdAndQuestionId(tenantId, examId, req.questionId())) {
             ExamQuestion eq = new ExamQuestion();
             eq.setTenantId(tenantId);
@@ -483,22 +589,34 @@ public class ExamService {
     public ExamDetail autoGenerate(UserPrincipal actor, AutoGenerateRequest req) {
         if (req.easy() < 0 || req.medium() < 0 || req.hard() < 0 || (long)req.easy()+req.medium()+req.hard() < 1
                 || (long)req.easy()+req.medium()+req.hard() > 200) throw new BadRequestException("اختر من سؤال إلى 200 سؤال وبأعداد غير سالبة");
-        ExamDetail exam = create(actor, new CreateExamRequest(req.courseId(), req.title(),
-                req.description() != null ? req.description() : "",
-                req.durationMinutes(), req.passPercent(), req.shuffleQuestions(), req.shuffleOptions(), req.fullscreen(), req.disableCopy(),
-                req.detectTabSwitch(), req.startAt(), req.endAt(), null, req.showResults(), req.showCorrectAnswers()));
-        Long examId = exam.summary().id();
+        Long examId;
+        if (req.examId() == null) {
+            examId = create(actor, new CreateExamRequest(req.courseId(), req.title(),
+                    req.description() != null ? req.description() : "",
+                    req.durationMinutes(), req.passPercent(), req.shuffleQuestions(), req.shuffleOptions(), req.fullscreen(), req.disableCopy(),
+                    req.detectTabSwitch(), req.startAt(), req.endAt(), null, req.showResults(), req.showCorrectAnswers())).summary().id();
+        } else {
+            examId = req.examId();
+            Long tenantId = TenantContext.require();
+            Exam draft = exams.findByTenantIdAndId(tenantId, examId).orElseThrow(() -> NotFoundException.of("الامتحان", examId));
+            if (!"DRAFT".equals(draft.getStatus())) throw new BadRequestException("الامتحان اتنشر — الأسئلة بتتغيّر من «تعديل»");
+            update(actor, examId, new UpdateExamRequest(req.title(), req.description() != null ? req.description() : "",
+                    req.durationMinutes(), req.passPercent(), req.shuffleQuestions(), req.shuffleOptions(), req.fullscreen(),
+                    req.disableCopy(), req.detectTabSwitch(), req.startAt(), req.endAt(), req.showResults(), req.showCorrectAnswers(),
+                    null, req.startAt() == null, req.endAt() == null, null, true, req.courseId()));
+            examQuestions.deleteAllInBatch(examQuestions.findByTenantIdAndExamIdOrderByPosition(tenantId, examId));
+        }
         pick(actor, req.subject(), "EASY", req.easy(), examId);
         pick(actor, req.subject(), "MEDIUM", req.medium(), examId);
         pick(actor, req.subject(), "HARD", req.hard(), examId);
+        recomputeTotal(TenantContext.require(), examId);
         return get(examId);
     }
 
     private void pick(UserPrincipal actor, String subject, String difficulty, int count, Long examId) {
         if (count <= 0) return;
         Long tenantId = TenantContext.require();
-        // Inside a teacher's own academy the whole bank is theirs, so only school tenants are scoped.
-        boolean teacher = actor != null && actor.getRole() == Role.TEACHER && academies.findByTenantId(tenantId).isEmpty();
+        boolean teacher = sharesBank(actor);
         List<Question> pool = questions.search(tenantId, nn(subject), difficulty, null, null, null,
                 teacher ? 1 : 0, teacher ? actor.getId() : -1L, teacher ? mySubjects(tenantId, actor.getId()) : NO_SUBJECTS,
                 PageRequest.of(0, 500)).getContent();
@@ -508,7 +626,15 @@ public class ExamService {
             String level = switch (String.valueOf(difficulty)) { case "EASY" -> "السهلة"; case "MEDIUM" -> "المتوسطة"; case "HARD" -> "الصعبة"; default -> String.valueOf(difficulty); };
             throw new BadRequestException("طلبت " + count + " من الأسئلة " + level + " والبنك فيه " + pool.size() + " بس. قلّل العدد من خطوة «الأسئلة» أو ضيف أسئلة في «بنك الأسئلة».");
         }
-        pool.stream().limit(count).forEach(q -> addQuestion(examId, new AddQuestionRequest(q.getId(), null)));
+        int position = (int) examQuestions.countByTenantIdAndExamId(tenantId, examId);
+        for (Question q : pool.subList(0, count)) {
+            ExamQuestion eq = new ExamQuestion();
+            eq.setTenantId(tenantId);
+            eq.setExamId(examId);
+            eq.setQuestionId(q.getId());
+            eq.setPosition(position++);
+            examQuestions.save(eq);
+        }
     }
 
     @Transactional
@@ -517,6 +643,7 @@ public class ExamService {
         Exam exam = exams.findByTenantIdAndId(tenantId, examId).orElseThrow(() -> NotFoundException.of("الامتحان", examId));
         if (exam.getPdfKey() == null && examQuestions.countByTenantIdAndExamId(tenantId, examId) == 0)
             throw new BadRequestException("أضف سؤالاً واحداً على الأقل قبل النشر");
+        requireOpenWindow(exam);
         exam.setStatus("PUBLISHED");
         exam.setUpdatedAt(Instant.now());
         exams.save(exam);
@@ -547,18 +674,20 @@ public class ExamService {
                 .filter(en -> Set.of("ACTIVE", "COMPLETED").contains(en.getStatus()))
                 .map(en -> en.getCourseId()).collect(java.util.stream.Collectors.toSet());
         Instant now = Instant.now();
+        Map<Long, StudentExam> attempts = attemptsOf(tenantId, studentId);
+        Map<Long, String> titles = courseTitles(tenantId, enrolled);
+        List<Exam> visible = exams.findByTenantIdAndCourseIdIn(tenantId, enrolled).stream()
+                .filter(e -> VISIBLE_TO_STUDENTS.contains(e.getStatus())).toList();
+        Map<Long, Long> questionCounts = questionCounts(tenantId, visible);
         List<StudentExamCard> cards = new ArrayList<>();
-        for (Exam e : exams.findByTenantId(tenantId)) {
-            if (!("PUBLISHED".equals(e.getStatus()) || "CLOSED".equals(e.getStatus()))) continue;
-            if (e.getCourseId() == null || !enrolled.contains(e.getCourseId())) continue;
-            StudentExam a = studentExams.findByTenantIdAndExamIdAndStudentId(tenantId, e.getId(), studentId).orElse(null);
-            boolean done = a != null && ("SUBMITTED".equals(a.getStatus()) || "GRADED".equals(a.getStatus()));
-            Double pct = done && a.getMaxScore() > 0 ? round1(a.getScore() / a.getMaxScore() * 100) : null;
-            String courseTitle = courses.findByTenantIdAndId(tenantId, e.getCourseId()).map(c -> c.getTitle()).orElse("—");
-            cards.add(new StudentExamCard(e.getId(), e.getCourseId(), courseTitle, e.getTitle(), e.getDescription(),
-                    e.getDurationMinutes(), e.getTotalPoints(), e.getPassPercent(), examQuestions.countByTenantIdAndExamId(tenantId, e.getId()),
+        for (Exam e : visible) {
+            StudentExam a = attempts.get(e.getId());
+            boolean marked = isMarked(a);
+            Double pct = marked ? percent(a) : null;
+            cards.add(new StudentExamCard(e.getId(), e.getCourseId(), titles.getOrDefault(e.getCourseId(), "—"), e.getTitle(), e.getDescription(),
+                    e.getDurationMinutes(), e.getTotalPoints(), e.getPassPercent(), questionCounts.getOrDefault(e.getId(), 0L),
                     e.getPdfKey(), e.getStartAt(), e.getEndAt(), window(e, now), a == null ? "NOT_STARTED" : a.getStatus(),
-                    done ? a.getScore() : null, done ? a.getMaxScore() : null, pct, pct == null ? null : pct >= e.getPassPercent(),
+                    marked ? a.getScore() : null, marked ? a.getMaxScore() : null, pct, pct == null ? null : pct >= e.getPassPercent(),
                     a == null ? null : a.getStartedAt(), a == null ? null : a.getSubmittedAt(), a != null && a.isNeedsManualGrade(),
                     canReview(e, a, now), e.isFullscreen(), e.isDetectTabSwitch(), e.isDisableCopy(), a == null ? null : a.getId(), now));
         }
@@ -578,7 +707,7 @@ public class ExamService {
         if (exam.getStartAt() != null && now.isBefore(exam.getStartAt())) throw new BadRequestException("لم يبدأ موعد الامتحان بعد");
         if (exam.getEndAt() != null && now.isAfter(exam.getEndAt())) throw new BadRequestException("انتهى موعد الامتحان");
         if (exam.getPdfKey() != null && examQuestions.countByTenantIdAndExamId(tenantId, examId) == 0) throw new BadRequestException("هذا الامتحان ورقي؛ حمّل الملف من بطاقة الامتحان");
-        if (exam.getCourseId() != null && enrollments.findByTenantIdAndStudentIdAndCourseId(tenantId, studentId, exam.getCourseId())
+        if (exam.getCourseId() == null || enrollments.findByTenantIdAndStudentIdAndCourseId(tenantId, studentId, exam.getCourseId())
                 .filter(e -> Set.of("ACTIVE", "COMPLETED").contains(e.getStatus())).isEmpty()) {
             throw new ForbiddenException("الطالب غير مسجل في كورس الامتحان");
         }
@@ -604,21 +733,44 @@ public class ExamService {
         return buildAttemptView(exam, attempt);
     }
 
+    /** An exam's questions, their choices and their marks, read once for a whole attempt (or for everyone's). */
+    private record Sheet(Map<Long, Question> questions, Map<Long, List<QuestionOption>> options, Map<Long, Double> overrides) {
+        List<QuestionOption> optionsOf(Long questionId) { return options.getOrDefault(questionId, List.of()); }
+        double pointsOf(Question q) { return overrides.getOrDefault(q.getId(), q.getPoints()); }
+    }
+
+    private Sheet sheet(Exam exam, Collection<Long> questionIds) {
+        return new Sheet(questionsById(exam.getTenantId(), questionIds), optionsByQuestion(exam.getTenantId(), questionIds), pointsMap(exam));
+    }
+
+    private Map<Long, Question> questionsById(Long tenantId, Collection<Long> ids) {
+        Map<Long, Question> byId = new HashMap<>();
+        if (!ids.isEmpty()) questions.findByTenantIdAndIdIn(tenantId, ids).forEach(q -> byId.put(q.getId(), q));
+        return byId;
+    }
+
+    private Map<Long, List<QuestionOption>> optionsByQuestion(Long tenantId, Collection<Long> ids) {
+        Map<Long, List<QuestionOption>> byQuestion = new HashMap<>();
+        if (!ids.isEmpty()) for (QuestionOption o : options.findByTenantIdAndQuestionIdInOrderByPosition(tenantId, ids))
+            byQuestion.computeIfAbsent(o.getQuestionId(), k -> new ArrayList<>()).add(o);
+        return byQuestion;
+    }
+
     private AttemptView buildAttemptView(Exam exam, StudentExam attempt) {
-        Long tenantId = exam.getTenantId();
-        Map<Long, Double> points = pointsMap(exam);
         List<Long> order = Json.readLongList(attempt.getQuestionOrder());
+        Sheet sheet = sheet(exam, order);
         List<TakeQuestion> tqs = new ArrayList<>();
         for (Long qid : order) {
-            Question q = questions.findByTenantIdAndId(tenantId, qid).orElse(null);
+            Question q = sheet.questions().get(qid);
             if (q == null) continue;
             List<TakeOption> opts = new ArrayList<>();
-            if (needsOptions(q.getType())) {
-                var ol = new ArrayList<>(options.findByTenantIdAndQuestionIdOrderByPosition(tenantId, qid));
-                if (exam.isShuffleOptions() && !"TRUE_FALSE".equals(q.getType())) Collections.shuffle(ol);
+            if (AnswerGrader.usesOptions(q.getType())) {
+                var ol = new ArrayList<>(sheet.optionsOf(qid));
+                // Seeded by the attempt: a student who reloads the page finds every choice where it was.
+                if (exam.isShuffleOptions() && !"TRUE_FALSE".equals(q.getType())) Collections.shuffle(ol, new Random(attempt.getId() * 31 + qid));
                 for (var o : ol) opts.add(new TakeOption(o.getId(), o.getText()));
             }
-            tqs.add(new TakeQuestion(qid, q.getType(), q.getStem(), points.getOrDefault(qid, q.getPoints()), opts, q.getImageKey()));
+            tqs.add(new TakeQuestion(qid, q.getType(), q.getStem(), sheet.pointsOf(q), opts, q.getImageKey()));
         }
         return new AttemptView(attempt.getId(), exam.getId(), exam.getTitle(), exam.getDurationMinutes(),
                 attempt.getStatus(), exam.isFullscreen(), exam.isDisableCopy(), exam.isDetectTabSwitch(),
@@ -629,6 +781,11 @@ public class ExamService {
     private Instant expiresAt(Exam exam, StudentExam attempt) {
         Instant limit = attempt.getStartedAt().plus(exam.getDurationMinutes(), ChronoUnit.MINUTES);
         return exam.getEndAt() != null && exam.getEndAt().isBefore(limit) ? exam.getEndAt() : limit;
+    }
+
+    /** The clock ran out, or the teacher closed the exam: what was saved by now is all that counts. */
+    boolean isOver(Exam exam, StudentExam attempt, Instant now) {
+        return "CLOSED".equals(exam.getStatus()) || !now.isBefore(expiresAt(exam, attempt));
     }
 
     private List<SubmitAnswer> draftAnswers(StudentExam attempt) {
@@ -657,7 +814,7 @@ public class ExamService {
         attempt.setFullscreenExits((int) merged.stream().filter(e -> "FULLSCREEN_EXIT".equals(e.type())).count());
     }
 
-    private void validateAnswers(StudentExam attempt, SubmitRequest req) {
+    private static void validateAnswers(StudentExam attempt, SubmitRequest req, Sheet sheet) {
         Set<Long> allowed = new HashSet<>(Json.readLongList(attempt.getQuestionOrder()));
         Set<Long> seen = new HashSet<>();
         if (req.answers() == null) return;
@@ -667,10 +824,9 @@ public class ExamService {
                 throw new BadRequestException("الإجابة لا تنتمي لهذه المحاولة أو مكررة");
             if (a.answerText() != null && a.answerText().length() > 20000) throw new BadRequestException("الإجابة طويلة جداً");
             if (a.selectedOptions() != null && !a.selectedOptions().isEmpty()) {
-                Set<Long> valid = options.findByTenantIdAndQuestionIdOrderByPosition(attempt.getTenantId(), a.questionId())
-                        .stream().map(o -> o.getId()).collect(java.util.stream.Collectors.toSet());
-                Question q = questions.findByTenantIdAndId(attempt.getTenantId(), a.questionId()).orElseThrow();
-                if (!valid.containsAll(a.selectedOptions()) || new HashSet<>(a.selectedOptions()).size() != a.selectedOptions().size()
+                Set<Long> valid = sheet.optionsOf(a.questionId()).stream().map(QuestionOption::getId).collect(java.util.stream.Collectors.toSet());
+                Question q = sheet.questions().get(a.questionId());
+                if (q == null || !valid.containsAll(a.selectedOptions()) || new HashSet<>(a.selectedOptions()).size() != a.selectedOptions().size()
                         || (!"MULTI_SELECT".equals(q.getType()) && a.selectedOptions().size() > 1))
                     throw new BadRequestException("اختيارات غير صالحة للسؤال");
             }
@@ -679,13 +835,13 @@ public class ExamService {
 
     @Transactional
     public DraftView saveDraft(Long id, Long studentId, SubmitRequest req) {
-        StudentExam a = studentExams.findByTenantIdAndId(TenantContext.require(), id)
+        StudentExam a = studentExams.findForUpdate(TenantContext.require(), id)
                 .orElseThrow(() -> NotFoundException.of("المحاولة", id));
         if (!a.getStudentId().equals(studentId)) throw new ForbiddenException("محاولة غير متاحة");
         Exam exam = exams.findByTenantIdAndId(a.getTenantId(), a.getExamId()).orElseThrow();
-        if (!"IN_PROGRESS".equals(a.getStatus()) || !Instant.now().isBefore(expiresAt(exam, a)))
+        if (!"IN_PROGRESS".equals(a.getStatus()) || isOver(exam, a, Instant.now()))
             throw new BadRequestException("انتهى وقت تعديل الإجابات");
-        validateAnswers(a, req);
+        validateAnswers(a, req, sheet(exam, Json.readLongList(a.getQuestionOrder())));
         a.setDraftAnswers(Json.write(req.answers() == null ? List.of() : req.answers()));
         a.setDraftSavedAt(Instant.now());
         a.setTabSwitches(Math.max(a.getTabSwitches(), Math.min(10000, Math.max(0, req.tabSwitches() == null ? 0 : req.tabSwitches()))));
@@ -699,19 +855,18 @@ public class ExamService {
         StudentExam a = studentExams.findByTenantIdAndId(tenant, id).orElseThrow(() -> NotFoundException.of("المحاولة", id));
         if ("IN_PROGRESS".equals(a.getStatus())) throw new BadRequestException("لم يسلم الطالب بعد");
         Exam exam = exams.findByTenantIdAndId(tenant, a.getExamId()).orElseThrow();
-        Map<Long, Double> points = pointsMap(exam);
+        List<Long> order = Json.readLongList(a.getQuestionOrder());
+        Sheet sheet = sheet(exam, order);
+        Map<Long, StudentAnswer> byQ = answersOf(a);
         List<ReviewAnswer> out = new ArrayList<>();
-        Map<Long, StudentAnswer> byQ = new HashMap<>();
-        studentAnswers.findByTenantIdAndStudentExamId(tenant, id).forEach(sa -> byQ.put(sa.getQuestionId(), sa));
-        for (Long qid : Json.readLongList(a.getQuestionOrder())) {
+        for (Long qid : order) {
             StudentAnswer sa = byQ.get(qid);
-            Question q = questions.findByTenantIdAndId(tenant, qid).orElse(null);
+            Question q = sheet.questions().get(qid);
             if (q == null || sa == null) continue;
             List<Long> selected = Json.readLongList(sa.getSelectedOptions());
-            var labels = options.findByTenantIdAndQuestionIdOrderByPosition(tenant, q.getId()).stream()
-                    .filter(o -> selected.contains(o.getId())).map(o -> o.getText()).toList();
+            var labels = sheet.optionsOf(qid).stream().filter(o -> selected.contains(o.getId())).map(QuestionOption::getText).toList();
             out.add(new ReviewAnswer(q.getId(), q.getStem(), q.getType(), sa.getAnswerText(), labels,
-                    points.getOrDefault(q.getId(), q.getPoints()), sa.getAwardedPoints(), sa.getCorrect(), sa.getFeedback()));
+                    sheet.pointsOf(q), sa.getAwardedPoints(), sa.getCorrect(), sa.getFeedback()));
         }
         return out;
     }
@@ -736,85 +891,109 @@ public class ExamService {
         if (!canReview(exam, a, Instant.now()))
             throw new ForbiddenException("AFTER_CLOSE".equals(exam.getShowResults()) ? "تظهر مراجعة الإجابات بعد إغلاق الامتحان لكل الطلاب" : "المدرس لم يتح مراجعة الإجابات لهذا الامتحان");
         boolean showKey = exam.isShowCorrectAnswers();
-        Map<Long, Double> points = pointsMap(exam);
-        Map<Long, StudentAnswer> byQ = new HashMap<>();
-        studentAnswers.findByTenantIdAndStudentExamId(tenant, a.getId()).forEach(sa -> byQ.put(sa.getQuestionId(), sa));
+        List<Long> order = Json.readLongList(a.getQuestionOrder());
+        Sheet sheet = sheet(exam, order);
+        Map<Long, StudentAnswer> byQ = answersOf(a);
         List<StudentReviewAnswer> answers = new ArrayList<>();
-        for (Long qid : Json.readLongList(a.getQuestionOrder())) {
-            Question q = questions.findByTenantIdAndId(tenant, qid).orElse(null);
+        for (Long qid : order) {
+            Question q = sheet.questions().get(qid);
             StudentAnswer sa = byQ.get(qid);
             if (q == null) continue;
             List<Long> selected = sa == null ? List.of() : Json.readLongList(sa.getSelectedOptions());
-            List<ReviewOption> opts = options.findByTenantIdAndQuestionIdOrderByPosition(tenant, qid).stream()
+            List<ReviewOption> opts = sheet.optionsOf(qid).stream()
                     .map(o -> new ReviewOption(o.getId(), o.getText(), showKey ? o.isCorrect() : null, selected.contains(o.getId()))).toList();
-            answers.add(new StudentReviewAnswer(qid, q.getStem(), q.getType(), points.getOrDefault(qid, q.getPoints()),
+            answers.add(new StudentReviewAnswer(qid, q.getStem(), q.getType(), sheet.pointsOf(q),
                     sa == null ? 0 : sa.getAwardedPoints(), sa == null ? Boolean.FALSE : sa.getCorrect(),
                     sa == null ? null : sa.getAnswerText(), opts,
-                    showKey && !needsOptions(q.getType()) ? q.getCorrectAnswer() : null,
+                    showKey && !AnswerGrader.usesOptions(q.getType()) ? q.getCorrectAnswer() : null,
                     showKey ? q.getExplanation() : null, sa == null ? null : sa.getFeedback(), q.getImageKey()));
         }
-        double pct = a.getMaxScore() > 0 ? round1(a.getScore() / a.getMaxScore() * 100) : 0;
-        return new StudentReview(examId, exam.getTitle(), a.getScore(), a.getMaxScore(), pct, pct >= exam.getPassPercent(),
-                a.isNeedsManualGrade(), showKey, a.getSubmittedAt(), answers);
+        boolean marked = isMarked(a);
+        return new StudentReview(examId, exam.getTitle(), marked ? a.getScore() : null, a.getMaxScore(), marked ? percent(a) : null,
+                marked ? percent(a) >= exam.getPassPercent() : null, a.isNeedsManualGrade(), showKey, a.getSubmittedAt(), answers);
+    }
+
+    private Map<Long, StudentAnswer> answersOf(StudentExam attempt) {
+        Map<Long, StudentAnswer> byQuestion = new HashMap<>();
+        for (StudentAnswer a : studentAnswers.findByTenantIdAndStudentExamId(attempt.getTenantId(), attempt.getId())) byQuestion.put(a.getQuestionId(), a);
+        return byQuestion;
     }
 
     @Transactional
     public AttemptResult submit(Long studentExamId, Long studentId, SubmitRequest req) {
         Long tenantId = TenantContext.require();
-        StudentExam attempt = studentExams.findByTenantIdAndId(tenantId, studentExamId)
+        StudentExam attempt = studentExams.findForUpdate(tenantId, studentExamId)
                 .orElseThrow(() -> NotFoundException.of("المحاولة", studentExamId));
         if (!attempt.getStudentId().equals(studentId)) {
             throw new ForbiddenException("لا يمكن تسليم محاولة طالب آخر");
         }
-        if ("GRADED".equals(attempt.getStatus()) || "SUBMITTED".equals(attempt.getStatus())) {
-            Exam completedExam = exams.findByTenantIdAndId(tenantId, attempt.getExamId()).orElseThrow();
-            Map<Long, Double> p = pointsMap(completedExam);
-            List<QuestionResult> saved = studentAnswers.findByTenantIdAndStudentExamId(tenantId, studentExamId).stream()
-                    .map(a -> new QuestionResult(a.getQuestionId(), a.getCorrect(), a.getAwardedPoints(),
-                            p.getOrDefault(a.getQuestionId(), questions.findByTenantIdAndId(tenantId, a.getQuestionId()).orElseThrow().getPoints()))).toList();
-            double percent = attempt.getMaxScore() > 0 ? round1(attempt.getScore()/attempt.getMaxScore()*100) : 0;
-            return new AttemptResult(attempt.getScore(),attempt.getMaxScore(),percent,percent>=completedExam.getPassPercent(),attempt.isNeedsManualGrade(),attempt.getTabSwitches(),saved,
-                    canReview(completedExam, attempt, Instant.now()));
-        }
         Exam exam = exams.findByTenantIdAndId(tenantId, attempt.getExamId()).orElseThrow();
-        Instant now = Instant.now();
-        mergeEvents(attempt, req.events());
-        // Late finalization uses only the last server-accepted draft, never late answers.
-        if (!now.isBefore(expiresAt(exam, attempt))) req = new SubmitRequest(draftAnswers(attempt), attempt.getTabSwitches());
-        validateAnswers(attempt, req);
+        if ("IN_PROGRESS".equals(attempt.getStatus())) {
+            mergeEvents(attempt, req.events());
+            // Late finalization uses only the last server-accepted draft, never late answers.
+            finish(exam, attempt, isOver(exam, attempt, Instant.now()) ? new SubmitRequest(draftAnswers(attempt), attempt.getTabSwitches()) : req);
+        }
+        return resultFor(exam, attempt);
+    }
+
+    /** What the student may read right after handing in. How each answer did stays on the server until the exam's review
+     *  policy allows it, and a score still waiting for an essay is not a score yet. */
+    private AttemptResult resultFor(Exam exam, StudentExam attempt) {
+        boolean review = canReview(exam, attempt, Instant.now());
+        List<QuestionResult> perQuestion = List.of();
+        if (review) {
+            Map<Long, StudentAnswer> answers = answersOf(attempt);
+            Sheet sheet = sheet(exam, answers.keySet());
+            perQuestion = answers.values().stream().filter(a -> sheet.questions().containsKey(a.getQuestionId()))
+                    .map(a -> new QuestionResult(a.getQuestionId(), a.getCorrect(), a.getAwardedPoints(),
+                            sheet.pointsOf(sheet.questions().get(a.getQuestionId())))).toList();
+        }
+        boolean marked = isMarked(attempt);
+        return new AttemptResult(marked ? attempt.getScore() : null, attempt.getMaxScore(), marked ? percent(attempt) : null,
+                marked ? percent(attempt) >= exam.getPassPercent() : null, attempt.isNeedsManualGrade(), attempt.getTabSwitches(),
+                perQuestion, review);
+    }
+
+    /** Marks an attempt and ends it. The caller holds the attempt's lock and has decided which answers count. */
+    private void finish(Exam exam, StudentExam attempt, SubmitRequest req) {
+        Long tenantId = exam.getTenantId();
+        List<Long> order = Json.readLongList(attempt.getQuestionOrder());
+        Sheet sheet = sheet(exam, order);
+        validateAnswers(attempt, req, sheet);
         if (req.tabSwitches() != null && (req.tabSwitches() < 0 || req.tabSwitches() > 10000)) {
             throw new BadRequestException("عدد مرات مغادرة صفحة الامتحان غير صالح");
         }
-        Map<Long, Double> pointsByQ = pointsMap(exam);
         double total = 0;
         double maxTotal = 0;
         boolean needsManual = false;
-        List<QuestionResult> results = new ArrayList<>();
         Map<Long, SubmitAnswer> byQ = new HashMap<>();
         if (req.answers() != null) for (SubmitAnswer a : req.answers()) byQ.put(a.questionId(), a);
 
-        for (Long qid : Json.readLongList(attempt.getQuestionOrder())) {
-            Question q = questions.findByTenantIdAndId(tenantId, qid).orElse(null);
+        List<StudentAnswer> rows = new ArrayList<>();
+        for (Long qid : order) {
+            Question q = sheet.questions().get(qid);
             if (q == null) continue;
-            double points = pointsByQ.getOrDefault(qid, q.getPoints());
+            double points = sheet.pointsOf(q);
             maxTotal += points;
             SubmitAnswer ans = byQ.get(qid);
-            Grade g = grade(tenantId, q, ans, points);
-            total += g.awarded;
-            if (g.correct == null) needsManual = true;
+            Boolean correct = ans == null ? Boolean.FALSE : AnswerGrader.isCorrect(q.getType(), q.getCorrectAnswer(),
+                    sheet.optionsOf(qid).stream().filter(QuestionOption::isCorrect).map(QuestionOption::getId).toList(),
+                    ans.answerText(), ans.selectedOptions());
+            double awarded = Boolean.TRUE.equals(correct) ? points : 0;
+            total += awarded;
+            if (correct == null) needsManual = true;
 
-            StudentAnswer sa = studentAnswers.findByTenantIdAndStudentExamIdAndQuestionId(tenantId, studentExamId, qid)
-                    .orElseGet(StudentAnswer::new);
+            StudentAnswer sa = new StudentAnswer();
             sa.setTenantId(tenantId);
-            sa.setStudentExamId(studentExamId);
+            sa.setStudentExamId(attempt.getId());
             sa.setQuestionId(qid);
             sa.setAnswerText(ans == null ? null : ans.answerText());
             sa.setSelectedOptions(ans == null || ans.selectedOptions() == null ? null : Json.write(ans.selectedOptions()));
-            sa.setCorrect(g.correct);
-            sa.setAwardedPoints(g.awarded);
-            studentAnswers.save(sa);
-            results.add(new QuestionResult(qid, g.correct, g.awarded, points));
+            sa.setCorrect(correct);
+            sa.setAwardedPoints(awarded);
+            rows.add(sa);
         }
+        studentAnswers.saveAll(rows);
 
         attempt.setScore(round1(total));
         // Authoritative max = sum of points for the questions this student actually saw, so a
@@ -823,26 +1002,22 @@ public class ExamService {
         attempt.setTabSwitches(Math.max(attempt.getTabSwitches(), req.tabSwitches() != null ? req.tabSwitches() : 0));
         attempt.setNeedsManualGrade(needsManual);
         attempt.setStatus(needsManual ? "SUBMITTED" : "GRADED");
-        attempt.setSubmittedAt(java.time.Instant.now());
+        attempt.setSubmittedAt(Instant.now());
         studentExams.save(attempt);
-
-        publishScore(exam, attempt);
-
-        double percent = maxTotal > 0 ? round1(total / maxTotal * 100) : 0;
-        return new AttemptResult(round1(total), round1(maxTotal), percent,
-                percent >= exam.getPassPercent(), needsManual, attempt.getTabSwitches(), results, canReview(exam, attempt, Instant.now()));
+        if (!needsManual) publishResult(exam, attempt);
     }
 
     @Transactional
     public void manualGrade(Long studentExamId, ManualGradeRequest req) {
         Long tenantId = TenantContext.require();
-        StudentExam attempt = studentExams.findByTenantIdAndId(tenantId, studentExamId)
+        StudentExam attempt = studentExams.findForUpdate(tenantId, studentExamId)
                 .orElseThrow(() -> NotFoundException.of("المحاولة", studentExamId));
         if ("IN_PROGRESS".equals(attempt.getStatus())) throw new BadRequestException("لم يسلم الطالب بعد");
-        StudentAnswer sa = studentAnswers.findByTenantIdAndStudentExamIdAndQuestionId(tenantId, studentExamId, req.questionId())
+        Exam exam = exams.findByTenantIdAndId(tenantId, attempt.getExamId()).orElseThrow();
+        Map<Long, StudentAnswer> answers = answersOf(attempt);
+        StudentAnswer sa = Optional.ofNullable(answers.get(req.questionId()))
                 .orElseThrow(() -> NotFoundException.of("الإجابة", req.questionId()));
-        Exam examForPoints = exams.findByTenantIdAndId(tenantId, attempt.getExamId()).orElseThrow();
-        double maxPoints = pointsMap(examForPoints).getOrDefault(req.questionId(),
+        double maxPoints = pointsMap(exam).getOrDefault(req.questionId(),
                 questions.findByTenantIdAndId(tenantId, req.questionId()).orElseThrow().getPoints());
         if (!Double.isFinite(req.points()) || req.points() < 0 || req.points() > maxPoints) throw new BadRequestException("الدرجة خارج النطاق المسموح");
         if (req.feedback() != null && req.feedback().length() > 5000) throw new BadRequestException("الملاحظة أطول من الحد المسموح");
@@ -851,18 +1026,27 @@ public class ExamService {
         sa.setFeedback(nn(req.feedback()));
         studentAnswers.save(sa);
 
-        double total = studentAnswers.findByTenantIdAndStudentExamId(tenantId, studentExamId).stream()
-                .mapToDouble(StudentAnswer::getAwardedPoints).sum();
-        attempt.setScore(round1(total));
-        boolean pending = studentAnswers.findByTenantIdAndStudentExamId(tenantId, studentExamId).stream().anyMatch(answer -> answer.getCorrect() == null);
-        boolean justFinished = !pending && !"GRADED".equals(attempt.getStatus());
+        boolean wasMarked = isMarked(attempt);
+        // The column is a 4-byte float: 11.3 may come back as 11.3000002.
+        double before = round1(attempt.getScore());
+        boolean pending = answers.values().stream().anyMatch(a -> a.getCorrect() == null);
+        attempt.setScore(round1(answers.values().stream().mapToDouble(StudentAnswer::getAwardedPoints).sum()));
         attempt.setNeedsManualGrade(pending);
         attempt.setStatus(pending ? "SUBMITTED" : "GRADED");
         studentExams.save(attempt);
-        Exam exam = exams.findByTenantIdAndId(tenantId, attempt.getExamId()).orElseThrow();
-        publishScore(exam, attempt);
-        // The result screen told the student the grade completes after the teacher marks the essays: tell them when it does.
-        if (justFinished && notifications != null) students.findByTenantIdAndId(tenantId, attempt.getStudentId()).map(st -> st.getUserId())
+        // Nothing leaves this exam until its last essay is marked. After that a changed mark only corrects the grade.
+        if (pending) return;
+        if (!wasMarked) {
+            publishResult(exam, attempt);
+            tellStudentItIsMarked(exam, attempt);
+        } else if (before != attempt.getScore()) {
+            events.publishEvent(new DomainEvents.ScoreCorrected(scoreOf(exam, attempt)));
+        }
+    }
+
+    private void tellStudentItIsMarked(Exam exam, StudentExam attempt) {
+        Long tenantId = exam.getTenantId();
+        students.findByTenantIdAndId(tenantId, attempt.getStudentId()).map(st -> st.getUserId())
                 .ifPresent(userId -> notifications.notify(tenantId, new com.manarah.notification.NotificationDtos.NotifyCommand(userId, null,
                         "نتيجة " + exam.getTitle() + " اكتملت",
                         "المدرس صحّح الأسئلة المقالية. درجتك النهائية " + fmtScore(attempt.getScore()) + " من " + fmtScore(attempt.getMaxScore()) + ".",
@@ -885,7 +1069,11 @@ public class ExamService {
                 .filter(e -> e.getCourseId() != null && enrolled.contains(e.getCourseId()))
                 .filter(e -> e.getStartAt() == null || !now.isBefore(e.getStartAt()))
                 .filter(e -> e.getEndAt() == null || !now.isAfter(e.getEndAt()))
-                .map(this::toExamSummary).toList();
+                .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toList(), open -> toExamSummaries(tenantId, open)));
+    }
+
+    public Exam requireExam(Long examId) {
+        return exams.findByTenantIdAndId(TenantContext.require(), examId).orElseThrow(() -> NotFoundException.of("الامتحان", examId));
     }
 
     public Long courseIdForAttempt(Long studentExamId) {
@@ -896,68 +1084,22 @@ public class ExamService {
                 .orElseThrow(() -> NotFoundException.of("الامتحان", attempt.getExamId())).getCourseId();
     }
 
-    private void publishScore(Exam exam, StudentExam attempt) {
-        Long tenantId = exam.getTenantId();
-        events.publishEvent(new DomainEvents.ExamSubmitted(tenantId, attempt.getStudentId(), exam.getId(),
+    /** The result is final: gradebook, points, timeline and alerts hear about it, once per attempt. */
+    private void publishResult(Exam exam, StudentExam attempt) {
+        DomainEvents.ScoreRecorded score = scoreOf(exam, attempt);
+        // Attempts handed in before essays held the result back were already announced with a partial score.
+        boolean announced = gradeItems.findByTenantIdAndSourceTypeAndSourceIdAndStudentId(
+                exam.getTenantId(), "EXAM", exam.getId(), attempt.getStudentId()).isPresent();
+        if (announced) { events.publishEvent(new DomainEvents.ScoreCorrected(score)); return; }
+        events.publishEvent(new DomainEvents.ExamSubmitted(exam.getTenantId(), attempt.getStudentId(), exam.getId(),
                 exam.getTitle(), attempt.getScore(), attempt.getMaxScore()));
         // ScoreRecorded drives the gradebook + metrics + risk chain (ScoreListener), in that order.
-        events.publishEvent(new DomainEvents.ScoreRecorded(tenantId, attempt.getStudentId(), exam.getCourseId(),
-                exam.getTitle(), "EXAM", attempt.getScore(), attempt.getMaxScore(), "EXAM", exam.getId()));
+        events.publishEvent(score);
     }
 
-    // ================= Grading =================
-
-    private record Grade(Boolean correct, double awarded) {
-    }
-
-    private Grade grade(Long tenantId, Question q, SubmitAnswer ans, double points) {
-        if (ans == null) return new Grade(false, 0);
-        switch (q.getType()) {
-            case "MCQ", "TRUE_FALSE" -> {
-                Long sel = ans.selectedOptions() == null || ans.selectedOptions().isEmpty() ? null : ans.selectedOptions().get(0);
-                if (sel == null) return new Grade(false, 0);
-                boolean ok = options.findByTenantIdAndQuestionIdOrderByPosition(tenantId, q.getId()).stream()
-                        .anyMatch(o -> o.getId().equals(sel) && o.isCorrect());
-                return new Grade(ok, ok ? points : 0);
-            }
-            case "MULTI_SELECT" -> {
-                Set<Long> correct = new HashSet<>();
-                options.findByTenantIdAndQuestionIdOrderByPosition(tenantId, q.getId())
-                        .forEach(o -> { if (o.isCorrect()) correct.add(o.getId()); });
-                Set<Long> chosen = new HashSet<>(ans.selectedOptions() == null ? List.of() : ans.selectedOptions());
-                boolean ok = !correct.isEmpty() && correct.equals(chosen);
-                return new Grade(ok, ok ? points : 0);
-            }
-            case "FILL_BLANK", "SHORT_ANSWER" -> {
-                boolean ok = q.getCorrectAnswer() != null && ans.answerText() != null
-                        && acceptable(q.getCorrectAnswer()).contains(normalize(ans.answerText()));
-                return new Grade(ok, ok ? points : 0);
-            }
-            case "NUMERIC" -> {
-                try {
-                    double expected = Double.parseDouble(normalizeDigits(q.getCorrectAnswer()).trim());
-                    double got = Double.parseDouble(normalizeDigits(ans.answerText()).trim());
-                    boolean ok = Math.abs(expected - got) < 1e-6;
-                    return new Grade(ok, ok ? points : 0);
-                } catch (Exception e) {
-                    return new Grade(false, 0);
-                }
-            }
-            default -> {
-                return new Grade(null, 0); // ESSAY -> manual
-            }
-        }
-    }
-
-    /** A model answer may list alternatives separated by "|" — any one of them earns the points. */
-    private static Set<String> acceptable(String correctAnswer) {
-        Set<String> set = new HashSet<>();
-        for (String part : correctAnswer.split("\\|")) if (!part.isBlank()) set.add(normalize(part));
-        return set;
-    }
-
-    private static boolean needsOptions(String type) {
-        return "MCQ".equals(type) || "TRUE_FALSE".equals(type) || "MULTI_SELECT".equals(type);
+    private static DomainEvents.ScoreRecorded scoreOf(Exam exam, StudentExam attempt) {
+        return new DomainEvents.ScoreRecorded(exam.getTenantId(), attempt.getStudentId(), exam.getCourseId(),
+                exam.getTitle(), "EXAM", attempt.getScore(), attempt.getMaxScore(), "EXAM", exam.getId());
     }
 
     /** Single-query map of question id -> points override (only questions that override); callers
@@ -973,44 +1115,46 @@ public class ExamService {
     }
 
     private ExamSummary toExamSummary(Exam e) {
-        String courseTitle = e.getCourseId() == null ? null
-                : courses.findByTenantIdAndId(e.getTenantId(), e.getCourseId()).map(c -> c.getTitle()).orElse(null);
-        long qc = examQuestions.countByTenantIdAndExamId(e.getTenantId(), e.getId());
-        var attempts = studentExams.findByTenantIdAndExamId(e.getTenantId(), e.getId());
-        return new ExamSummary(e.getId(), e.getCourseId(), courseTitle, e.getTitle(), e.getDurationMinutes(),
-                e.getTotalPoints(), e.getPassPercent(), e.getStatus(), qc, e.getPdfKey(), e.getStartAt(), e.getEndAt(),
-                attempts.size(), attempts.stream().filter(StudentExam::isNeedsManualGrade).count(), e.getShowResults());
+        return toExamSummaries(e.getTenantId(), List.of(e)).getFirst();
     }
 
-    private QuestionView toQuestionView(Question q, boolean includeAnswers) {
-        List<OptionView> ovs = options.findByTenantIdAndQuestionIdOrderByPosition(q.getTenantId(), q.getId()).stream()
-                .map(o -> new OptionView(o.getId(), o.getText(), includeAnswers ? o.isCorrect() : null, o.getPosition()))
-                .toList();
-        return new QuestionView(q.getId(), q.getSubject(), q.getChapter(), q.getLesson(), q.getDifficulty(),
-                q.getType(), q.getStem(), q.getPoints(), includeAnswers ? q.getCorrectAnswer() : null,
-                q.getLearningObjective(), q.getTags(), ovs, includeAnswers ? q.getExplanation() : null,
-                examQuestions.findByTenantIdAndQuestionId(q.getTenantId(), q.getId()).size(), q.getImageKey());
+    /** One query each for titles, question counts and attempts, however many exams are listed. */
+    private List<ExamSummary> toExamSummaries(Long tenantId, List<Exam> list) {
+        if (list.isEmpty()) return List.of();
+        Map<Long, String> titles = courseTitles(tenantId, list.stream().map(Exam::getCourseId).filter(Objects::nonNull).distinct().toList());
+        Map<Long, Long> questionCounts = questionCounts(tenantId, list);
+        Map<Long, StudentExamRepository.ExamCounts> attempts = new HashMap<>();
+        studentExams.countsByExam(tenantId, list.stream().map(Exam::getId).toList()).forEach(c -> attempts.put(c.getExamId(), c));
+        return list.stream().map(e -> {
+            var c = attempts.get(e.getId());
+            return new ExamSummary(e.getId(), e.getCourseId(), titles.get(e.getCourseId()), e.getTitle(), e.getDurationMinutes(),
+                    e.getTotalPoints(), e.getPassPercent(), e.getStatus(), questionCounts.getOrDefault(e.getId(), 0L), e.getPdfKey(),
+                    e.getStartAt(), e.getEndAt(), c == null ? 0 : c.getAttempts(), c == null ? 0 : c.getPendingManual(),
+                    e.getShowResults(), c == null ? 0 : c.getRunning());
+        }).toList();
     }
 
-    /** Case, whitespace, Arabic diacritics/hamza variants and Arabic-Indic digits are ignored when comparing. */
-    private static String normalize(String s) {
-        if (s == null) return "";
-        String n = normalizeDigits(s).trim().toLowerCase().replaceAll("\\s+", " ");
-        n = n.replaceAll("[\\u064B-\\u0652\\u0640]", "");
-        n = n.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي');
-        return n;
+    private Map<Long, Long> questionCounts(Long tenantId, List<Exam> list) {
+        Map<Long, Long> counts = new HashMap<>();
+        if (!list.isEmpty()) examQuestions.countByExam(tenantId, list.stream().map(Exam::getId).toList()).forEach(c -> counts.put(c.getId(), c.getTotal()));
+        return counts;
     }
 
-    private static String normalizeDigits(String s) {
-        if (s == null) return "";
-        StringBuilder b = new StringBuilder(s.length());
-        for (char c : s.toCharArray()) {
-            if (c >= '٠' && c <= '٩') b.append((char) ('0' + (c - '٠')));
-            else if (c >= '۰' && c <= '۹') b.append((char) ('0' + (c - '۰')));
-            else if (c == '٫') b.append('.');
-            else b.append(c);
-        }
-        return b.toString();
+    private QuestionView toQuestionView(UserPrincipal actor, Question q) {
+        return toQuestionViews(q.getTenantId(), List.of(q), x -> !sharesBank(actor) || actor.getId().equals(x.getCreatedBy())).getFirst();
+    }
+
+    /** The staff view, answer key included. */
+    private List<QuestionView> toQuestionViews(Long tenantId, List<Question> list, java.util.function.Predicate<Question> editable) {
+        if (list.isEmpty()) return List.of();
+        List<Long> ids = list.stream().map(Question::getId).toList();
+        Map<Long, List<QuestionOption>> opts = optionsByQuestion(tenantId, ids);
+        Map<Long, Long> used = new HashMap<>();
+        examQuestions.countByQuestion(tenantId, ids).forEach(c -> used.put(c.getId(), c.getTotal()));
+        return list.stream().map(q -> new QuestionView(q.getId(), q.getSubject(), q.getChapter(), q.getLesson(), q.getDifficulty(),
+                q.getType(), q.getStem(), q.getPoints(), q.getCorrectAnswer(), q.getLearningObjective(), q.getTags(),
+                opts.getOrDefault(q.getId(), List.of()).stream().map(o -> new OptionView(o.getId(), o.getText(), o.isCorrect(), o.getPosition())).toList(),
+                q.getExplanation(), used.getOrDefault(q.getId(), 0L), q.getImageKey(), editable.test(q))).toList();
     }
 
     private static double round1(double v) {

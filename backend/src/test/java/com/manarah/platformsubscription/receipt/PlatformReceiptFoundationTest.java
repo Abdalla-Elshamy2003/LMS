@@ -95,7 +95,7 @@ class PlatformReceiptFoundationTest {
         r.addHeader("Forwarded", "for=192.0.2.10"); status(() -> resolver.resolve(r), 503);
         status(() -> new PlatformReceiptRateLimiter(mock(StringRedisTemplate.class)).check("192.0.2.10", 1), 503);
     }
-    @Test void liveRedisEnforcesAtomicBudgetsTtlAndConnectionFailure() {
+    @org.junit.jupiter.api.Tag("isolated-container") @Test void liveRedisEnforcesAtomicBudgetsTtlAndConnectionFailure() {
         if (!"1".equals(System.getenv("S1A_ISOLATED_CONTAINER"))
                 || !"127.0.0.1".equals(System.getenv("MANARAH_REDIS_HOST"))
                 || !"16389".equals(System.getenv("MANARAH_REDIS_PORT")))

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowUpLeft } from 'lucide-react'
 import { usePageMeta } from '../lib/seo'
-import { themeFor } from '../lib/subjectThemes'
+import { pageTheme, themeFor } from '../lib/subjectThemes'
 import { ErrorState, PageLoader } from '../components/ui'
 import { useTeacherLanding } from '../features/marketing/teacher/useTeacherLanding'
 import TeacherHeader, { TeacherBrand } from '../features/marketing/teacher/TeacherHeader'
@@ -11,7 +11,7 @@ import PlanList from '../features/marketing/teacher/PlanList'
 import CourseSlider from '../features/marketing/teacher/CourseSlider'
 import { AboutTeacher, DemoLessons, JourneySteps, PosterWall, SectionHead, TeacherFaq } from '../features/marketing/teacher/TeacherSections'
 import { LessonDialog, PosterDialog } from '../features/marketing/teacher/TeacherDialogs'
-import { DEMO_LESSONS, SAMPLE_COURSES, teacherJsonLd } from '../features/marketing/teacher/teacherLanding.data'
+import { sampleCourses, sampleLesson, teacherJsonLd } from '../features/marketing/teacher/teacherLanding.data'
 
 const entryClass = 'btn-primary min-h-[44px] whitespace-nowrap px-4 text-xs sm:px-5 sm:text-sm'
 
@@ -49,20 +49,23 @@ export default function TeacherLanding() {
   }
 
   const demo = p.demoContent
-  const theme = themeFor(p.subjectTheme)
+  const themeKey = pageTheme(p)
+  const theme = themeFor(themeKey)
+  // The worked examples are maths problems, so no other subject shows them.
+  const demoLessons = demo && themeKey === 'math'
   // The teacher's promotional posters: the first one fronts the page, all of them get their own section.
   const posters = data.gallery || []
   const plans = data.plans || []
   // Courses and published videos share one slider — whichever the teacher adds shows up here.
   const videoCards = (data.videos || []).map((v, i) => ({ id: `video-${i}`, title: v.title, description: v.description, coverUrl: v.poster, year: v.category, isVideo: true, video: v }))
-  const cards = [...data.courses, ...videoCards, ...(demo ? SAMPLE_COURSES : [])]
+  const cards = [...data.courses, ...videoCards, ...(demo ? sampleCourses(themeKey) : [])]
   const home = slug ? `/t/${slug}` : '/'
   const login = `/login?academy=${encodeURIComponent(p.slug)}`
   const contact = p.phone ? `tel:${p.phone.replace(/[^+0-9]/g, '')}` : login
   const links = [
     ['#home', 'الرئيسية'], ['#about', 'عن المستر'], ['#courses', 'الكورسات'],
     ...(posters.length > 0 ? [['#gallery', 'إعلانات المستر']] : []),
-    ...(demo ? [['#lessons', 'جرّب الشرح']] : []),
+    ...(demoLessons ? [['#lessons', 'جرّب الشرح']] : []),
     ['#faq', 'الأسئلة الشائعة'],
   ]
   const entry = asStudent
@@ -73,25 +76,25 @@ export default function TeacherLanding() {
     <div className="board min-h-screen overflow-x-clip text-ink-900" dir="rtl">
       <TeacherHeader profile={p} home={home} links={links} action={entry} />
       <main>
-        <TeacherHero profile={p} poster={posters[0]} theme={theme} demo={demo} />
+        <TeacherHero profile={p} poster={posters[0]} theme={theme} demo={demoLessons} />
 
         <section id="courses" className="mx-auto max-w-6xl px-5 py-16 sm:py-20">
           <SectionHead title="اختار خطوتك الجاية">
-            شرح منظّم، وأفكار مترابطة، وتدريب يخليك {p.subjectTheme === 'history' ? 'تفهم الأحداث والخرائط وتجاوب بثقة.' : 'تدخل على كل مسألة بثقة.'}
+            شرح منظّم، وأفكار مترابطة، وتدريب يخليك {themeKey === 'history' ? 'تفهم الأحداث والخرائط وتجاوب بثقة.' : themeKey === 'math' ? 'تدخل على كل مسألة بثقة.' : 'تدخل الامتحان بثقة.'}
           </SectionHead>
           <PlanList plans={plans} courses={data.courses} slug={p.slug} onPick={asStudent ? enter : undefined} />
           {cards.length === 0
             ? <p className="ghost-cell p-10 text-center leading-relaxed">الكورسات الجديدة في الطريق. تواصل مع المستر لمعرفة تفاصيل الاشتراك.</p>
             : <CourseSlider items={cards} plans={plans} subject={p.subject} login={login}
-                onPreview={(c, i) => setLesson(c.video || DEMO_LESSONS[i % DEMO_LESSONS.length])}
+                onPreview={(c, i) => setLesson(c.video || sampleLesson(themeKey, i))}
                 enroll={(c) => `/register?academy=${encodeURIComponent(p.slug)}&course=${c.id}`}
                 onPick={asStudent ? (c) => enter(c.id) : undefined} />}
           {demo && <p className="mt-4 text-center text-sm leading-relaxed text-ink-600">الكروت المعلّمة «نموذج تجريبي» أمثلة للعرض وأسعارها توضيحية. الاشتراك وإتاحة الكورسات الفعلية عن طريق المستر.</p>}
         </section>
 
         {posters.length > 0 && <PosterWall posters={posters} name={p.name} onOpen={setPoster} />}
-        <AboutTeacher profile={p} photo={data.coverUrl || p.photoUrl} />
-        {demo && <DemoLessons onOpen={setLesson} />}
+        <AboutTeacher profile={p} theme={themeKey} photo={data.coverUrl || p.photoUrl} />
+        {demoLessons && <DemoLessons onOpen={setLesson} />}
         <JourneySteps />
         <TeacherFaq name={p.name} />
 

@@ -14,17 +14,17 @@ import RenewalRequest from '../features/platform-subscriptions/components/Renewa
  */
 export default function MySubscriptionRenew() {
   const { user } = useAuth()
-  const { subscription, usage, invoices } = usePlatformSubscription()
+  const { subscription, usage, invoices, notOwner } = usePlatformSubscription()
   const back = (
     <Link to="/app/my-subscription" className="btn-ghost">
       <ArrowRight size={16} aria-hidden="true" /> اشتراكي
     </Link>
   )
-  if (!canViewSubscription(user?.role)) {
+  if (!canViewSubscription(user?.role) || notOwner) {
     return (
       <div className="space-y-5">
         <PageHero title="تجديد الاشتراك" group="money" />
-        <div className="card"><EmptyState icon={Lock} title="الصفحة غير متاحة لحسابك" hint="اشتراك المنصة خاص بحسابات المدرسين والسناتر." /></div>
+        <div className="card"><EmptyState icon={Lock} title="الصفحة غير متاحة لحسابك" hint="اشتراك المنصة خاص بأصحاب الأكاديميات والسناتر." /></div>
       </div>
     )
   }

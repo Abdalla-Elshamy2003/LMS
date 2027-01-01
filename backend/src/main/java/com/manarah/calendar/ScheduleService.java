@@ -45,6 +45,9 @@ public class ScheduleService {
         this.users = users; this.rooms = rooms; this.assignments = assignments; this.exams = exams;
     }
 
+    private static final java.time.ZoneId ZONE = java.time.ZoneId.of("Africa/Cairo");
+    private static final int AGENDA_DAYS = 60, MAX_AGENDA = 200;
+
     public record SlotView(Long id, Long courseId, String courseTitle, String subject, Long groupId, String groupName,
             Long teacherId, String teacherName, Long roomId, String roomName, String title, int dayOfWeek,
             LocalTime startTime, LocalTime endTime, String deliveryMode, String meetingUrl, String color,
@@ -93,19 +96,26 @@ public class ScheduleService {
         }
         Map<Long, Course> courseMap = new HashMap<>();
         visibleCourses.forEach(c -> courseMap.put(c.getId(), c));
-        List<SlotView> visibleSlots = slots.findByTenantIdAndActiveTrueOrderByDayOfWeekAscStartTimeAsc(tenant).stream()
+        List<ScheduleSlot> due = slots.findByTenantIdAndActiveTrueOrderByDayOfWeekAscStartTimeAsc(tenant).stream()
                 .filter(s -> courseMap.containsKey(s.getCourseId()))
                 .filter(s -> !Set.of(Role.STUDENT, Role.PARENT).contains(actor.getRole()) || s.getGroupId() == null
                         || visibleGroups.getOrDefault(s.getCourseId(), Set.of()).contains(s.getGroupId()))
-                .map(s -> toView(s, courseMap.get(s.getCourseId()), actor.getRole() == Role.PARENT
+                .toList();
+        Names names = new Names(due);
+        List<SlotView> visibleSlots = due.stream().map(s -> toView(s, courseMap.get(s.getCourseId()), names, actor.getRole() == Role.PARENT
                         ? String.join("، ", learnerNames.getOrDefault(slotKey(s.getCourseId(), s.getGroupId()), List.of())) : null)).toList();
         Set<Long> courseIds = courseMap.keySet();
+        // What is ahead, from the start of today: the page lists the next few, never the archive.
+        Instant now = Instant.now(), from = java.time.LocalDate.now(ZONE).atStartOfDay(ZONE).toInstant(), to = from.plus(AGENDA_DAYS, java.time.temporal.ChronoUnit.DAYS);
+        boolean learner = Set.of(Role.STUDENT, Role.PARENT).contains(actor.getRole());
         List<AgendaItem> agenda = new ArrayList<>();
-        assignments.findByTenantId(tenant).stream().filter(a -> courseIds.contains(a.getCourseId()) && a.getDeadline() != null)
+        assignments.findByTenantId(tenant).stream().filter(a -> courseIds.contains(a.getCourseId()) && inside(a.getDeadline(), from, to))
+                .filter(a -> !learner || a.getStartAt() == null || !a.getStartAt().isAfter(now))
                 .forEach(a -> { Course c = courseMap.get(a.getCourseId()); agenda.add(new AgendaItem(a.getId(), "HOMEWORK", c.getId(), c.getTitle(), c.getSubject(), a.getTitle(), a.getDeadline(), "UPCOMING")); });
-        exams.findByTenantId(tenant).stream().filter(e -> courseIds.contains(e.getCourseId()) && e.getStartAt() != null && !"DRAFT".equals(e.getStatus()))
+        exams.findByTenantId(tenant).stream().filter(e -> courseIds.contains(e.getCourseId()) && inside(e.getStartAt(), from, to) && !"DRAFT".equals(e.getStatus()))
                 .forEach(e -> { Course c = courseMap.get(e.getCourseId()); agenda.add(new AgendaItem(e.getId(), "EXAM", c.getId(), c.getTitle(), c.getSubject(), e.getTitle(), e.getStartAt(), e.getStatus())); });
         agenda.sort(Comparator.comparing(AgendaItem::at));
+        if (agenda.size() > MAX_AGENDA) agenda.subList(MAX_AGENDA, agenda.size()).clear();
         List<String> subjects = visibleCourses.stream().map(Course::getSubject).filter(Objects::nonNull).distinct().sorted().toList();
         return new ScheduleView(visibleSlots, agenda, subjects);
     }
@@ -116,16 +126,17 @@ public class ScheduleService {
         Course course = canManage(actor, req.courseId());
         ScheduleSlot s = new ScheduleSlot(); s.setTenantId(actor.getTenantId());
         apply(actor, course, s, req); checkConflict(actor.getTenantId(), s, null);
-        return toView(slots.save(s), course, null);
+        return toView(slots.save(s), course, new Names(List.of(s)), null);
     }
 
     @Transactional
     public SlotView update(UserPrincipal actor, Long id, SaveRequest req) {
         validate(req);
         ScheduleSlot s = slots.findByTenantIdAndId(actor.getTenantId(), id).orElseThrow(() -> NotFoundException.of("الموعد", id));
+        canManage(actor, s.getCourseId()); // the slot as it is now, before the course it is being moved to
         Course course = canManage(actor, req.courseId());
         apply(actor, course, s, req); checkConflict(actor.getTenantId(), s, id);
-        return toView(slots.save(s), course, null);
+        return toView(slots.save(s), course, new Names(List.of(s)), null);
     }
 
     @Transactional
@@ -171,10 +182,25 @@ public class ScheduleService {
                 .anyMatch(s -> (candidate.getTeacherId() != null && Objects.equals(s.getTeacherId(), candidate.getTeacherId())) || (candidate.getRoomId() != null && Objects.equals(s.getRoomId(), candidate.getRoomId())) || (candidate.getGroupId() != null && Objects.equals(s.getGroupId(), candidate.getGroupId())));
         if (conflict) throw new ConflictException("يوجد تعارض مع موعد آخر للمدرس أو المجموعة أو القاعة");
     }
-    private SlotView toView(ScheduleSlot s, Course c, String learnerNames) {
-        return new SlotView(s.getId(), c.getId(), c.getTitle(), c.getSubject(), s.getGroupId(), s.getGroupId() == null ? null : groups.findByTenantIdAndId(s.getTenantId(), s.getGroupId()).map(g -> g.getName()).orElse(null),
-                s.getTeacherId(), s.getTeacherId() == null ? null : users.findByTenantIdAndId(s.getTenantId(), s.getTeacherId()).map(u -> u.getFullName()).orElse(null),
-                s.getRoomId(), s.getRoomId() == null ? null : rooms.findByTenantIdAndId(s.getTenantId(), s.getRoomId()).map(r -> r.getName()).orElse(null), s.getTitle(), s.getDayOfWeek(), s.getStartTime(), s.getEndTime(), s.getDeliveryMode(), s.getMeetingUrl(), s.getColor(), learnerNames);
+    private static boolean inside(Instant at, Instant from, Instant to) { return at != null && !at.isBefore(from) && at.isBefore(to); }
+
+    private SlotView toView(ScheduleSlot s, Course c, Names n, String learnerNames) {
+        return new SlotView(s.getId(), c.getId(), c.getTitle(), c.getSubject(), s.getGroupId(), n.groups.get(s.getGroupId()),
+                s.getTeacherId(), n.teachers.get(s.getTeacherId()), s.getRoomId(), n.rooms.get(s.getRoomId()), s.getTitle(), s.getDayOfWeek(),
+                s.getStartTime(), s.getEndTime(), s.getDeliveryMode(), s.getMeetingUrl(), s.getColor(), learnerNames);
+    }
+
+    /** The group, teacher and room names of a list of slots, each kind read once. */
+    private final class Names {
+        final Map<Long, String> groups = new HashMap<>(), teachers = new HashMap<>(), rooms = new HashMap<>();
+        Names(List<ScheduleSlot> of) {
+            ScheduleService.this.groups.findAllById(ids(of, ScheduleSlot::getGroupId)).forEach(g -> groups.put(g.getId(), g.getName()));
+            users.findAllById(ids(of, ScheduleSlot::getTeacherId)).forEach(u -> teachers.put(u.getId(), u.getFullName()));
+            ScheduleService.this.rooms.findAllById(ids(of, ScheduleSlot::getRoomId)).forEach(r -> rooms.put(r.getId(), r.getName()));
+        }
+        private static List<Long> ids(List<ScheduleSlot> of, java.util.function.Function<ScheduleSlot, Long> ref) {
+            return of.stream().map(ref).filter(Objects::nonNull).distinct().toList();
+        }
     }
 
     private static String slotKey(Long courseId, Long groupId) { return courseId + ":" + (groupId == null ? "all" : groupId); }

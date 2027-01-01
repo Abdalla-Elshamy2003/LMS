@@ -46,11 +46,9 @@ public final class PlatformReceiptBoundaryFilter extends OncePerRequestFilter {
             if ("OPTIONS".equals(r.getMethod())) { chain.doFilter(r, response); return; }
             if (!"GET".equals(r.getMethod())) throw new PlatformReceiptException(405, "TRACKING_METHOD_NOT_ALLOWED");
             PlatformApplicationTrackingRoutes.validateInput(r);
-            try { trackingLimits.ip(ips.resolve(r)); }
-            catch (PlatformReceiptException e) {
-                if (e.code.startsWith("TRACKING_")) throw e;
-                throw PlatformApplicationTrackingRoutes.unavailable();
-            }
+            // Reading needs the address only as a rate-limit key (the token is the authority), so an unconfigured
+            // proxy must not close tracking. Receipt uploads above keep the strict answer.
+            trackingLimits.ip(ips.bestEffort(r));
             var headers = Collections.list(r.getHeaders("Authorization"));
             if (headers.size() != 1 || headers.getFirst().length() > 4096
                     || !headers.getFirst().matches("(?i:Application) [A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"))

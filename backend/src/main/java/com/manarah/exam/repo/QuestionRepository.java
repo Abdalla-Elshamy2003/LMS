@@ -1,5 +1,6 @@
 package com.manarah.exam.repo;
 
+import java.util.Collection;
 import com.manarah.exam.domain.Question;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,7 +15,9 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     Optional<Question> findByTenantIdAndId(Long tenantId, Long id);
 
-    Optional<Question> findByTenantIdAndImageKey(Long tenantId, String imageKey);
+    List<Question> findByTenantIdAndIdIn(Long tenantId, Collection<Long> ids);
+
+    List<Question> findByTenantIdAndImageKey(Long tenantId, String imageKey);
 
     long countByTenantId(Long tenantId);
 
@@ -27,7 +30,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Query("""
             SELECT q FROM Question q
             WHERE q.tenantId = :tenantId
-              AND (:subject IS NULL OR q.subject = :subject)
+              AND (CAST(:subject AS string) IS NULL OR LOWER(q.subject) LIKE LOWER(CONCAT('%', CAST(:subject AS string), '%')))
               AND (:difficulty IS NULL OR q.difficulty = :difficulty)
               AND (:type IS NULL OR q.type = :type)
               AND (CAST(:q AS string) IS NULL OR LOWER(q.stem) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%')))

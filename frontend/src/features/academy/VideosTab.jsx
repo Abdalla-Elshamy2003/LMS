@@ -7,7 +7,7 @@ import { DataTable, Ltr, PendingButton, useConfirm } from '../_shared'
 import { BLANK_VIDEO } from './academy.config'
 import { bindField } from './controls'
 
-const fallbackPoster = (index) => `/images/course-${(index % 6) + 1}.png`
+const fallbackPoster = (index) => `/images/course-${(index % 6) + 1}.jpg`
 
 const VIDEO_COLUMNS = [
   {

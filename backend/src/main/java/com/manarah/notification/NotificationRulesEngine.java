@@ -116,15 +116,13 @@ public class NotificationRulesEngine {
             List<String> channels = Arrays.stream(rule.getChannels().split(",")).map(String::trim).filter(c -> !c.isEmpty()).toList();
             if (rule.isNotifyParent()) {
                 for (Guardian g : resolveGuardians(tenantId, studentId)) {
-                    // No userId check here on purpose: a guardian added at registration has a phone
-                    // and no account, and skipping them meant the parents these alerts are for
-                    // received nothing at all. notify() dispatches WhatsApp/SMS either way and only
-                    // files an in-app copy when there is an account to file it against.
-                    if (g.getUserId() == null && (g.getPhone() == null || g.getPhone().isBlank())) {
+                    // A guardian added at registration has a phone and no account; they still get the outside message.
+                    if (g.getUserId() == null && blank(g.getPhone()) && blank(g.getEmail())) {
                         continue;
                     }
                     notifications.notify(tenantId, new NotificationDtos.NotifyCommand(
-                            g.getUserId(), g.getPhone(), category, body, category, "STUDENT", studentId, channels));
+                            g.getUserId(), g.getPhone(), category, body, category, "STUDENT", studentId, channels,
+                            g.getEmail(), g.getFullName()));
                 }
             }
             if (rule.isNotifyTeacher()) {
@@ -163,6 +161,8 @@ public class NotificationRulesEngine {
         }
         return teacherIds;
     }
+
+    private static boolean blank(String s) { return s == null || s.isBlank(); }
 
     private static String fmt(double d) {
         return d == Math.floor(d) ? String.valueOf((long) d) : String.valueOf(Math.round(d * 10) / 10.0);

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Maximize, ShieldCheck, RotateCcw, MonitorSmartphone, EyeOff, Pause } from 'lucide-react'
 import api from '../../lib/api'
 import { apiErrorMessage } from '../../lib/apiError'
+import { readAcademy } from '../../lib/session'
+import { embedUrl } from '../../lib/videoEmbed'
 
-function youtube(url) {
-  try { const u = new URL(url); const id = u.hostname === 'youtu.be' ? u.pathname.slice(1) : ['youtube.com','www.youtube.com','m.youtube.com'].includes(u.hostname) ? u.searchParams.get('v') || u.pathname.split('/embed/')[1] : null; return /^[\w-]{11}$/.test(id || '') ? `https://www.youtube-nocookie.com/embed/${id}?fs=0` : null } catch { return null }
-}
+// The frame's own full-screen button would cover the watermark; ours keeps it on top.
+const frame = (url) => { const src = embedUrl(url); return src && `${src}${src.includes('?') ? '&' : '?'}fs=0` }
 const BLOCKED_KEYS = e => e.key === 'PrintScreen' || e.key === 'F12' || (e.ctrlKey && ['s', 'u', 'p'].includes(e.key.toLowerCase())) || (e.ctrlKey && e.shiftKey && ['i', 'j', 'c', 's'].includes(e.key.toLowerCase())) || (e.metaKey && e.shiftKey && ['3', '4', '5', 's'].includes(e.key.toLowerCase()))
 
 /**
@@ -29,7 +30,7 @@ export default function ProtectedVideo({ material, videoRef, position = 0, onPro
     try {
       resume.current = videoRef.current?.currentTime || resume.current
       const { data } = await api.post(`/files/playback/${material.id}/session`)
-      const academy = JSON.parse(sessionStorage.getItem('manarah_academy') || 'null')
+      const academy = readAcademy()
       if ((data.mode === 'SESSION' || data.mode === 'HLS') && academy) data.url += `&academy=${encodeURIComponent(academy.id)}`
       setSession(data); sessionRef.current = data
     } catch(e) { setError(apiErrorMessage(e, 'تعذّر بدء المشاهدة؛ أعد المحاولة')) }
@@ -107,14 +108,14 @@ export default function ProtectedVideo({ material, videoRef, position = 0, onPro
     })
     return () => { dead = true; stop.abort(); hls?.destroy() }
   }, [session?.url])
-  const embed = session?.mode === 'DRM' ? session.url : youtube(session?.url)
+  const embed = session?.mode === 'DRM' ? session.url : frame(session?.url)
   const positions = [{ top: '10%', left: '5%' }, { top: '16%', right: '6%' }, { bottom: '26%', left: '7%' }, { bottom: '20%', right: '5%' }]
   const SHIELD = { hidden: ['أوقفنا الفيديو عند مغادرة الصفحة', Pause], blur: ['أوقفنا الفيديو لأن نافذة أخرى صارت في المقدمة', Pause], capture: ['أوقفنا الفيديو عند محاولة التقاط الشاشة', EyeOff] }
   return <div ref={container} className="relative h-full w-full select-none bg-black" onContextMenu={e => e.preventDefault()} onDragStart={e => e.preventDefault()}>
     {error ? <div role="alert" className="grid h-full content-center justify-items-center gap-4 p-6 text-center text-sm text-white"><p>{error}</p><button onClick={load} className="btn-primary"><RotateCcw size={16} /> إعادة المحاولة</button></div>
     : ended ? <div role="alert" className="grid h-full content-center justify-items-center gap-4 p-6 text-center text-sm text-white"><MonitorSmartphone size={40} className="text-amber-300" /><p className="max-w-sm leading-7">{ended}</p><p className="text-xs text-ink-300">حسابك مسموح له بجهاز واحد في نفس الوقت. لو ده أنت، أعد المتابعة هنا وسيتوقف الجهاز الآخر.</p><button onClick={load} className="btn-primary"><RotateCcw size={16} /> المتابعة على هذا الجهاز</button></div>
     : !session ? <div role="status" className="grid h-full place-items-center text-sm text-ink-200">جارٍ التحقق من تصريح المشاهدة...</div>
-    : embed ? <iframe title={material.title} src={embed} referrerPolicy="no-referrer" allow="encrypted-media; autoplay" sandbox="allow-scripts allow-same-origin allow-presentation" className="h-full w-full" />
+    : embed ? <iframe title={material.title} src={embed} referrerPolicy="strict-origin-when-cross-origin" allow="encrypted-media; autoplay" sandbox="allow-scripts allow-same-origin allow-presentation" className="h-full w-full" />
     : <video ref={videoRef} src={session.mode === 'HLS' ? undefined : session.url} controls controlsList="nodownload noremoteplayback nofullscreen noplaybackrate" disablePictureInPicture disableRemotePlayback playsInline preload="metadata" className="h-full w-full" style={{ WebkitTouchCallout: 'none' }}
         onLoadedMetadata={e => { if (resume.current < e.currentTarget.duration) e.currentTarget.currentTime = resume.current }}
         onPlay={() => { setShield(null); lastTick.current = Date.now(); if (sessionRef.current?.mode === 'SESSION' && Date.now() > Date.parse(sessionRef.current.expiresAt)) load() }}

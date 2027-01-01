@@ -4,6 +4,7 @@ import api, { fileUrl } from '../../../lib/api'
 import { apiErrorMessage } from '../../../lib/apiError'
 import { toLocalInput } from '../../../lib/csv'
 import { Modal } from '../../../components/ui'
+import { CourseSelect } from '../../_shared'
 import AttachmentPicker from '../../assessment/AttachmentPicker'
 import RubricBuilder, { rubricTotal, serializeRubric } from '../../assessment/RubricBuilder'
 
@@ -28,7 +29,7 @@ export default function AssignmentForm({ courses, assignment, onClose, onSaved }
       let fileKey = uploadedKey
       if (files[0] && !fileKey) { const fd = new FormData(); fd.append('file', files[0]); fd.append('folder', 'assignments'); fileKey = (await api.post('/files/upload', fd)).data.fileKey; setUploadedKey(fileKey) }
       const body = { title: form.title.trim(), description: form.description, deadline: form.deadline ? new Date(form.deadline).toISOString() : null, startAt: form.startAt ? new Date(form.startAt).toISOString() : null, maxScore: Number(form.maxScore), allowLate: form.allowLate, latePenaltyPercent: Number(form.latePenaltyPercent) || 0, rubric: r }
-      if (assignment) await api.put(`/homework/assignments/${assignment.id}`, { ...body, fileKey: fileKey || null, clearFile: !fileKey && !keepFile, clearDeadline: !form.deadline, clearRubric: !r, ...(frozen ? { maxScore: null, rubric: null, clearRubric: null } : {}) })
+      if (assignment) await api.put(`/homework/assignments/${assignment.id}`, { ...body, fileKey: fileKey || null, clearFile: !fileKey && !keepFile, clearDeadline: !form.deadline, clearStart: !form.startAt, clearRubric: !r, ...(frozen ? { maxScore: null, rubric: null, clearRubric: null } : {}) })
       else await api.post('/homework/assignments', { ...body, courseId: Number(form.courseId), fileKey })
       onSaved()
     } catch (e) { setErr(apiErrorMessage(e, 'تعذّر حفظ الواجب')) } finally { setSaving(false) }
@@ -38,7 +39,8 @@ export default function AssignmentForm({ courses, assignment, onClose, onSaved }
       footer={<><button onClick={save} disabled={saving} className="btn-primary">{saving ? 'جارٍ الحفظ...' : assignment ? 'حفظ التعديلات' : 'نشر الواجب'}</button><button onClick={onClose} className="btn-ghost">إلغاء</button></>}>
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-4">
-          <div><label className="label">الكورس</label><select aria-label="الكورس" className="input" value={form.courseId} onChange={set('courseId')} disabled={!!assignment}><option value="">— اختر —</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></div>
+          <CourseSelect courses={assignment && !courses.some((c) => c.id === assignment.courseId) ? [...courses, { id: assignment.courseId, title: assignment.courseTitle }] : courses}
+            value={form.courseId} onChange={(courseId) => setForm((f) => ({ ...f, courseId }))} allLabel="— اختر الكورس —" disabled={!!assignment} />
           <div><label className="label">عنوان الواجب</label><input aria-label="عنوان الواجب" dir="auto" className="input" value={form.title} onChange={set('title')} placeholder="ورقة تمارين 3" /></div>
           <div><label className="label">التعليمات</label><textarea aria-label="التعليمات" dir="auto" className="input" rows={4} value={form.description} onChange={set('description')} placeholder="ما المطلوب بالضبط؟ كيف يُسلَّم (صور، PDF، نص)؟" /></div>
           <div><label className="label">ملف الواجب (اختياري) — يظهر لكل طلاب الكورس</label>{assignment?.fileKey && keepFile && !files.length && <div className="mb-2 flex items-center gap-2 text-xs"><a className="btn-soft py-1.5" href={fileUrl(assignment.fileKey)} target="_blank" rel="noreferrer"><Paperclip size={13} /> الملف الحالي</a><button type="button" className="min-h-[36px] px-2 font-semibold text-rose-700 hover:underline" onClick={() => setKeepFile(false)}>إزالة</button></div>}<AttachmentPicker submission={false} disabled={saving} files={files} onChange={f => { setFiles(f); setUploadedKey(null) }} /></div>

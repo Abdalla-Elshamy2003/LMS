@@ -63,7 +63,7 @@ export default function SuccessStories() {
         ))}
       </section>
 
-      <ClosingBand title="كن أنت القصة الجاية" text="ابدأ تجربتك المجانية الآن وشوف الفرق بنفسك" />
+      <ClosingBand title="كن أنت القصة الجاية" text="شوف الخطط وأسعارها، واختار اللي يناسب شغلك." />
     </MarketingPage>
   )
 }

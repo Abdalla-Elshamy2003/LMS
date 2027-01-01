@@ -19,7 +19,7 @@ export default function CaseList({ cases, selectedId, onSelect, staff = false })
                   <span className="text-xs text-ink-500"><bdi dir="ltr">#{item.id}</bdi> · {timeAgo(item.lastMessageAt)}</span>
                 </span>
                 <span className="mt-2 line-clamp-2 block text-sm font-bold text-ink-900">{item.subject}</span>
-                <span className="mt-1 block truncate text-xs text-ink-500">{item.studentName || item.createdByName} · {item.assignedTeacherName || 'الإدارة'}</span>
+                <span className="mt-1 block truncate text-xs text-ink-500">{[item.academyName, item.studentName || item.createdByName, item.assignedTeacherName || 'الإدارة'].filter(Boolean).join(' · ')}</span>
               </button>
             </li>
           )

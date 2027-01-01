@@ -1,11 +1,16 @@
 package com.manarah.web;
 
+import com.manarah.academy.AcademyAccess;
+import com.manarah.academy.HeadOffice;
+import com.manarah.center.CenterScope;
 import com.manarah.common.exception.ApiExceptions.NotFoundException;
+import com.manarah.course.domain.Course;
 import com.manarah.course.repo.CourseRepository;
 import com.manarah.course.repo.CourseModuleRepository;
 import com.manarah.course.repo.LessonRepository;
 import com.manarah.enrollment.repo.EnrollmentRepository;
 import com.manarah.identity.domain.Role;
+import com.manarah.identity.domain.User;
 import com.manarah.identity.repo.UserRepository;
 import com.manarah.org.repo.TenantRepository;
 import com.manarah.student.repo.StudentRepository;
@@ -22,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
+import java.util.stream.Collectors;
 
 /** Public, unauthenticated endpoints powering the marketing landing page + trial registration. */
 @RestController
@@ -40,12 +46,19 @@ public class PublicController {
     private final FileSessionCookie fileSessionCookie;
     private final com.manarah.academy.TeacherAcademyRepository academies;
     private final com.manarah.subscription.PlanAccess planAccess;
+    private final AcademyAccess academyAccess;
+    private final CenterScope centers;
+    private final HeadOffice headOffice;
 
     public PublicController(TenantRepository tenants, UserRepository users, CourseRepository courses,
                            StudentRepository students, CourseModuleRepository modules, LessonRepository lessons,
                            EnrollmentRepository enrollments, RegistrationService registrationService,
                            FileSessionCookie fileSessionCookie, com.manarah.academy.TeacherAcademyRepository academies,
-                           com.manarah.subscription.PlanAccess planAccess) {
+                           com.manarah.subscription.PlanAccess planAccess, AcademyAccess academyAccess, CenterScope centers,
+                           HeadOffice headOffice) {
+        this.academyAccess = academyAccess;
+        this.centers = centers;
+        this.headOffice = headOffice;
         this.academies = academies;
         this.planAccess = planAccess;
         this.tenants = tenants;
@@ -61,7 +74,7 @@ public class PublicController {
 
     @GetMapping("/teachers/{id}")
     public Map<String, Object> teacher(@PathVariable Long id) {
-        var teacher = users.findById(id).filter(u -> u.getRole() == Role.TEACHER)
+        var teacher = users.findById(id).filter(u -> u.getRole() == Role.TEACHER && "ACTIVE".equals(u.getStatus()) && u.getBlockedAt() == null)
                 .filter(u -> publiclyVisible(u.getTenantId()))
                 .orElseThrow(() -> NotFoundException.of("المدرس", id));
         var taught = courses.findByTenantIdAndTeacherId(teacher.getTenantId(), id).stream()
@@ -130,45 +143,42 @@ public class PublicController {
         }).orElse(null);
     }
 
-    /** An academy tenant is public only while its page is published; the main tenant always is. */
+    /** A teacher's space is public while its page is published and the teacher is not blocked, a center's never is, and head office always is. */
     private boolean publiclyVisible(Long tenantId) {
-        return academies.findByTenantId(tenantId).map(a -> a.isPublished()).orElse(true);
+        return academies.findByTenantId(tenantId).map(a -> a.isPublished() && !academyAccess.teacherBlocked(a))
+                .orElseGet(() -> !centers.isCenterTenant(tenantId));
     }
 
     @GetMapping("/landing")
     public Map<String, Object> landing(@RequestParam(required = false) String tenant) {
-        var t = (tenant != null ? tenants.findBySlug(tenant) : tenants.findAll().stream().findFirst())
-                .orElseThrow(() -> new NotFoundException("لا توجد مؤسسة"));
-        Long id = t.getId();
+        var t = (tenant == null ? tenants.findById(headOffice.tenantId()) : tenants.findBySlug(tenant))
+                .filter(found -> publiclyVisible(found.getId())).orElseThrow(() -> new NotFoundException("الصفحة غير متاحة"));
+        var staff = users.findByTenantIdAndRole(t.getId(), Role.TEACHER).stream()
+                .filter(u -> "ACTIVE".equals(u.getStatus()) && u.getBlockedAt() == null).toList();
+        Map<Long, String> names = staff.stream().collect(Collectors.toMap(User::getId, User::getFullName));
+        // A course without a teacher belongs to head office itself; one whose teacher is gone is not on offer.
+        var open = courses.findByTenantId(t.getId()).stream().filter(c -> "ACTIVE".equals(c.getStatus()))
+                .filter(c -> c.getTeacherId() == null || names.containsKey(c.getTeacherId())).toList();
+        Map<Long, Long> taught = open.stream().filter(c -> c.getTeacherId() != null)
+                .collect(Collectors.groupingBy(Course::getTeacherId, Collectors.counting()));
 
-        List<Map<String, Object>> teacherList = users.findByTenantIdAndRole(id, Role.TEACHER).stream().map(u ->
-                Map.<String, Object>of(
-                        "id", u.getId(),
-                        "name", u.getFullName(),
-                        "title", nn(u.getTitle(), "مدرس"),
-                        "subjects", nn(u.getSubjects(), ""),
-                        "bio", nn(u.getBio(), "خبرة واسعة في التدريس وشرح مبسّط يوصل المعلومة."),
-                        "photoUrl", nn(u.getPhotoUrl(), ""),
-                        "courses", courses.findByTenantIdAndTeacherId(id, u.getId()).size())).toList();
-
-        List<Map<String, Object>> courseList = courses.findByTenantId(id).stream().map(c -> {
-                    Map<String, Object> item = new LinkedHashMap<>();
-                    item.put("id", c.getId()); item.put("title", c.getTitle()); item.put("subject", nn(c.getSubject(), ""));
-                    item.put("gradeLevel", nn(c.getGradeLevel(), "")); item.put("price", c.getPrice());
-                    item.put("discountPercent", c.getDiscountPercent()); item.put("finalPrice", c.getFinalPrice());
-                    item.put("teacherName", c.getTeacherId() == null ? "" : users.findById(c.getTeacherId()).map(u -> u.getFullName()).orElse(""));
-                    item.put("coverUrl", nn(c.getCoverUrl(), ""));
-                    return item;
-                }).toList();
-
+        List<Map<String, Object>> teacherList = staff.stream().map(u -> Map.<String, Object>of(
+                "id", u.getId(), "name", u.getFullName(), "title", nn(u.getTitle(), "مدرس"), "subjects", nn(u.getSubjects(), ""),
+                "bio", nn(u.getBio(), "خبرة واسعة في التدريس وشرح مبسّط يوصل المعلومة."), "photoUrl", nn(u.getPhotoUrl(), ""),
+                "courses", taught.getOrDefault(u.getId(), 0L))).toList();
+        List<Map<String, Object>> courseList = open.stream().map(c -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", c.getId()); item.put("title", c.getTitle()); item.put("subject", nn(c.getSubject(), ""));
+            item.put("gradeLevel", nn(c.getGradeLevel(), "")); item.put("price", c.getPrice());
+            item.put("discountPercent", c.getDiscountPercent()); item.put("finalPrice", c.getFinalPrice());
+            item.put("teacherName", c.getTeacherId() == null ? "" : names.get(c.getTeacherId()));
+            item.put("coverUrl", nn(c.getCoverUrl(), ""));
+            return item;
+        }).toList();
         return Map.of(
                 "tenant", Map.of("name", t.getName(), "slug", t.getSlug(), "color", nn(t.getPrimaryColor(), "#0284c7")),
-                "stats", Map.of(
-                        "students", students.countByTenantId(id),
-                        "teachers", users.countByTenantIdAndRole(id, Role.TEACHER),
-                        "courses", courses.countByTenantId(id)),
-                "teachers", teacherList,
-                "courses", courseList);
+                "stats", Map.of("students", students.countByTenantId(t.getId()), "teachers", staff.size(), "courses", open.size()),
+                "teachers", teacherList, "courses", courseList);
     }
 
     @PostMapping("/register")

@@ -25,6 +25,7 @@ import static org.mockito.Mockito.*;
         "manarah.security.jwt.secret=" + PlatformReceiptFoundationTest.SECRET, "manarah.demo.seed-enabled=false",
         "manarah.receipts.trusted-boundary-verified=true", "manarah.receipts.trusted-proxy-cidrs[0]=127.0.0.0/8",
         "server.forward-headers-strategy=none"})
+@org.junit.jupiter.api.Tag("isolated-container")
 class PlatformApplicationTrackingJettyTest {
     private static final Path TEMP = temp();
     private static Path temp() {

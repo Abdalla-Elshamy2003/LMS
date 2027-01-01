@@ -14,7 +14,7 @@ export const NAV_LINKS = [
 ]
 
 const LOGIN = { to: '/login', label: 'دخول' }
-const START = { to: '/register', label: 'ابدأ دلوقتي' }
+const START = { to: '/register', label: 'حساب طالب' }
 
 /**
  * Header of every public page: the logo, the site links, sign-in and the way to start, on a solid white bar

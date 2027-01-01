@@ -3,7 +3,9 @@ package com.manarah.identity;
 import com.manarah.common.exception.ApiExceptions.ConflictException;
 import com.manarah.common.exception.ApiExceptions.NotFoundException;
 import com.manarah.common.exception.ApiExceptions.BadRequestException;
+import com.manarah.common.exception.ApiExceptions.ForbiddenException;
 import com.manarah.common.tenant.TenantContext;
+import com.manarah.common.util.Phones;
 import com.manarah.course.repo.CourseRepository;
 import com.manarah.enrollment.repo.EnrollmentRepository;
 import com.manarah.identity.domain.Role;
@@ -17,9 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Pattern;
 
 @Service
 public class UserService {
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
 
     private final UserRepository users;
     private final CourseRepository courses;
@@ -27,9 +32,12 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final com.manarah.audit.AuditService audit;
     private final com.manarah.academy.TeacherAcademyRepository academies;
+    private final com.manarah.org.repo.BranchRepository branches;
 
     public UserService(UserRepository users, CourseRepository courses, EnrollmentRepository enrollments,
-                       PasswordEncoder passwordEncoder, com.manarah.academy.TeacherAcademyRepository academies, com.manarah.audit.AuditService audit) {
+                       PasswordEncoder passwordEncoder, com.manarah.academy.TeacherAcademyRepository academies, com.manarah.audit.AuditService audit,
+                       com.manarah.org.repo.BranchRepository branches) {
+        this.branches = branches;
         this.academies = academies;
         this.users = users;
         this.courses = courses;
@@ -41,6 +49,9 @@ public class UserService {
     public record UserSummary(Long id, String fullName, String email, String phone, String role, String roleArabic,
                               String status, Long branchId, String subjects, String bio, String photoUrl,
                               String schedule, String title) {
+        UserSummary withoutContact() {
+            return new UserSummary(id, fullName, null, null, role, roleArabic, status, branchId, subjects, bio, photoUrl, schedule, title);
+        }
     }
 
     public record CreateUserRequest(String fullName, String email, String phone, String password, String role,
@@ -97,13 +108,18 @@ public class UserService {
         audit.record(actor, "PASSWORD_CHANGED", "User", u.getId(), null, "credentials rotated");
     }
 
+    /** Everyone who works here. Students and parents have their own lists. */
     public List<UserSummary> staff() {
         return users.findByTenantId(TenantContext.require(), org.springframework.data.domain.Pageable.unpaged())
-                .stream().map(this::toSummary).toList();
+                .stream().filter(u -> RoleRules.isStaffAccount(u.getRole())).map(this::toSummary).toList();
     }
 
-    public List<UserSummary> byRole(String role) {
-        return users.findByTenantIdAndRole(TenantContext.require(), Role.valueOf(role)).stream().map(this::toSummary).toList();
+    /** Colleagues by role, for pickers. Emails and phones go to admins only, and so do the lists of students and parents. */
+    public List<UserSummary> byRole(UserPrincipal actor, String roleName) {
+        Role role = RoleRules.parse(roleName);
+        if (!actor.isAdmin() && !RoleRules.isStaffAccount(role)) throw new ForbiddenException("القايمة دي متاحة للإدارة بس");
+        return users.findByTenantIdAndRole(TenantContext.require(), role).stream().map(this::toSummary)
+                .map(u -> actor.isAdmin() ? u : u.withoutContact()).toList();
     }
 
     /** Teachers with what they teach, their schedule and how many students — for staff management.
@@ -130,44 +146,95 @@ public class UserService {
     @Transactional
     public UserSummary create(UserPrincipal actor, CreateUserRequest req) {
         Long tenantId = TenantContext.require();
-        if (academies.findByTenantId(tenantId).isPresent() && "TEACHER".equals(req.role()))
+        boolean headOffice = academies.findByTenantId(tenantId).isEmpty();
+        Role role = RoleRules.parse(req.role());
+        RoleRules.requireMayGrant(actor.getRole(), role, headOffice);
+        if (!headOffice && role == Role.TEACHER)
             throw new BadRequestException("هذه المساحة مخصصة لمدرس واحد. أنشئ مساحة مستقلة للمدرس الجديد من الإدارة الرئيسية.");
-        if (users.existsByTenantIdAndEmailIgnoreCase(tenantId, req.email())) {
-            throw new ConflictException("البريد الإلكتروني مستخدم بالفعل");
-        }
+        if (req.fullName() == null) throw new BadRequestException("اكتب الاسم");
+        if (req.email() == null) throw new BadRequestException("اكتب البريد الإلكتروني");
         User u = new User();
         u.setTenantId(tenantId);
+        u.setRole(role);
         apply(u, req);
         u.setPasswordHash(passwordEncoder.encode(PasswordPolicy.requireStrong(req.password())));
         users.save(u);
+        audit.record(actor, "USER_CREATED", "User", u.getId(), null, role.name() + " " + u.getEmail());
         return toSummary(u);
     }
 
+    /** Head office may also edit the teacher of a space it runs: the staff page lists them together. */
     @Transactional
-    public UserSummary update(Long id, CreateUserRequest req) {
-        Long tenantId = TenantContext.require();
-        User u = users.findByTenantIdAndId(tenantId, id).orElseThrow(() -> NotFoundException.of("المستخدم", id));
-        academies.findByTenantId(tenantId).ifPresent(a -> {
-            if (req.role() != null && (("TEACHER".equals(req.role()) && !a.getTeacherId().equals(id))
-                || (a.getTeacherId().equals(id) && !"TEACHER".equals(req.role()))))
-                throw new BadRequestException("لا يمكن تغيير مدرس هذه المساحة أو إضافة مدرس آخر إليها");
-        });
+    public UserSummary update(UserPrincipal actor, Long id, CreateUserRequest req) {
+        User u = users.findById(id).filter(x -> academies.visibleTenantIds(TenantContext.require()).contains(x.getTenantId()))
+                .orElseThrow(() -> NotFoundException.of("المستخدم", id));
+        boolean self = u.getId().equals(actor.getId());
+        if (!self) RoleRules.requireMayEdit(actor.getRole(), u.getRole());
+        Role before = u.getRole();
+        Role wanted = req.role() == null ? before : RoleRules.parse(req.role());
+        if (wanted != before) changeRole(actor, u, wanted, self);
+        String email = u.getEmail(), profile = profileLine(u);
         apply(u, req);
         users.save(u);
+        if (wanted != before) audit.record(actor, "USER_ROLE_CHANGED", "User", id, before.name(), wanted.name());
+        if (!email.equals(u.getEmail())) audit.record(actor, "USER_EMAIL_CHANGED", "User", id, email, u.getEmail());
+        if (!profile.equals(profileLine(u))) audit.record(actor, "USER_UPDATED", "User", id, profile, profileLine(u));
         return toSummary(u);
     }
 
+    private void changeRole(UserPrincipal actor, User u, Role wanted, boolean self) {
+        if (self) throw new BadRequestException("مينفعش تغيّر دورك بنفسك");
+        var academy = academies.findByTenantId(u.getTenantId());
+        RoleRules.requireMayGrant(actor.getRole(), wanted, academy.isEmpty());
+        if (academy.isPresent() && (wanted == Role.TEACHER || u.getId().equals(academy.get().getTeacherId())))
+            throw new BadRequestException("لا يمكن تغيير مدرس هذه المساحة أو إضافة مدرس آخر إليها");
+        u.setRole(wanted);
+    }
+
+    private static String profileLine(User u) {
+        return Objects.toString(u.getFullName(), "") + " | " + Objects.toString(u.getPhone(), "");
+    }
+
+    /** Fields left out of the request stay as they are. */
     private void apply(User u, CreateUserRequest req) {
-        if (req.fullName() != null) u.setFullName(req.fullName());
-        if (req.email() != null) u.setEmail(req.email());
-        if (req.phone() != null) u.setPhone(req.phone());
-        if (req.role() != null) u.setRole(Role.valueOf(req.role()));
-        if (req.branchId() != null) u.setBranchId(req.branchId());
-        if (req.subjects() != null) u.setSubjects(req.subjects());
-        if (req.bio() != null) u.setBio(req.bio());
-        if (req.photoUrl() != null) u.setPhotoUrl(req.photoUrl());
-        if (req.schedule() != null) u.setSchedule(req.schedule());
-        if (req.title() != null) u.setTitle(req.title());
+        if (req.fullName() != null) {
+            if (req.fullName().isBlank()) throw new BadRequestException("اكتب الاسم");
+            u.setFullName(text(req.fullName(), 120, "الاسم"));
+        }
+        if (req.email() != null) u.setEmail(email(u, req.email()));
+        if (req.phone() != null) u.setPhone(Phones.optional(req.phone()));
+        if (req.branchId() != null) {
+            if (branches.findById(req.branchId()).filter(b -> b.getTenantId().equals(u.getTenantId())).isEmpty())
+                throw new BadRequestException("الفرع ده مش موجود");
+            u.setBranchId(req.branchId());
+        }
+        if (req.subjects() != null) u.setSubjects(text(req.subjects(), 300, "المواد"));
+        if (req.bio() != null) u.setBio(text(req.bio(), 2000, "النبذة"));
+        if (req.photoUrl() != null) u.setPhotoUrl(photo(req.photoUrl()));
+        if (req.schedule() != null) u.setSchedule(text(req.schedule(), 500, "المواعيد"));
+        if (req.title() != null) u.setTitle(text(req.title(), 120, "اللقب"));
+    }
+
+    private static String text(String value, int max, String label) {
+        String v = value.trim();
+        if (v.length() > max) throw new BadRequestException(label + " أطول من المسموح (" + max + " حرف)");
+        return v;
+    }
+
+    private String email(User u, String raw) {
+        String email = raw.trim();
+        if (email.equalsIgnoreCase(u.getEmail())) return u.getEmail();
+        if (email.length() > 254 || !EMAIL.matcher(email).matches()) throw new BadRequestException("اكتب بريد إلكتروني صحيح");
+        // Sign-in looks an address up across every tenant, so a shared one would be ambiguous.
+        if (users.existsByEmailIgnoreCase(email)) throw new ConflictException("البريد الإلكتروني مستخدم بالفعل");
+        return email;
+    }
+
+    private static String photo(String raw) {
+        String url = raw.trim();
+        if (url.length() > 1000 || !(url.isEmpty() || url.startsWith("https://") || url.startsWith("http://") || (url.startsWith("/") && !url.startsWith("//"))))
+            throw new BadRequestException("رابط الصورة لازم يبدأ بـ https://");
+        return url;
     }
 
     /** A student's seat with another teacher carries a placeholder address; the real one is on the account they sign in with. */

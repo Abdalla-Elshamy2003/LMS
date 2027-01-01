@@ -1,6 +1,7 @@
 package com.manarah.student;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -9,8 +10,8 @@ public class StudentDtos {
 
     public record StudentSummary(
             Long id, String code, String fullName, String grade, String gradeLevel,
-            String status, String academicStatus, double avgScore, double attendanceRate,
-            double homeworkRate, double overallPercent, Long branchId, String phone, String email) {
+            String status, String academicStatus, Double avgScore, Double attendanceRate,
+            Double homeworkRate, Double overallPercent, Long branchId, String phone, String email) {
     }
 
     public record GuardianView(Long id, String fullName, String phone, String email, String relation, Long userId) {
@@ -31,8 +32,8 @@ public class StudentDtos {
     }
 
     public record CreateStudentRequest(
-            @NotBlank String fullName,
-            String code,
+            @NotBlank(message = "اكتب اسم الطالب") String fullName,
+            @Size(max = 40, message = "الكود طويل، خليه 40 حرف بالكتير") String code,
             String nationalId,
             LocalDate birthDate,
             String gender,
@@ -44,12 +45,14 @@ public class StudentDtos {
             String notes) {
     }
 
+    /** A field left out (null) stays as it is; an empty one is cleared. */
     public record UpdateStudentRequest(
             String fullName, String status, String gradeLevel, String grade,
-            String school, String phone, String notes, Long branchId) {
+            String school, String phone, String notes, Long branchId,
+            String nationalId, LocalDate birthDate, String gender) {
     }
 
     public record CreateGuardianRequest(
-            @NotBlank String fullName, String phone, String email, String relation, boolean createLogin) {
+            @NotBlank(message = "اكتب اسم ولي الأمر") String fullName, String phone, String email, String relation) {
     }
 }

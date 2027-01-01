@@ -1,11 +1,10 @@
 package com.manarah.subscription;
 
+import com.manarah.common.util.JobLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
@@ -19,17 +18,22 @@ public class PlanExpiryJob {
     private static final long LOCK_KEY = 851204L;
 
     private final PlanAccess access;
-    private final JdbcTemplate jdbc;
+    private final JobLock lock;
 
-    public PlanExpiryJob(PlanAccess access, JdbcTemplate jdbc) { this.access = access; this.jdbc = jdbc; }
+    public PlanExpiryJob(PlanAccess access, JobLock lock) { this.access = access; this.lock = lock; }
 
-    /** The lock belongs to the transaction, so it is released with it whatever happens, on whichever connection. */
-    @Transactional
     @Scheduled(fixedDelayString = "${manarah.subscriptions.expiry-interval-ms:600000}", initialDelay = 60000)
     public void run() {
-        if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT pg_try_advisory_xact_lock(?)", Boolean.class, LOCK_KEY))) return;
-        Instant now = Instant.now();
-        int ended = access.expire(now), reminded = access.remind(now);
-        if (ended + reminded > 0) log.info("plan_expiry ended={} reminded={}", ended, reminded);
+        lock.run(LOCK_KEY, this::expireAndRemind);
+    }
+
+    private void expireAndRemind() {
+        try {
+            Instant now = Instant.now();
+            int ended = access.expire(now), reminded = access.remind(now);
+            if (ended + reminded > 0) log.info("plan_expiry ended={} reminded={}", ended, reminded);
+        } catch (RuntimeException e) {
+            log.warn("plan_expiry outcome=error cause={}", e.toString());
+        }
     }
 }

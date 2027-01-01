@@ -1,1 +1,21 @@
-{ "buildPath": "code" }
+{
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "theme('fontfamily.sans')",
+        "createdAt": "2027-01-01T15:40:48.369Z",
+        "reason": "Claude decided: theme() reads the font tokens in theme/tokens.js, which are the DESIGN.md families"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "theme('fontfamily.display')",
+        "createdAt": "2027-01-01T15:40:48.394Z",
+        "reason": "Claude decided: theme() reads the font tokens in theme/tokens.js, which are the DESIGN.md families"
+      }
+    ]
+  }
+}

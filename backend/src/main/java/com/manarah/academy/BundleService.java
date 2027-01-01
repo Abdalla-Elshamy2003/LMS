@@ -28,12 +28,15 @@ public class BundleService {
     private final com.manarah.audit.AuditService audit;
     private final BundleSubscriptionRepository subscriptions;
     private final BundleAccessCodeRepository codes;
+    private final PublicDirectory directory;
+    private final AcademyAccess access;
 
     public BundleService(TeacherBundleRepository bundles, TeacherBundleMemberRepository members, TeacherAcademyRepository academies,
                          CourseRepository courses, com.manarah.audit.AuditService audit,
-                         BundleSubscriptionRepository subscriptions, BundleAccessCodeRepository codes) {
+                         BundleSubscriptionRepository subscriptions, BundleAccessCodeRepository codes,
+                         PublicDirectory directory, AcademyAccess access) {
         this.bundles = bundles; this.members = members; this.academies = academies; this.courses = courses; this.audit = audit;
-        this.subscriptions = subscriptions; this.codes = codes;
+        this.subscriptions = subscriptions; this.codes = codes; this.directory = directory; this.access = access;
     }
 
     public record MemberRequest(Long academyId, String displayName, String subject, String photoUrl, String introVideoUrl) {}
@@ -50,13 +53,24 @@ public class BundleService {
 
     /** Cards for the home page: enough to draw the package's portraits and subjects. */
     public List<Map<String, Object>> publicCards() {
-        return bundles.findByPublishedTrueOrderBySortOrderAscIdAsc().stream().map(b -> {
+        var published = bundles.findByPublishedTrueOrderBySortOrderAscIdAsc();
+        if (published.isEmpty()) return List.of();
+        var pages = directory.byId();
+        Map<Long, List<TeacherBundleMember>> byBundle = members.findByBundleIdInOrderByPositionAsc(published.stream().map(TeacherBundle::getId).toList())
+                .stream().collect(java.util.stream.Collectors.groupingBy(TeacherBundleMember::getBundleId));
+        return published.stream().map(b -> {
+            var team = byBundle.getOrDefault(b.getId(), List.of());
             Map<String, Object> card = new LinkedHashMap<>();
             card.put("slug", b.getSlug()); card.put("name", b.getName()); card.put("tagline", b.getTagline());
-            card.put("price", b.getPrice()); card.put("coursesValue", coursesValue(b));
-            card.put("members", members.findByBundleIdOrderByPositionAsc(b.getId()).stream().map(m -> {
-                var a = publishedAcademy(m);
-                return Map.<String, Object>of("name", name(m, a), "subject", m.getSubject(), "photoUrl", photo(m, a));
+            card.put("price", b.getPrice());
+            card.put("coursesValue", team.stream().map(m -> pages.get(m.getAcademyId())).filter(Objects::nonNull)
+                    .flatMap(p -> p.courses().stream()).map(com.manarah.course.domain.Course::getFinalPrice).filter(Objects::nonNull)
+                    .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add));
+            card.put("members", team.stream().map(m -> {
+                var page = pages.get(m.getAcademyId());
+                return Map.<String, Object>of("name", !m.getDisplayName().isBlank() ? m.getDisplayName() : page == null ? "" : page.card().getName(),
+                        "subject", m.getSubject(),
+                        "photoUrl", !m.getPhotoUrl().isBlank() ? m.getPhotoUrl() : page == null ? "" : Objects.toString(page.card().getPhotoUrl(), ""));
             }).toList());
             return card;
         }).toList();
@@ -107,7 +121,8 @@ public class BundleService {
     }
 
     private TeacherAcademy publishedAcademy(TeacherBundleMember m) {
-        return m.getAcademyId() == null ? null : academies.findById(m.getAcademyId()).filter(TeacherAcademy::isPublished).orElse(null);
+        return m.getAcademyId() == null ? null : academies.findById(m.getAcademyId())
+                .filter(a -> a.isPublished() && !access.teacherBlocked(a)).orElse(null);
     }
     private static String name(TeacherBundleMember m, TeacherAcademy a) {
         return !m.getDisplayName().isBlank() ? m.getDisplayName() : a != null ? a.getName() : "";

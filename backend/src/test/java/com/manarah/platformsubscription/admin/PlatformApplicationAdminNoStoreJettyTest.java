@@ -30,6 +30,7 @@ import static com.manarah.platformsubscription.admin.PlatformApplicationAdminRea
         "manarah.platform-admin.tenant-ids=900001,900002"})
 @Import(PlatformApplicationAdminNoStoreJettyTest.ProbeConfiguration.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@org.junit.jupiter.api.Tag("isolated-container")
 class PlatformApplicationAdminNoStoreJettyTest {
     @DynamicPropertySource static void database(DynamicPropertyRegistry properties) {
         if (!"1".equals(System.getenv("S1A_ISOLATED_CONTAINER"))) throw new IllegalStateException("Isolated fixture required");

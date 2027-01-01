@@ -1,13 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import api from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { cairoMonth } from '../lib/cairo'
+import { useAction, useResource } from '../hooks/useResource'
 import { EmptyState, Skeleton } from '../components/ui'
-import { exportElementToPdf } from '../lib/pdf'
-import { apiErrorMessage } from '../lib/apiError'
 import { REPORT_STAFF_ROLES } from '../features/reports/reports.config'
 import ReportFilters from '../features/reports/ReportFilters'
-import ReportSheet from '../features/reports/ReportSheet'
+import ReportDocument from '../features/reports/ReportDocument'
+import { AcademyView } from '../features/reports/AcademyReport'
+import { ReportHeader } from '../features/reports/ReportParts'
+import { StudentSheet } from '../features/reports/StudentReport'
+import { useReportPaper } from '../features/reports/useReportPaper'
 import PageHero from '../components/shell/PageHero'
+
+const fetchReport = ({ scope, range, month, courseId, student }) => {
+  const params = range === 'month' ? { month } : { term: range }
+  if (scope === 'academy' && courseId) params.courseId = courseId
+  // A student pulling their own report has no idea what their studentId is — /reports/me
+  // resolves it from the session instead of making the client look it up first.
+  return api.get(scope === 'academy' ? '/reports/academy' : student ? `/reports/student/${student.id}` : '/reports/me', { params })
+}
 
 /**
  * Periodic attendance + grade reports (monthly / term).
@@ -23,81 +35,40 @@ export default function Reports() {
   // report on one of their children, picked from the list below.
   const isParent = user.role === 'PARENT'
 
-  const [filters, setFilters] = useState(() => ({
-    scope: staff ? 'academy' : 'student', range: 'month', month: new Date().toISOString().slice(0, 7), courseId: '', studentId: '',
-  }))
-  const [courses, setCourses] = useState([])
-  const [students, setStudents] = useState([])
+  const [filters, setFilters] = useState(() => ({ scope: staff ? 'academy' : 'student', range: 'month', month: cairoMonth(), courseId: '', student: null }))
   const [data, setData] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [exporting, setExporting] = useState(false)
-  const sheet = useRef(null)
+  const courses = useResource(staff ? '/attendance/courses' : null, { initial: [] })
+  const kids = useResource(isParent ? '/students/children' : null, { initial: [] })
+  const report = useAction(fetchReport, { onSuccess: setData, fallback: 'تعذّر تجهيز التقرير' })
+  const paper = useReportPaper(`تقرير-${data?.student?.fullName ? `${data.student.fullName}-` : ''}${data?.period?.label || ''}.pdf`)
 
+  // An only child needs no choosing.
+  const chosen = isParent && !filters.student && kids.data?.length === 1 ? { ...filters, student: kids.data[0] } : filters
   const setFilter = (key, value) => {
     setFilters((f) => ({ ...f, [key]: value }))
     if (key === 'scope') setData(null)
   }
-
-  useEffect(() => {
-    if (isParent) {
-      // Same list the certificates page uses for a parent's children.
-      api.get('/students/children')
-        .then((r) => {
-          const kids = r.data || []
-          setStudents(kids)
-          if (kids.length === 1) setFilters((f) => ({ ...f, studentId: String(kids[0].id) }))
-        })
-        .catch(() => setError('تعذّر تحميل قائمة الأبناء'))
-      return
-    }
-    if (!staff) return
-    api.get('/courses').then((r) => setCourses(r.data || [])).catch(() => {})
-    api.get('/students?size=500').then((r) => setStudents(r.data?.content || r.data || [])).catch(() => {})
-  }, [staff, isParent])
-
-  const load = async () => {
-    const { scope, range, month, courseId, studentId } = filters
-    const params = range === 'month' ? { month } : { term: range }
-    if (scope === 'academy' && courseId) params.courseId = courseId
-    setBusy(true); setError(''); setData(null)
-    try {
-      // A student pulling their own report has no idea what their studentId is — /reports/me
-      // resolves it from the session instead of making the client look it up first.
-      const url = scope === 'academy' ? '/reports/academy'
-        : studentId ? `/reports/student/${studentId}` : '/reports/me'
-      const { data: d } = await api.get(url, { params })
-      setData(d)
-    } catch (e) {
-      setError(apiErrorMessage(e, 'تعذّر تجهيز التقرير'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const download = async () => {
-    setExporting(true)
-    try {
-      await exportElementToPdf(sheet.current, `تقرير-${data?.period?.label || ''}.pdf`)
-    } finally {
-      setExporting(false)
-    }
-  }
+  const load = () => { setData(null); report.run(chosen) }
 
   return (
     <div className="space-y-5">
       <PageHero title="تقارير الحضور والدرجات"
         description="اختار الفترة والنطاق، واطبع التقرير أو حمّله PDF لتسليمه لولي الأمر أو حفظه في الأرشيف." />
 
-      <ReportFilters filters={filters} onChange={setFilter} staff={staff} isParent={isParent} courses={courses} students={students}
-        busy={busy} hasData={Boolean(data)} exporting={exporting} error={error}
-        onLoad={load} onPrint={() => window.print()} onDownload={download} />
+      <ReportFilters filters={chosen} onChange={setFilter} staff={staff} isParent={isParent} courses={courses.data} kids={kids.data || []}
+        busy={report.pending} hasData={Boolean(data)} exporting={paper.mode} progress={paper.progress} error={report.error || kids.error || paper.error}
+        onLoad={load} onPrint={paper.print} onDownload={paper.download} />
 
-      {busy && <Skeleton className="h-80 w-full" />}
-      {!data && !busy && (
+      {report.pending && <Skeleton className="h-80 w-full" />}
+      {!data && !report.pending && (
         <div className="card"><EmptyState topic="generic" title="اختار الفترة واضغط اعرض التقرير" hint="التقرير بيغطي الحضور والدرجات في الفترة المحددة" /></div>
       )}
-      {data && <ReportSheet ref={sheet} data={data} />}
+      {data && (
+        <div className="card bg-white p-4 sm:p-8">
+          {data.rows ? <><ReportHeader period={data.period} course={data.course} /><AcademyView data={data} /></> : <StudentSheet data={data} />}
+        </div>
+      )}
+      {data && paper.mode && <ReportDocument data={data} />}
     </div>
   )
 }

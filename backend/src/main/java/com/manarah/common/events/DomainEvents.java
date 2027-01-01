@@ -47,6 +47,11 @@ public final class DomainEvents {
         }
     }
 
+    /** A mark the student already received was changed. Only the gradebook and what is computed from it follow:
+     *  points, alerts and the timeline belong to the first {@link ScoreRecorded}. */
+    public record ScoreCorrected(ScoreRecorded score) {
+    }
+
     public record HomeworkMissed(Long tenantId, Long studentId, Long assignmentId, String title, int missedCount)
             implements StudentEvent {
     }
@@ -68,11 +73,6 @@ public final class DomainEvents {
     }
 
     public record InstallmentDue(Long tenantId, Long studentId, Long installmentId, java.math.BigDecimal amount, String dueDate)
-            implements StudentEvent {
-    }
-
-    /** Fired by risk detection when a student crosses a risk threshold — a state transition, not a level. */
-    public record RiskChanged(Long tenantId, Long studentId, String oldLevel, String newLevel, List<String> reasons)
             implements StudentEvent {
     }
 

@@ -1,5 +1,6 @@
 import { Phone, Mail, School, IdCard, GraduationCap, UserCheck } from 'lucide-react'
-import { HeroFact, ProgressRing } from '../../components/ui'
+import { HeroFact } from '../../components/ui'
+import { RateRing } from '../_shared'
 import PageHero from '../../components/shell/PageHero'
 import { ACADEMIC_STATUS, STUDENT_STATUS } from '../../lib/format'
 import { SUMMARY_RINGS } from './studentProfile.config'
@@ -32,7 +33,7 @@ export default function StudentHeader({ detail }) {
       <ul className="mt-5 grid grid-cols-2 gap-4 border-t border-ink-100 pt-5 sm:grid-cols-4">
         {SUMMARY_RINGS.map((ring) => (
           <li key={ring.key} className="flex flex-col items-center gap-2">
-            <ProgressRing value={s[ring.key]} size={88} color={ring.color} />
+            <RateRing value={s[ring.key]} color={ring.color} />
             <p className="text-xs font-semibold text-ink-600">{ring.label}</p>
           </li>
         ))}

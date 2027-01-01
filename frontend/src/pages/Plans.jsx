@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Info, Rocket, Send, ShieldCheck, Smartphone } from 'lucide-react'
@@ -8,6 +9,7 @@ import MarketingPage from '../features/marketing/MarketingPage'
 import SectionHeading from '../features/marketing/SectionHeading'
 import { INK_ORDER, INK_SOFT, INK_TILE } from '../features/marketing/inks'
 import { BONUS_DAYS, REVENUE_SHARE } from '../features/platform-subscriptions/plans'
+import { readApplication } from '../features/platform-subscriptions/applicationFlow'
 import { usePlatformPlans } from '../features/platform-subscriptions/usePlatformPlans'
 import PlanCatalogue from '../features/platform-subscriptions/components/PlanCatalogue'
 import PlanGrid from '../features/platform-subscriptions/components/PlanGrid'
@@ -61,6 +63,7 @@ function RevenueShareNote() {
 /** Public plans page: the four plans, their comparison, how subscribing works and how sales revenue is shared. */
 export default function Plans() {
   const catalogue = usePlatformPlans()
+  const [tracked] = useState(() => readApplication())
   usePageMeta({ title: 'خطط الاشتراك', description: SUBTITLE, path: '/plans' })
   return (
     <MarketingPage>
@@ -68,6 +71,12 @@ export default function Plans() {
 
       <section className="mx-auto max-w-[82rem] space-y-20 px-5 pb-24 pt-14 sm:px-8 xl:px-10">
         <div>
+          {tracked && (
+            <p className="card mb-6 flex flex-wrap items-center justify-between gap-3 p-4 text-sm font-semibold text-ink-800">
+              عندك طلب اشتراك متسجل من الجهاز ده.
+              <Link to="/application-status" className="btn-soft btn-sm">متابعة الطلب</Link>
+            </p>
+          )}
           <span className="card inline-flex items-center gap-2 rounded-full py-1.5 pe-4 ps-1.5 text-sm">
             <span className="chip bg-brand-600 text-white">شهري</span>
             <span className="text-ink-600">الدفع الفعلي شهرياً عبر <span dir="ltr">InstaPay</span></span>

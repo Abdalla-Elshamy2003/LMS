@@ -33,7 +33,8 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
+    public ResponseEntity<Void> logout(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        authService.logout(authorization.substring("Bearer ".length()));
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, fileSessionCookie.clear()).build();
     }
 

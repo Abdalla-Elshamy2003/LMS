@@ -33,7 +33,8 @@ export default function ActionMenu({ items, label = 'خيارات' }) {
     entries()[0]?.focus()
     const outside = (e) => { if (!menu.current?.contains(e.target) && !button.current?.contains(e.target)) close(false) }
     const keys = (e) => {
-      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(); return }
+      // Heard before the dialog this row may sit in, which would otherwise close itself on the same key.
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); close(); return }
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
       e.preventDefault()
       const list = entries(), at = list.indexOf(document.activeElement)
@@ -43,12 +44,12 @@ export default function ActionMenu({ items, label = 'خيارات' }) {
     const away = (e) => { if (!menu.current?.contains(e.target)) close(false) }
     const resize = () => close(false)
     document.addEventListener('mousedown', outside)
-    document.addEventListener('keydown', keys)
+    window.addEventListener('keydown', keys, true)
     window.addEventListener('scroll', away, true)
     window.addEventListener('resize', resize)
     return () => {
       document.removeEventListener('mousedown', outside)
-      document.removeEventListener('keydown', keys)
+      window.removeEventListener('keydown', keys, true)
       window.removeEventListener('scroll', away, true)
       window.removeEventListener('resize', resize)
     }

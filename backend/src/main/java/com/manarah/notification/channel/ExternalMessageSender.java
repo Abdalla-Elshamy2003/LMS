@@ -10,6 +10,9 @@ public interface ExternalMessageSender {
     /** Channel name this sender handles: WHATSAPP, SMS, EMAIL, PUSH. */
     String channel();
 
+    /** False when the channel is switched off or has no credentials: nothing sent through it can arrive. */
+    default boolean isDeliverable() { return true; }
+
     /** Attempt delivery; return true if actually dispatched to a live provider. */
     boolean send(String recipient, String title, String body);
 }

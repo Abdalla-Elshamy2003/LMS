@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui'
+import { fmtRate } from '../../lib/format'
 import { Ltr, StatusTag } from '../_shared'
 
 export const ACADEMIC_FILTERS = [
@@ -9,9 +10,10 @@ export const ACADEMIC_FILTERS = [
   { value: 'AVERAGE', label: 'متوسط' },
   { value: 'NEEDS_ATTENTION', label: 'يحتاج متابعة' },
   { value: 'AT_RISK', label: 'معرّض للخطر' },
+  { value: 'NO_DATA', label: 'لسه مفيش بيانات' },
 ]
 
-const percent = (value) => <span className="font-semibold text-ink-900">{Math.round(value ?? 0).toLocaleString('ar-EG')}٪</span>
+const percent = (value) => <span className="font-semibold text-ink-900">{fmtRate(value)}</span>
 
 export const STUDENT_COLUMNS = [
   {

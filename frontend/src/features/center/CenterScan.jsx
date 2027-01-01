@@ -1,11 +1,11 @@
 import { Keyboard, ScanLine } from 'lucide-react'
 import PageHero from '../../components/shell/PageHero'
 import { Section, Spinner } from '../../components/ui'
+import { Notice, useConfirm } from '../_shared'
 import { TogglePill } from './centerUi'
 import QrCamera from './QrCamera'
 import ScanLog from './ScanLog'
 import ScanResult from './ScanResult'
-import { useConfirm } from '../_shared/useConfirm'
 import { useDeskScan } from './useDeskScan'
 
 /**
@@ -16,12 +16,10 @@ import { useDeskScan } from './useDeskScan'
 export default function CenterScan() {
   const desk = useDeskScan()
   const { camera, busy } = desk
-  const [ask, dialog] = useConfirm()
-  const undo = () => ask({ title: `تلغي حضور ${desk.result.student.name}؟`, label: 'الغي الحضور', onConfirm: desk.undo })
+  const [confirm, dialog] = useConfirm()
 
   return (
     <div>
-      {dialog}
       <PageHero />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <Section title="امسح الكارت">
@@ -35,7 +33,7 @@ export default function CenterScan() {
             <div className="flex gap-2">
               <input id="center-scan-input" ref={desk.inputRef} autoComplete="off" dir="ltr" inputMode="text" aria-describedby="center-scan-hint"
                 placeholder="1001" className="input min-h-[52px] text-center font-mono text-xl tracking-widest" />
-              <button type="submit" disabled={busy} className="btn-primary btn-lg shrink-0">
+              <button type="submit" aria-busy={busy || undefined} className="btn-primary btn-lg shrink-0">
                 {busy ? <Spinner className="h-5 w-5 border-white/40 border-t-white" /> : 'تسجيل'}
               </button>
             </div>
@@ -45,10 +43,12 @@ export default function CenterScan() {
 
         <div className="space-y-5" aria-busy={busy}>
           <h2 className="sr-only">نتيجة آخر مسح</h2>
-          <ScanResult result={desk.result} error={desk.error} onPaid={desk.setPaid} onUndo={undo} />
+          <Notice tone="danger">{desk.actionError}</Notice>
+          <ScanResult result={desk.result} error={desk.error} onPaid={desk.setPaid} onUndo={() => confirm({ title: `تلغي حضور ${desk.result.student.name}؟`, label: 'الغي الحضور', onConfirm: desk.undo })} />
           <ScanLog log={desk.log} />
         </div>
       </div>
+      {dialog}
     </div>
   )
 }

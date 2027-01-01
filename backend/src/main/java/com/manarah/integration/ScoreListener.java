@@ -36,4 +36,10 @@ public class ScoreListener {
         metrics.recompute(e.tenantId(), e.studentId());
         risk.assess(e.tenantId(), e.studentId());
     }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onCorrection(DomainEvents.ScoreCorrected e) {
+        onScore(e.score());
+    }
 }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ShieldAlert } from 'lucide-react'
+import { Plus, ShieldAlert } from 'lucide-react'
 import { Avatar, EmptyState, Section } from '../../components/ui'
 import { RISK_LEVEL } from '../../lib/format'
 
@@ -21,9 +21,10 @@ export function RiskPanel({ risk }) {
   )
 }
 
-export function GuardiansPanel({ guardians }) {
+export function GuardiansPanel({ guardians, onAdd }) {
   return (
-    <Section title="أولياء الأمور">
+    <Section title="أولياء الأمور"
+      action={onAdd && <button type="button" onClick={onAdd} className="btn-soft"><Plus size={16} aria-hidden="true" />ضيف ولي أمر</button>}>
       {guardians.length === 0 ? <EmptyState compact topic="students" title="لا يوجد ولي أمر مرتبط بهذا الطالب." /> : (
         <ul className="space-y-3">
           {guardians.map((g) => (

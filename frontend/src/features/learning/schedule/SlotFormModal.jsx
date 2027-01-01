@@ -3,7 +3,8 @@ import { CalendarPlus, Trash2 } from 'lucide-react'
 import api from '../../../lib/api'
 import { useAction, useResource } from '../../../hooks/useResource'
 import { Field, Modal } from '../../../components/ui'
-import { DAYS, EMPTY_SLOT, MODE_OPTIONS, SLOT_COLORS } from './schedule.config'
+import { ConfirmDialog, CourseSelect, Notice, PendingButton } from '../../_shared'
+import { DAYS, EMPTY_SLOT, MODE_OPTIONS, SLOT_COLORS, slotErrors } from './schedule.config'
 
 const toBody = (form) => ({
   ...form,
@@ -24,32 +25,35 @@ export default function SlotFormModal({ slot, onClose, onSaved }) {
 
   const save = useAction((body) => (slot ? api.put(`/schedule/${slot.id}`, body) : api.post('/schedule', body)), { onSuccess: onSaved })
   const remove = useAction(() => api.delete(`/schedule/${slot.id}`), { onSuccess: onSaved })
-  const pending = save.pending || remove.pending
-  const error = save.error || remove.error
+  const [removing, setRemoving] = useState(false)
+  const [touched, setTouched] = useState(false)
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
-  const confirmRemove = () => { if (window.confirm('حذف هذا الموعد الأسبوعي؟')) remove.run() }
   const online = form.deliveryMode === 'ONLINE' || form.deliveryMode === 'HYBRID'
+  const errors = touched ? slotErrors(form) : {}
+  const submit = (e) => {
+    e.preventDefault()
+    setTouched(true)
+    if (!Object.keys(slotErrors(form)).length) save.run(toBody(form))
+  }
 
   return (
     <Modal open onClose={onClose} title={slot ? 'تعديل الموعد الأسبوعي' : 'إضافة موعد أسبوعي'} icon={CalendarPlus} tone="mint" wide
       footer={(
         <>
-          <button type="submit" form="slot-form" disabled={pending || !form.courseId} className="btn-primary">{save.pending ? 'جارٍ الحفظ...' : 'حفظ الموعد'}</button>
+          <PendingButton form="slot-form" pending={save.pending}>حفظ الموعد</PendingButton>
           <button type="button" onClick={onClose} className="btn-ghost">إلغاء</button>
-          {slot && <button type="button" disabled={pending} onClick={confirmRemove} className="btn-ghost ms-auto text-rose-700"><Trash2 size={16} aria-hidden="true" /> حذف</button>}
+          {slot && <button type="button" disabled={save.pending} onClick={() => { remove.clearError(); setRemoving(true) }} className="btn-ghost ms-auto text-rose-700"><Trash2 size={16} aria-hidden="true" /> حذف</button>}
         </>
       )}>
-      <form id="slot-form" className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (form.courseId) save.run(toBody(form)) }}>
+      <form id="slot-form" className="space-y-4" noValidate onSubmit={submit}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="الكورس / المادة" required>
-            {(p) => (
-              <select {...p} className="input" value={form.courseId} onChange={set('courseId')}>
-                <option value="">اختر الكورس</option>
-                {(courses.data || []).map((c) => <option key={c.id} value={c.id}>{c.subject} — {c.title}</option>)}
-              </select>
-            )}
-          </Field>
+          <div>
+            {/* A group belongs to one course, so another course starts without one. */}
+            <CourseSelect courses={courses.data} value={form.courseId} allLabel="اختار الكورس" aria-invalid={errors.courseId ? true : undefined}
+              onChange={(courseId) => setForm((f) => ({ ...f, courseId, groupId: '' }))} />
+            {errors.courseId && <p className="field-error" role="alert">{errors.courseId}</p>}
+          </div>
           <Field label="المجموعة">
             {(p) => (
               <select {...p} className="input" value={form.groupId || ''} onChange={set('groupId')}>
@@ -70,8 +74,8 @@ export default function SlotFormModal({ slot, onClose, onSaved }) {
               </select>
             )}
           </Field>
-          <Field label="من">{(p) => <input {...p} type="time" className="input" value={form.startTime} onChange={set('startTime')} />}</Field>
-          <Field label="إلى">{(p) => <input {...p} type="time" className="input" value={form.endTime} onChange={set('endTime')} />}</Field>
+          <Field label="من" error={errors.startTime}>{(p) => <input {...p} type="time" className="input" value={form.startTime} onChange={set('startTime')} />}</Field>
+          <Field label="إلى" error={errors.endTime}>{(p) => <input {...p} type="time" className="input" value={form.endTime} onChange={set('endTime')} />}</Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="طريقة الحضور">
@@ -91,7 +95,7 @@ export default function SlotFormModal({ slot, onClose, onSaved }) {
           </Field>
         </div>
         {online && (
-          <Field label="رابط الحصة">
+          <Field label="رابط الحصة" error={errors.meetingUrl}>
             {(p) => <input {...p} type="url" dir="ltr" className="input" value={form.meetingUrl || ''} onChange={set('meetingUrl')} placeholder="https://meet.google.com/..." />}
           </Field>
         )}
@@ -106,8 +110,14 @@ export default function SlotFormModal({ slot, onClose, onSaved }) {
             ))}
           </div>
         </fieldset>
-        {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p>}
+        <Notice tone="danger">{save.error}</Notice>
       </form>
+      {removing && (
+        <ConfirmDialog title="تمسح الموعد الأسبوعي ده؟" confirmLabel="امسح الموعد" pending={remove.pending} error={remove.error}
+          onConfirm={() => remove.run()} onClose={() => setRemoving(false)}>
+          <p>هيتشال من جدول الطلاب. الحصص اللي اتسجل فيها حضور قبل كده مش هتتأثر.</p>
+        </ConfirmDialog>
+      )}
     </Modal>
   )
 }

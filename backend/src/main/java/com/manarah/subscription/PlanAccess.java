@@ -115,6 +115,14 @@ public class PlanAccess {
         return plans.findByTenantIdAndYearKeyAndSubjectKey(c.getTenantId(), SchoolYears.key(year), SchoolYears.subjectKey(subjectOf(c)));
     }
 
+    /** {@link #findPlanFor(Course, String)} against plans already loaded, for a list of one teacher's courses. */
+    public Optional<SubscriptionPlan> findPlanFor(Course c, String studentGrade, List<SubscriptionPlan> tenantPlans) {
+        String year = !blank(c.getGrade()) ? c.getGrade() : studentGrade;
+        if (blank(year)) return Optional.empty();
+        String yearKey = SchoolYears.key(year), subjectKey = SchoolYears.subjectKey(subjectOf(c));
+        return tenantPlans.stream().filter(p -> yearKey.equals(p.getYearKey()) && subjectKey.equals(p.getSubjectKey())).findFirst();
+    }
+
     /** Same, creating the plan (with no price yet) the first time a student asks for it. */
     @Transactional
     public SubscriptionPlan planFor(Course c, String studentGrade) {

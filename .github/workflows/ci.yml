@@ -51,15 +51,32 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      # The suite runs on PostgreSQL, the same database production uses.
+      # TestDatabase only works on a cluster marked as disposable, through an owner that is not a superuser
+      # (some receipt functions refuse one), and gives each test class its own database.
+      - name: Prepare the disposable test database
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: manarah
+          PGPASSWORD: ci-postgres-pass
+          PGDATABASE: postgres
+        run: |
+          psql -v ON_ERROR_STOP=1 -f ops/db-roles/receipt-roles.sql
+          psql -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE ci_test_owner LOGIN CREATEDB PASSWORD 'ci-test-owner-pass'" \
+            -c "CREATE DATABASE ci_disposable OWNER ci_test_owner" \
+            -c "COMMENT ON DATABASE ci_disposable IS 'manarah-disposable-test'"
+      # The suite runs on PostgreSQL, the same database production uses. The group left out needs its author's own
+      # network-isolated containers (fixed Redis port, extra logins) and refuses to start anywhere else.
       - name: Run backend tests (PostgreSQL + Redis services)
         working-directory: backend
         env:
-          MANARAH_TEST_PG_URL: jdbc:postgresql://localhost:5432/manarah
-          MANARAH_TEST_PG_USER: manarah
-          MANARAH_TEST_PG_PASSWORD: ci-postgres-pass
+          MANARAH_TEST_PG_URL: jdbc:postgresql://127.0.0.1:5432/ci_disposable
+          MANARAH_TEST_PG_DISPOSABLE: "1"
+          MANARAH_TEST_PG_USER: ci_test_owner
+          MANARAH_TEST_PG_PASSWORD: ci-test-owner-pass
         run: >
-          mvn -B test
+          mvn -B test -DexcludedGroups=isolated-container
+          -Dspring.datasource.hikari.minimum-idle=1
           -Dspring.profiles.active=postgres
           -DMANARAH_JWT_SECRET=Y2ktdGVzdC1vbmx5LXNlY3JldC1kby1ub3QtdXNlLWluLXByb2Q=
 
@@ -74,9 +91,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - working-directory: frontend
         run: npm ci
-      - name: Course teacher filter regression tests
+      - name: Unit tests
         working-directory: frontend
-        run: node --test src/lib/courseFilters.test.js
+        run: npm test
       - working-directory: frontend
         run: npm run build
       # What ships to browsers must have no high/critical advisory; build-only tools (Tailwind's file watcher
