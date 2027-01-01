@@ -100,17 +100,6 @@ public class PlatformSubscriptionService {
         return new AdminPlanView(p.getId(), p.getCode(), p.getName(), p.getPrice(), p.getCurrency(), p.isPublished(),PlatformPlanCatalogService.details(p));
     }
 
-    private static void validatePlan(String code, String name, BigDecimal price, String currency) {
-        if (code == null || !code.matches("[A-Z][A-Z0-9_-]{1,63}"))
-            throw new BadRequestException("كود الخطة لازم يبدأ بحرف إنجليزي كبير، وحروف كبيرة وأرقام و_ أو - بس (زي STARTER)");
-        if (name == null || name.isBlank() || name.length() > 255)
-            throw new BadRequestException("اسم الخطة مطلوب ولحد 255 حرف");
-        if (price == null || price.signum() < 0 || price.scale() > 2 || price.precision() - price.scale() > 10)
-            throw new BadRequestException("سعر الخطة لازم يكون صفر أو أكتر، وبحد أقصى رقمين بعد العلامة");
-        if (currency == null || !currency.matches("[A-Z]{3}"))
-            throw new BadRequestException("العملة ٣ حروف إنجليزي كبيرة (زي EGP)");
-    }
-
     @Transactional(readOnly = true)
     public List<PlanView> plans(UserPrincipal actor, String academyScope) {
         authorize(actor, academyScope);
