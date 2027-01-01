@@ -45,8 +45,9 @@ public class UserController {
     }
 
     @GetMapping("/by-role/{role}")
-    public List<UserSummary> byRole(@PathVariable String role) {
-        return service.byRole(role);
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER','TEACHER','ASSISTANT','CONTENT_MANAGER')")
+    public List<UserSummary> byRole(@AuthenticationPrincipal UserPrincipal actor, @PathVariable String role) {
+        return service.byRole(actor, role);
     }
 
     @GetMapping("/teachers")
@@ -63,7 +64,7 @@ public class UserController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
-    public UserSummary update(@PathVariable Long id, @RequestBody CreateUserRequest req) {
-        return service.update(id, req);
+    public UserSummary update(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @RequestBody CreateUserRequest req) {
+        return service.update(actor, id, req);
     }
 }
