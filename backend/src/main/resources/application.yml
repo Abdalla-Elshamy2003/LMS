@@ -41,6 +41,11 @@ spring:
           connectiontimeout: 8000
           timeout: 8000
           writetimeout: 8000
+  task:
+    scheduling:
+      pool:
+        # Background jobs must not wait for each other: one long video or backup would hold up exam auto-submit.
+        size: 4
   jackson:
     default-property-inclusion: non_null
   servlet:

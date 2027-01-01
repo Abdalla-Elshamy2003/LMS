@@ -1,12 +1,11 @@
 package com.manarah.video;
 
+import com.manarah.common.util.JobLock;
 import com.manarah.course.repo.LessonMaterialRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -32,34 +31,43 @@ import java.util.stream.Stream;
 public class VideoTranscodeJob {
     private static final Logger log = LoggerFactory.getLogger(VideoTranscodeJob.class);
     private static final long LOCK_KEY = 851205L;
+    private static final String INTERRUPTED = "interrupted by a server restart";
     /** Height and video bitrate of each quality offered. */
     private static final int[][] LADDER = {{360, 800}, {720, 2500}, {1080, 5000}};
 
     private final VideoAssetRepository assets;
     private final VideoStore store;
     private final LessonMaterialRepository materials;
-    private final JdbcTemplate jdbc;
+    private final JobLock lock;
     private final String ffmpeg, ffprobe;
     private final Path workDir;
 
-    public VideoTranscodeJob(VideoAssetRepository assets, VideoStore store, LessonMaterialRepository materials, JdbcTemplate jdbc,
+    public VideoTranscodeJob(VideoAssetRepository assets, VideoStore store, LessonMaterialRepository materials, JobLock lock,
                              @Value("${manarah.video.transcode.ffmpeg:ffmpeg}") String ffmpeg,
                              @Value("${manarah.video.transcode.ffprobe:ffprobe}") String ffprobe,
                              @Value("${manarah.video.transcode.work-dir:${java.io.tmpdir}}") String workDir) {
-        this.assets = assets; this.store = store; this.materials = materials; this.jdbc = jdbc;
+        this.assets = assets; this.store = store; this.materials = materials; this.lock = lock;
         this.ffmpeg = ffmpeg; this.ffprobe = ffprobe; this.workDir = Path.of(workDir);
     }
 
     @Scheduled(fixedDelayString = "${manarah.video.transcode.interval-ms:30000}", initialDelay = 45000)
     public void run() {
-        boolean locked;
-        try { locked = Boolean.TRUE.equals(jdbc.queryForObject("SELECT pg_try_advisory_lock(?)", Boolean.class, LOCK_KEY)); }
-        catch (DataAccessException e) { locked = true; }
-        if (!locked) return;
-        try { assets.findFirstByStatusOrderByIdAsc(VideoAsset.QUEUED).ifPresent(this::process); }
-        finally {
-            try { jdbc.queryForObject("SELECT pg_advisory_unlock(?)", Boolean.class, LOCK_KEY); } catch (DataAccessException ignored) {}
-        }
+        lock.run(LOCK_KEY, () -> {
+            assets.findByStatus(VideoAsset.PROCESSING).forEach(this::resume);
+            assets.findFirstByStatusOrderByIdAsc(VideoAsset.QUEUED).ifPresent(this::process);
+        });
+    }
+
+    /**
+     * We hold the lock, so nobody is working on a video still marked PROCESSING: its server stopped halfway. It gets
+     * one more go; a video that stops the server twice stays as it was uploaded.
+     */
+    void resume(VideoAsset a) {
+        boolean again = !INTERRUPTED.equals(a.getError());
+        a.setStatus(again ? VideoAsset.QUEUED : VideoAsset.READY);
+        a.setError(INTERRUPTED);
+        assets.save(a);
+        log.warn("video_transcode outcome=interrupted asset={} retry={}", a.getId(), again);
     }
 
     void process(VideoAsset a) {

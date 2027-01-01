@@ -1,5 +1,6 @@
 package com.manarah.ops;
 
+import com.manarah.common.util.JobLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,9 +30,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * The nightly database backup, run by the backend itself (04:00 Egypt time):
  * <ol>
  *   <li>pg_dump the whole database (custom format, compressed);</li>
- *   <li>upload it to the storage bucket under {@code backups/postgres/};</li>
  *   <li>prove it restores — load it into a scratch database on the same server and compare row counts of the tables
  *       that hold people, money, grades and attendance with the live ones, then drop the scratch database;</li>
+ *   <li>only then upload it to the storage bucket under {@code backups/postgres/};</li>
  *   <li>delete backups older than {@code manarah.backup.keep-days} (30).</li>
  * </ol>
  * A failure is logged as an ERROR (so it reaches Sentry), is shown on head office's «حالة النظام», and — because no
@@ -42,6 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Component
 public class DatabaseBackupJob {
     private static final Logger log = LoggerFactory.getLogger(DatabaseBackupJob.class);
+    private static final long LOCK_KEY = 851206L;
     static final String SCRATCH_DB = "droos_restore_check";
     private static final List<String> CHECKED = List.of("users", "students", "enrollments", "courses", "payment_submissions",
             "payments", "attendance_records");
@@ -51,6 +53,7 @@ public class DatabaseBackupJob {
     private final boolean enabled;
     private final String jdbcUrl, username, password;
     private final int keepDays;
+    private final JobLock lock;
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile Boolean toolsPresent;
     private volatile LastRun lastRun;
@@ -59,7 +62,9 @@ public class DatabaseBackupJob {
 
     public DatabaseBackupJob(BackupStatus bucket, @Value("${manarah.backup.enabled:true}") boolean enabled,
                              @Value("${spring.datasource.url:}") String jdbcUrl, @Value("${spring.datasource.username:}") String username,
-                             @Value("${spring.datasource.password:}") String password, @Value("${manarah.backup.keep-days:30}") int keepDays) {
+                             @Value("${spring.datasource.password:}") String password, @Value("${manarah.backup.keep-days:30}") int keepDays,
+                             JobLock lock) {
+        this.lock = lock;
         this.bucket = bucket; this.enabled = enabled; this.jdbcUrl = jdbcUrl; this.username = username; this.password = password;
         this.keepDays = keepDays;
     }
@@ -86,6 +91,11 @@ public class DatabaseBackupJob {
 
     private void runSafely() {
         if (!running.compareAndSet(false, true)) return;
+        // One server at a time: they would share the scratch database.
+        try { lock.run(LOCK_KEY, this::runAndReport); } finally { running.set(false); }
+    }
+
+    private void runAndReport() {
         try {
             String done = run();
             lastRun = new LastRun(Instant.now(), true, done);
@@ -94,7 +104,6 @@ public class DatabaseBackupJob {
             lastRun = new LastRun(Instant.now(), false, String.valueOf(e.getMessage()));
             log.error("[backup] nightly database backup failed", e);
         } finally {
-            running.set(false);
             bucket.invalidate();
         }
     }
@@ -117,8 +126,9 @@ public class DatabaseBackupJob {
             if (!exec(env, "pg_restore", "--list", file.toString()).contains("TABLE DATA"))
                 throw new IllegalStateException("the dump has no table data — not keeping it");
             long size = Files.size(file);
-            s3.putObject(PutObjectRequest.builder().bucket(bucket.bucket()).key(BackupStatus.PREFIX + name).build(), RequestBody.fromFile(file));
+            // Checked before it is uploaded: the health probe trusts whatever is newest in the bucket.
             String check = verify(env, database, file);
+            s3.putObject(PutObjectRequest.builder().bucket(bucket.bucket()).key(BackupStatus.PREFIX + name).build(), RequestBody.fromFile(file));
             int removed = prune(s3);
             return name + " (" + size + " bytes) uploaded; " + check + (removed > 0 ? "; removed " + removed + " old" : "");
         } finally {
@@ -187,12 +197,19 @@ public class DatabaseBackupJob {
 
     /** Runs a PostgreSQL tool; returns its output, or throws with the end of it. */
     private static String exec(Map<String, String> env, String... command) throws Exception {
-        ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
-        pb.environment().putAll(env);
-        Process p = pb.start();
-        byte[] out = p.getInputStream().readAllBytes();
-        if (!p.waitFor(60, TimeUnit.MINUTES)) { p.destroyForcibly(); throw new IllegalStateException(command[0] + " timed out"); }
-        String text = new String(out, StandardCharsets.UTF_8);
+        // Output goes to a file: reading the pipe first would wait on a stuck tool for ever, before the timeout starts.
+        Path output = Files.createTempFile("droos-backup-", ".log");
+        String text;
+        Process p;
+        try {
+            ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output.toFile());
+            pb.environment().putAll(env);
+            p = pb.start();
+            if (!p.waitFor(60, TimeUnit.MINUTES)) { p.destroyForcibly(); throw new IllegalStateException(command[0] + " timed out"); }
+            text = new String(Files.readAllBytes(output), StandardCharsets.UTF_8);
+        } finally {
+            Files.deleteIfExists(output);
+        }
         if (p.exitValue() != 0)
             throw new IllegalStateException(command[0] + " failed: " + text.substring(Math.max(0, text.length() - 400)).trim());
         return text;
