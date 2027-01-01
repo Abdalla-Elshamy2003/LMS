@@ -4,6 +4,7 @@ import { publicApi } from '../../lib/api'
 import { EmptyState, Spinner, Tag } from '../../components/ui'
 import BookCover from './BookCover'
 import { ActionNotice, Code, IconButton, Money } from './centerUi'
+import { useConfirm } from '../_shared/useConfirm'
 import { useDeskAction } from './useDeskAction'
 import { fmtDay } from './centerUtils'
 
@@ -17,12 +18,14 @@ export default function PassBooks({ pass, token, reload }) {
   const desk = useDeskAction(reload)
   const [copied, setCopied] = useState('')
   const reserve = (b) => desk.run({ key: b.id, call: () => publicApi.post(`/center-pass/${token}/books/${b.id}/reserve`), fail: 'تعذّر الحجز' })
-  const cancel = (b) => window.confirm(`إلغاء حجز «${b.title}»؟`)
-    && desk.run({ key: b.id, call: () => publicApi.post(`/center-pass/${token}/reservations/${b.myCode}/cancel`), fail: 'تعذّر الإلغاء' })
+  const [ask, dialog] = useConfirm()
+  const cancel = (b) => ask({ title: `تلغي حجز «${b.title}»؟`, label: 'الغي الحجز',
+    onConfirm: () => desk.run({ key: b.id, call: () => publicApi.post(`/center-pass/${token}/reservations/${b.myCode}/cancel`), fail: 'تعذّر الإلغاء' }) })
   const copy = (code) => navigator.clipboard?.writeText(code).then(() => { setCopied(code); setTimeout(() => setCopied(''), 1500) })
 
   return (
     <section aria-labelledby="pass-books">
+      {dialog}
       <h2 id="pass-books" className="section-title">الكتب والملازم</h2>
       <p className="mt-0.5 text-sm text-ink-600">احجز نسختك وخد كود الحجز — ورّيه في السنتر وانت بتستلم.</p>
       <ActionNotice notice={desk.notice} className="mt-3" />

@@ -135,7 +135,7 @@ public class BundleService {
 
     public List<Map<String, Object>> list(UserPrincipal actor) {
         requireHeadOffice(actor);
-        return bundles.findAllByOrderBySortOrderAscIdAsc().stream()
+        return bundles.findByArchivedAtIsNullOrderBySortOrderAscIdAsc().stream()
                 .filter(b -> b.getManagerTenantId() == null || b.getManagerTenantId().equals(actor.getTenantId()))
                 .map(this::adminView).toList();
     }
@@ -159,17 +159,19 @@ public class BundleService {
         return adminView(b);
     }
 
-    @Transactional
-    public void delete(UserPrincipal actor, Long id) {
-        var b = manage(actor, id);
-        members.deleteByBundleId(b.getId());
-        bundles.delete(b);
-        audit.record(actor, "BUNDLE_DELETED", "TeacherBundle", id, null, b.getSlug());
+    /** Takes the package off every screen and frees its link. {@link BundleSubscriptionService#deleteBundle} closes what it opened first. */
+    void archive(UserPrincipal actor, TeacherBundle b) {
+        String slug = b.getSlug();
+        b.setPublished(false);
+        b.setArchivedAt(java.time.Instant.now());
+        b.setSlug("deleted-" + b.getId() + "-" + slug);
+        bundles.save(b);
+        audit.record(actor, "BUNDLE_DELETED", "TeacherBundle", b.getId(), slug, null);
     }
 
     public TeacherBundle manage(UserPrincipal actor, Long id) {
         requireHeadOffice(actor);
-        var b = bundles.findById(id).orElseThrow(() -> NotFoundException.of("الباقة", id));
+        var b = bundles.findById(id).filter(x -> x.getArchivedAt() == null).orElseThrow(() -> NotFoundException.of("الباقة", id));
         if (b.getManagerTenantId() != null && !b.getManagerTenantId().equals(actor.getTenantId()))
             throw new ForbiddenException("هذه الباقة تتبع إدارة أخرى");
         return b;
@@ -192,9 +194,10 @@ public class BundleService {
         b.setDescription(optional(req.description(), 1500));
         if (req.published() != null) b.setPublished(req.published());
         if (req.sortOrder() != null) b.setSortOrder(req.sortOrder());
-        if (req.price() != null && (req.price().signum() < 0 || req.price().compareTo(new java.math.BigDecimal("1000000")) > 0))
-            throw new BadRequestException("سعر الباقة غير صحيح");
-        b.setPrice(req.price() == null || req.price().signum() == 0 ? null : req.price());
+        // No price means "not for sale yet"; zero would read as free, which a package never is.
+        if (req.price() != null && (req.price().signum() <= 0 || req.price().compareTo(new java.math.BigDecimal("1000000")) > 0))
+            throw new BadRequestException("اكتب سعر الباقة أكبر من صفر، أو سيبه فاضي لو لسه مش للبيع");
+        b.setPrice(req.price());
         b.setInstapayNumber(optional(req.instapayNumber(), 40));
         b.setVodafoneCashNumber(optional(req.vodafoneCashNumber(), 40));
         b.setPaymentNote(optional(req.paymentNote(), 500));

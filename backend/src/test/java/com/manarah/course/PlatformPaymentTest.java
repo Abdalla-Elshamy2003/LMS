@@ -66,11 +66,11 @@ class PlatformPaymentTest {
 
     @Test void payThePlatformAndHeadOfficeStartsTheSubscription() throws Exception {
         String admin = login("admin@manarah.io", "manarah123");
-        // The platform starts with its own Vodafone Cash and InstaPay number (Fawry only once the gateway has keys),
-        // a method can't be switched on empty, and head office can switch one off.
-        assertThat(call(get("/api/public/payment-methods"), null, null, 200).findValuesAsText("code")).containsExactlyInAnyOrder("VODAFONE_CASH", "INSTAPAY");
+        // A new platform has no way to pay until head office fills in its own number, a method can't be switched on empty,
+        // and head office can leave one off.
+        assertThat(call(get("/api/public/payment-methods"), null, null, 200)).isEmpty();
         call(put("/api/admin/payment-methods/VODAFONE_CASH"), admin, Map.of("enabled", true, "account", ""), 400);
-        call(put("/api/admin/payment-methods/INSTAPAY"), admin, Map.of("enabled", false, "account", "01115978493"), 200);
+        call(put("/api/admin/payment-methods/INSTAPAY"), admin, Map.of("enabled", false, "account", "01011110000"), 200);
         call(put("/api/admin/payment-methods/VODAFONE_CASH"), admin, Map.of("enabled", true, "account", "01000000000",
                 "accountName", "منصة منارة", "instructions", "حوّل واكتب رقم العملية"), 200);
         JsonNode methods = call(get("/api/public/payment-methods"), null, null, 200);
@@ -104,7 +104,7 @@ class PlatformPaymentTest {
         assertThat(call(get("/api/plans/requests"), teacher, null, 200).get(0).path("paymentStatus").asText()).isEqualTo("SUBMITTED");
 
         // Head office sees it with the receipt; the receipt is private to head office and the student.
-        JsonNode waiting = call(get("/api/admin/payments").param("status", "SUBMITTED"), admin, null, 200);
+        JsonNode waiting = call(get("/api/admin/payments").param("status", "SUBMITTED"), admin, null, 200).path("items");
         assertThat(waiting.size()).isEqualTo(1);
         long paymentId = waiting.get(0).path("id").asLong();
         assertThat(waiting.get(0).path("hasReceipt").asBoolean()).isTrue();

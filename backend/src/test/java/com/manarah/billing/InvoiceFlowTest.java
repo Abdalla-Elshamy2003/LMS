@@ -41,6 +41,7 @@ class InvoiceFlowTest {
 
     /** Stands in for Fawaterak: hands out codes, and accepts a signature only when it is "signed:" + the fields. */
     static class FakeGateway implements FawryGateway {
+        final Set<String> paid = java.util.concurrent.ConcurrentHashMap.newKeySet();
         final AtomicInteger next = new AtomicInteger(9000);
         volatile boolean expireNext;
         @Override public boolean configured() { return true; }
@@ -52,7 +53,7 @@ class InvoiceFlowTest {
             expireNext = false;
             return new FawryCode(String.valueOf(n), "key" + n, "98" + n, expires);
         }
-        @Override public Optional<Boolean> isPaid(String id) { return Optional.of(false); }
+        @Override public Optional<Boolean> isPaid(String id) { return Optional.of(paid.contains(id)); }
         @Override public boolean validPaidSignature(String id, String key, String method, String hash) { return ("signed:" + id + key + method).equals(hash); }
         @Override public boolean validCancelSignature(String ref, String method, String hash) { return ("signed:" + ref + method).equals(hash); }
     }
@@ -86,6 +87,9 @@ class InvoiceFlowTest {
         String admin = token("admin@manarah.io", "manarah123");
         ok(call(post("/api/academies"), admin, Map.of("name", "مستر الفواتير", "slug", "invoice-math", "username", "invoice.math", "password", PASS)));
         String teacher = token("invoice.math", PASS);
+        // A new installation has no wallet switched on: head office fills in its own numbers first.
+        ok(call(put("/api/admin/payment-methods/VODAFONE_CASH"), admin, Map.of("enabled", true, "account", "01011110000")));
+        ok(call(put("/api/admin/payment-methods/INSTAPAY"), admin, Map.of("enabled", true, "account", "01011110000")));
         long course = ok(call(post("/api/courses"), teacher, Map.of("title", "رياضة تالتة", "price", 100, "subject", "الرياضيات", "grade", YEAR)))
                 .path("summary").path("id").asLong();
         // Lengths are 1–24 months, each once, and priced.
@@ -108,7 +112,7 @@ class InvoiceFlowTest {
         assertThat(vodafone.path("baseAmount").decimalValue()).isEqualByComparingTo("100");
         assertThat(vodafone.path("feeAmount").decimalValue()).isEqualByComparingTo("10");
         assertThat(vodafone.path("total").decimalValue()).isEqualByComparingTo("110");
-        assertThat(vodafone.path("account").asText()).isEqualTo("01115978493");
+        assertThat(vodafone.path("account").asText()).isEqualTo("01011110000");
         long invoice = vodafone.path("id").asLong();
         assertThat(ok(call(post("/api/me/invoices"), one, Map.of("planId", plan, "months", 1, "method", "VODAFONE_CASH"))).path("id").asLong()).isEqualTo(invoice);
         // Nobody else sees it.
@@ -119,7 +123,7 @@ class InvoiceFlowTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AWAITING_REVIEW"));
         var queue = ok(call(get("/api/admin/payments"), admin, null));
         JsonNode submission = null;
-        for (JsonNode p : queue) if (vodafone.path("number").asText().equals(p.path("invoiceNumber").asText())) submission = p;
+        for (JsonNode p : queue.path("items")) if (vodafone.path("number").asText().equals(p.path("invoiceNumber").asText())) submission = p;
         assertThat(submission).isNotNull();
         assertThat(submission.path("amount").decimalValue()).isEqualByComparingTo("110");
         ok(call(post("/api/admin/payments/" + submission.path("id").asLong() + "/approve"), admin, null));
@@ -141,13 +145,16 @@ class InvoiceFlowTest {
         assertThat(ok(call(get("/api/me/invoices/" + fawry.path("id").asLong()), one, null)).path("status").asText()).isEqualTo("UNPAID");
         var webhook = Map.of("invoice_id", gid, "invoice_key", gkey, "payment_method", "Fawry", "invoice_status", "paid",
                 "referenceNumber", "REF1", "hashKey", "signed:" + gid + gkey + "Fawry");
+        // Signed as "paid", but the gateway itself says it isn't: nothing starts, and it is asked to send it again.
+        call(post("/api/public/payments/fawaterak/webhook_json"), null, webhook).andExpect(status().isServiceUnavailable());
+        gateway.paid.add(gid);
         call(post("/api/public/payments/fawaterak/webhook_json"), null, webhook).andExpect(jsonPath("$.status").value("paid"));
         call(post("/api/public/payments/fawaterak/webhook_json"), null, webhook).andExpect(jsonPath("$.status").value("already_paid"));
         var renewed = ok(call(get("/api/me/invoices/" + fawry.path("id").asLong()), one, null));
         assertThat(renewed.path("status").asText()).isEqualTo("PAID");
         assertThat(Instant.parse(renewed.path("periodEndsAt").asText())).isAfter(monthEnds.plus(170, ChronoUnit.DAYS));
         long fawryPayments = 0;
-        for (JsonNode p : ok(call(get("/api/admin/payments"), admin, null)))
+        for (JsonNode p : ok(call(get("/api/admin/payments"), admin, null)).path("items"))
             if ("FAWRY".equals(p.path("method").asText()) && "APPROVED".equals(p.path("status").asText())) fawryPayments++;
         assertThat(fawryPayments).isEqualTo(1);
 

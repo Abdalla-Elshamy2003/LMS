@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, XCircle, GraduationCap } from 'lucide-react'
+import { CheckCircle2, Clock3, XCircle, GraduationCap } from 'lucide-react'
 import api from '../lib/api'
 import { Skeleton, Spinner } from '../components/ui'
 import PageHero from '../components/shell/PageHero'
@@ -18,6 +18,7 @@ function Outcome({ icon, title, children, action }) {
   )
 }
 
+const POLLS = 12
 const BACK_TO_COURSES = <Link to="/app/courses" className="btn-primary">العودة للكورسات</Link>
 
 /** Where Paymob's Unified Checkout sends the browser back after a real-gateway payment. The
@@ -48,7 +49,7 @@ function PaymentOutcome() {
         const { data } = await api.get(`/checkout/orders/${reference}`)
         if (!alive) return
         setOrder(data)
-        if (data.status === 'PENDING' && attempts < 6) {
+        if (data.status === 'PENDING' && attempts < POLLS) {
           setTimeout(() => alive && setAttempts((a) => a + 1), 2500)
         }
       } catch (e) { if (alive) setError(apiErrorMessage(e, 'تعذّر تحميل حالة الطلب')) }
@@ -68,6 +69,16 @@ function PaymentOutcome() {
       </Outcome>
     )
   }
+  if (order.status === 'PENDING' && attempts >= POLLS) {
+    return (
+      <div role="status">
+        <Outcome icon={<Clock3 className="text-amber-600" size={48} aria-hidden="true" />} title="لسه التأكيد ما وصلش"
+          action={<div className="flex flex-wrap justify-center gap-2"><button type="button" className="btn-primary" onClick={() => setAttempts(0)}>شوف تاني</button><Link to="/app/courses" className="btn-ghost">العودة للكورسات</Link></div>}>
+          لو الفلوس اتخصمت، الكورس هيتفتحلك لوحده أول ما البنك يأكد. تقدر تقفل الصفحة، وما تدفعش مرة تانية.
+        </Outcome>
+      </div>
+    )
+  }
   if (order.status === 'PENDING') {
     return (
       <div role="status">
@@ -79,7 +90,7 @@ function PaymentOutcome() {
   }
   return (
     <Outcome icon={<XCircle className="text-rose-600" size={48} aria-hidden="true" />} title="لم تكتمل عملية الدفع" action={BACK_TO_COURSES}>
-      حالة الطلب: {order.status}. يمكنك المحاولة مرة أخرى من صفحة الكورسات.
+      {order.status === 'EXPIRED' ? 'وقت الدفع على الطلب ده خلص.' : 'العملية ما تمتش.'} لو الفلوس ما اتخصمتش، جرّب تاني من صفحة الكورسات.
     </Outcome>
   )
 }

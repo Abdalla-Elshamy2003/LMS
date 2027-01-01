@@ -13,6 +13,7 @@ import StudentCardModal from './StudentCardModal'
 import StudentHistoryModal from './StudentHistoryModal'
 import StudentsList from './StudentsList'
 import StudentsToolbar from './StudentsToolbar'
+import { useConfirm } from '../_shared/useConfirm'
 import { useDeskAction } from './useDeskAction'
 import { num } from './centerUtils'
 
@@ -32,6 +33,7 @@ export default function CenterStudents() {
   const [adding, setAdding] = useState(params.get('add') === '1')
   const [cardOf, setCardOf] = useState(null), [historyOf, setHistoryOf] = useState(null), [editing, setEditing] = useState(null)
   const desk = useDeskAction(students.reload)
+  const [ask, dialog] = useConfirm()
   const groupId = params.get('group') || ''
   const teacherId = params.get('teacher') || ''
 
@@ -58,11 +60,11 @@ export default function CenterStudents() {
     setActive: (s) => desk.run({
       call: () => api.put(`/center/students/${s.id}`, { active: !s.active }), ok: s.active ? `اتوقف ${s.name}` : `اتفعّل ${s.name}`, fail: 'تعذّر الحفظ',
     }),
-    newCard: (s) => window.confirm(`كارت جديد لـ ${s.name}؟ الكارت القديم هيبطل يشتغل.`) && desk.run({
+    newCard: (s) => ask({ title: `كارت جديد لـ ${s.name}؟`, text: 'الكارت القديم هيبطل يشتغل.', label: 'اعمل كارت جديد', tone: 'warning', onConfirm: () => desk.run({
       call: () => api.post(`/center/students/${s.id}/new-card`), ok: (data) => { setCardOf(data); return 'اتعمل كارت جديد — اطبعه' }, fail: 'تعذّر عمل كارت جديد',
-    }),
-    remove: (s) => window.confirm(`مسح ${s.name}؟`)
-      && desk.run({ call: () => api.delete(`/center/students/${s.id}`), ok: `اتمسح ${s.name}`, fail: 'تعذّر المسح' }),
+    }) }),
+    remove: (s) => ask({ title: `تمسح ${s.name}؟`, text: 'الكارت بتاعه هيبطل يشتغل.', label: 'امسح الطالب',
+      onConfirm: () => desk.run({ call: () => api.delete(`/center/students/${s.id}`), ok: `اتمسح ${s.name}`, fail: 'تعذّر المسح' }) }),
   }
   const added = async (rows) => {
     setAdding(false); await students.reload()
@@ -73,6 +75,7 @@ export default function CenterStudents() {
 
   return (
     <div className="space-y-5">
+      {dialog}
       <PageHero actions={(
         <button type="button" className="btn-primary w-full sm:w-auto" onClick={() => setAdding(true)} disabled={groups.length === 0}>
           <UserPlus size={18} aria-hidden="true" /> إضافة طلاب

@@ -79,10 +79,10 @@ class ImageUploadTest {
         String url = json.readTree(mvc.perform(multipart("/api/images").file(new MockMultipartFile("file", "c.png", "image/png", PNG))
                 .header("Authorization", "Bearer " + teacher)).andReturn().getResponse().getContentAsString()).get("url").asText();
         mvc.perform(post("/api/courses").header("Authorization", "Bearer " + teacher).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("title", "كورس بصورة", "coverUrl", url))))
+                        .content(json.writeValueAsString(Map.of("title", "كورس بصورة", "price", 0, "coverUrl", url))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.summary.coverUrl").value(url));
         mvc.perform(post("/api/courses").header("Authorization", "Bearer " + teacher).contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("title", "كورس خطر", "coverUrl", "javascript:alert(1)"))))
+                        .content(json.writeValueAsString(Map.of("title", "كورس خطر", "price", 0, "coverUrl", "javascript:alert(1)"))))
                 .andExpect(status().isBadRequest());
     }
 }

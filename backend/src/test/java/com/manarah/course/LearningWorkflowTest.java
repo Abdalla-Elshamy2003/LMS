@@ -49,7 +49,7 @@ class LearningWorkflowTest {
     @Test
     void teacherUploadStudentLearningAndAdminMonitoringSharePersistedContent() throws Exception {
         String teacher = login("teacher@manarah.io"), student = login("student@manarah.io"), admin = login("admin@manarah.io");
-        long courseId = create("/api/courses", teacher, Map.of("title", "اختبار رحلة التعلّم", "subject", "علوم")).path("summary").path("id").asLong();
+        long courseId = create("/api/courses", teacher, Map.of("title", "اختبار رحلة التعلّم", "subject", "علوم", "price", 0)).path("summary").path("id").asLong();
         long moduleId = create("/api/courses/" + courseId + "/modules", teacher, Map.of("title", "الفصل الأول")).path("id").asLong();
         long lessonId = create("/api/courses/modules/" + moduleId + "/lessons", teacher, Map.of("title", "الدرس الأول", "durationMin", 5, "contentText", "شرح عربي محفوظ")).path("id").asLong();
         mvc.perform(get("/api/courses/" + courseId).header("Authorization", "Bearer " + student)).andExpect(status().isForbidden());
@@ -121,7 +121,7 @@ class LearningWorkflowTest {
     @Test
     void deniesWrongTeacherStudentWritesAndInvalidProgress() throws Exception {
         String teacher = login("teacher@manarah.io"), student = login("student@manarah.io"), admin = login("admin@manarah.io");
-        long courseId = create("/api/courses", admin, Map.of("title", "كورس الإدارة الخاص")).path("summary").path("id").asLong();
+        long courseId = create("/api/courses", admin, Map.of("title", "كورس الإدارة الخاص", "price", 0)).path("summary").path("id").asLong();
         long moduleId = create("/api/courses/" + courseId + "/modules", admin, Map.of("title", "فصل محمي")).path("id").asLong();
         long lessonId = create("/api/courses/modules/" + moduleId + "/lessons", admin, Map.of("title", "درس محمي")).path("id").asLong();
         for (String token : new String[]{teacher, student}) {
@@ -141,7 +141,7 @@ class LearningWorkflowTest {
     @Test
     void structuredScheduleFollowsEnrollmentAndBlocksConflicts() throws Exception {
         String teacher = login("teacher@manarah.io"), student = login("student@manarah.io"), admin = login("admin@manarah.io");
-        JsonNode course = create("/api/courses", teacher, Map.of("title", "جدول الفيزياء المنظم", "subject", "فيزياء"));
+        JsonNode course = create("/api/courses", teacher, Map.of("title", "جدول الفيزياء المنظم", "subject", "فيزياء", "price", 0));
         long courseId = course.path("summary").path("id").asLong();
         String slotBody = json.writeValueAsString(Map.of("courseId", courseId, "title", "شرح الأسبوع", "dayOfWeek", 1,
                 "startTime", "16:00", "endTime", "17:30", "deliveryMode", "ONLINE", "meetingUrl", "https://meet.example.com/class", "color", "#0f766e"));
@@ -158,7 +158,7 @@ class LearningWorkflowTest {
         mvc.perform(post("/api/schedule").header("Authorization", "Bearer " + teacher).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("courseId", courseId, "dayOfWeek", 1, "startTime", "17:00", "endTime", "18:00"))))
                 .andExpect(status().isConflict());
-        long adminCourseId = create("/api/courses", admin, Map.of("title", "كورس بموعد محمي", "subject", "إدارة")).path("summary").path("id").asLong();
+        long adminCourseId = create("/api/courses", admin, Map.of("title", "كورس بموعد محمي", "subject", "إدارة", "price", 0)).path("summary").path("id").asLong();
         mvc.perform(post("/api/schedule").header("Authorization", "Bearer " + teacher).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("courseId", adminCourseId, "dayOfWeek", 3, "startTime", "10:00", "endTime", "11:00"))))
                 .andExpect(status().isForbidden());
@@ -171,7 +171,7 @@ class LearningWorkflowTest {
     void parentTeacherAndAdminShareAProtectedSupportConversation() throws Exception {
         String teacher = login("teacher@manarah.io"), student = login("student@manarah.io");
         String parent = login("parent@manarah.io"), admin = login("admin@manarah.io");
-        long courseId = create("/api/courses", teacher, Map.of("title", "تواصل مادة الأحياء", "subject", "أحياء"))
+        long courseId = create("/api/courses", teacher, Map.of("title", "تواصل مادة الأحياء", "subject", "أحياء", "price", 0))
                 .path("summary").path("id").asLong();
         create("/api/enrollments/self", student, Map.of("courseId", courseId));
         JsonNode context = read(mvc.perform(get("/api/support/context").header("Authorization", "Bearer " + parent))
@@ -205,7 +205,7 @@ class LearningWorkflowTest {
         mvc.perform(get("/api/family/finance").header("Authorization", "Bearer " + student))
                 .andExpect(status().isForbidden());
 
-        long unrelatedCourse = create("/api/courses", admin, Map.of("title", "كورس غير مسجل", "subject", "خاص"))
+        long unrelatedCourse = create("/api/courses", admin, Map.of("title", "كورس غير مسجل", "subject", "خاص", "price", 0))
                 .path("summary").path("id").asLong();
         mvc.perform(post("/api/support").header("Authorization", "Bearer " + parent).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("studentId", childId, "courseId", unrelatedCourse,

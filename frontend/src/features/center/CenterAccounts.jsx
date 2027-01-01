@@ -20,7 +20,7 @@ const PRESETS = [
 ]
 const DEFAULT_PRESET = PRESETS[2]
 const CSV_HEADERS = ['المدرس', 'المادة', 'نسبة السنتر %', 'الحصص', 'الحضور', 'المستحق', 'المحصّل', 'الباقي', 'نصيب السنتر', 'نصيب المدرس', 'كتب اتسلمت', 'دخل الكتب']
-const csvRow = (l) => [l.teacherName, l.subject, l.centerPercent, l.sessions, l.attendances, l.due, l.collected, l.outstanding, l.centerShare, l.teacherShare, l.booksDelivered, l.booksIncome]
+const csvRow = (l) => [l.teacherName, l.subject, (l.percents?.length ? l.percents : [l.centerPercent]).join(' / '), l.sessions, l.attendances, l.due, l.collected, l.outstanding, l.centerShare, l.teacherShare, l.booksDelivered, l.booksIncome]
 const asMoney = (value) => <Money value={value} />
 
 /** Money for a period: per teacher what was due and collected, the center's cut and the teacher's, books, and who still owes. */

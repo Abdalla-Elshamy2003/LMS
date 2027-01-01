@@ -129,7 +129,10 @@ public class CourseService {
         c.setSubject(req.subject());
         c.setGradeLevel(req.gradeLevel());
         c.setDescription(req.description());
-        c.setPrice(req.price() != null ? validPrice(req.price()) : BigDecimal.ZERO);
+        // A missing price is a mistake to fix, not a free course: free is a zero someone chose.
+        if (req.price() == null)
+            throw new com.manarah.common.exception.ApiExceptions.BadRequestException("اكتب سعر الكورس، أو اختار إنه مجاني");
+        c.setPrice(validPrice(req.price()));
         c.setCoverUrl(coverUrl(req.coverUrl()));
         c.setSchedule(req.schedule());
         c.setGrade(req.grade());

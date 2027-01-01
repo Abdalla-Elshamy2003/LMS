@@ -24,4 +24,8 @@ public class CoursePurchaseOrder extends BaseEntity {
     @Column(name="created_at", nullable=false) private Instant createdAt = Instant.now();
     /** Real gateway hosted-checkout URL; null when no live gateway is configured (demo/sandbox mode applies instead). */
     @Column(name="checkout_url") private String checkoutUrl;
+    /** When that page stops taking the payment. */
+    @Column(name="checkout_expires_at") private Instant checkoutExpiresAt;
+    /** The gateway's own number for this order: the only order reference its callback signs. */
+    @Column(name="gateway_order_id") private String gatewayOrderId;
 }

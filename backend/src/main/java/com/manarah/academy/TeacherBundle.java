@@ -22,4 +22,6 @@ public class TeacherBundle {
     private String instapayNumber = "";
     private String vodafoneCashNumber = "";
     @Column(columnDefinition = "TEXT") private String paymentNote = "";
+    /** When head office deleted it. The row stays, so who bought it, and with which code, is still known. */
+    private java.time.Instant archivedAt;
 }

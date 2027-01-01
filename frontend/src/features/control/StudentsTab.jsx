@@ -5,7 +5,7 @@ import { useResource } from '../../hooks/useResource'
 import { Tag } from '../../components/ui'
 import { fmtDate, fmtNum } from '../../lib/format'
 import { BlockDialog } from '../../pages/BlocksPage'
-import { DataTable, FilterBar, Ltr, useDebounced } from '../_shared'
+import { DataTable, FilterBar, Ltr, Notice, useDebounced } from '../_shared'
 import ResetPasswordModal from './ResetPasswordModal'
 import { useFlashAction } from './useFlash'
 
@@ -43,6 +43,8 @@ const COLUMNS = [
   { key: 'status', header: 'الحالة', cell: (s) => <StatusTag student={s} /> },
 ]
 
+/** The server's ceiling for this list (AdminQueries). */
+const LIMIT = 500
 const EMPTY = { title: 'مفيش طلاب مطابقين', hint: 'جرّب بحث تاني' }
 const BLOCK_NOTE = 'مش هيقدر يفتح أي مدرس من مدرسينه، وهيشوف السبب لما يحاول يدخل.'
 
@@ -77,6 +79,7 @@ export default function StudentsTab({ say, fail }) {
     <div className="space-y-4">
       <FilterBar search={{ value: q, onChange: setQ, label: 'بحث في الطلاب', placeholder: 'ابحث بالاسم أو الإيميل أو الموبايل...' }}
         count={students.data ? `${fmtNum(students.data.length)} طالب` : null} active={!!q} onClear={() => setQ('')} />
+      {students.data?.length >= LIMIT && <Notice tone="info">بنعرض أول {fmtNum(LIMIT)} طالب. ابحث بالاسم أو الموبايل عشان توصل لحد معيّن.</Notice>}
       <DataTable caption="الطلاب" columns={COLUMNS} rows={students.data} rowKey={(s) => s.userId}
         loading={students.loading} error={students.error} onRetry={students.reload} empty={EMPTY} topic={q ? 'search' : 'students'} rowActions={rowActions} />
       <ResetPasswordModal student={reset} onClose={() => setReset(null)} onSaved={(msg) => { setReset(null); say(msg) }} />

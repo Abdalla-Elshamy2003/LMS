@@ -56,7 +56,7 @@ class AccountBlockTest {
     }
     long teacher(String admin, String slug, String username) throws Exception {
         return ok(call(post("/api/admin/teachers"), admin, Map.of("name", "مستر " + slug, "subject", "الرياضيات", "slug", slug,
-                "username", username, "password", PASS, "published", true, "courses", List.of(Map.of("title", "كورس " + slug))))).path("academyId").asLong();
+                "username", username, "password", PASS, "published", true, "courses", List.of(Map.of("title", "كورس " + slug, "price", 100))))).path("academyId").asLong();
     }
 
     @Test void blocksAndUnblocksWithTheirReasons() throws Exception {

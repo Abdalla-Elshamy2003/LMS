@@ -54,19 +54,19 @@ public class BillingService {
     private final InvoiceService invoices;
     private final PaymentNotices notices;
     private final com.manarah.billing.gateway.FawryGateway gateway;
-    private final PaymentInvoiceRepository invoiceRepo;
     private final com.manarah.media.MediaContent media;
+    private final PaymentQueries queries;
 
     public BillingService(PaymentMethodRepository methods, PaymentSubmissionRepository submissions, PlanSubscriptionRepository subs,
                           SubscriptionPlanRepository plans, PlanAccess access, LinkedStudentAccounts linked, StudentRepository students,
                           UserRepository users, TeacherAcademyRepository academies, BundleService bundles,
                           NotificationService notifications, com.manarah.audit.AuditService audit, InvoiceService invoices,
                           PaymentNotices notices, com.manarah.billing.gateway.FawryGateway gateway,
-                          PaymentInvoiceRepository invoiceRepo, com.manarah.media.MediaContent media) {
+                          com.manarah.media.MediaContent media, PaymentQueries queries) {
         this.methods = methods; this.submissions = submissions; this.subs = subs; this.plans = plans; this.access = access;
         this.linked = linked; this.students = students; this.users = users; this.academies = academies; this.bundles = bundles;
         this.notifications = notifications; this.audit = audit; this.invoices = invoices; this.notices = notices; this.gateway = gateway;
-        this.invoiceRepo = invoiceRepo;
+        this.queries = queries;
         this.media = media;
     }
 
@@ -94,6 +94,9 @@ public class BillingService {
     @Transactional
     public MethodView saveMethod(UserPrincipal actor, String code, MethodInput in) {
         bundles.requireHeadOffice(actor);
+        // These numbers take every teacher's money on this installation, whichever office runs the teacher.
+        academies.findFirstByManagerTenantIdIsNotNullOrderByIdAsc().filter(a -> !a.getManagerTenantId().equals(actor.getTenantId()))
+                .ifPresent(a -> { throw new ForbiddenException("طرق الدفع بتظبطها الإدارة الرئيسية للمنصة بس"); });
         PaymentMethod m = methods.findByCode(code).orElseThrow(() -> new NotFoundException("طريقة الدفع غير موجودة"));
         String account = trim(in.account(), 120, "رقم الحساب"), accountName = trim(in.accountName(), 120, "اسم الحساب");
         String instructions = trim(in.instructions(), 600, "التعليمات");
@@ -147,22 +150,20 @@ public class BillingService {
         if (option.price() == null) throw new BadRequestException("المدرس لسه ما حددش سعر الاشتراك ده");
         PaymentInvoice inv = invoices.open(s, plan, seat, option, m);
         invoices.sendReceipt(actor, inv.getId(), reference, sender, receipt);
-        return view(submissions.findFirstByInvoiceIdOrderByIdDesc(inv.getId()).orElseThrow());
-    }
-
-    /** The latest payment sent for a subscription request, for the student's own screens. */
-    public Optional<PaymentSubmission> latestFor(Long subscriptionId) {
-        return submissions.findFirstByPlanSubscriptionIdOrderByIdDesc(subscriptionId);
+        return queries.one(flushed(submissions.findFirstByInvoiceIdOrderByIdDesc(inv.getId()).orElseThrow()));
     }
 
     // ---- Head office reviews -------------------------------------------------------------------------------------
 
-    public List<SubmissionView> list(UserPrincipal actor, String status) {
+    /** {@code page} counts from zero. */
+    public record SubmissionPage(List<SubmissionView> items, long total, int page, int size) {}
+
+    public SubmissionPage list(UserPrincipal actor, String status, String search, int page, int size) {
         List<Long> tenants = managedTenants(actor);
-        if (tenants.isEmpty()) return List.of();
-        return submissions.findByTenantIdInOrderByIdDesc(tenants).stream()
-                .filter(p -> status == null || status.isBlank() || status.equalsIgnoreCase(p.getStatus()))
-                .limit(300).map(this::view).toList();
+        int at = Math.max(0, page), rows = Math.min(100, Math.max(1, size));
+        if (tenants.isEmpty()) return new SubmissionPage(List.of(), 0, at, rows);
+        var found = queries.page(tenants, Objects.toString(status, "").trim().toUpperCase(Locale.ROOT), Objects.toString(search, "").trim(), at, rows);
+        return new SubmissionPage(found.items(), found.total(), at, rows);
     }
 
     public record Receipt(String type, byte[] data) {}
@@ -174,20 +175,19 @@ public class BillingService {
         if (!own) {
             if (!managedTenants(actor).contains(p.getTenantId())) throw new ForbiddenException("مش مسموح");
         }
-        if (p.getReceiptData() == null) throw new NotFoundException("مفيش صورة إيصال للدفع ده");
-        return new Receipt(p.getReceiptType(), media.read(p.getReceiptData()));
+        String data = submissions.receiptData(p.getId());
+        if (data == null) throw new NotFoundException("مفيش صورة إيصال للدفع ده");
+        return new Receipt(p.getReceiptType(), media.read(data));
     }
 
     /** Head office looks up the invoice a student names (by its number, from WhatsApp or a call). */
     public InvoiceService.InvoiceView invoiceByNumber(UserPrincipal actor, String number) {
-        bundles.requireHeadOffice(actor);
-        return invoices.byNumber(number);
+        return invoices.byNumber(number, managedTenants(actor));
     }
 
     /** Head office confirms a wallet transfer it saw outside the app; the subscription starts as with an approved receipt. */
     public InvoiceService.InvoiceView confirmInvoice(UserPrincipal actor, Long id, String reference) {
-        bundles.requireHeadOffice(actor);
-        return invoices.confirm(id, actor.getId(), trim(reference, 120, "رقم العملية"));
+        return invoices.confirm(id, actor.getId(), trim(reference, 120, "رقم العملية"), managedTenants(actor));
     }
 
     @Transactional
@@ -204,7 +204,7 @@ public class BillingService {
             if (PlanSubscription.PENDING.equals(s.getStatus())) access.start(s, plans.findById(s.getPlanId()).orElseThrow(), actor.getId(), "PAYMENT");
         }
         audit.record(actor, "PAYMENT_APPROVED", "PaymentSubmission", p.getId(), PaymentSubmission.SUBMITTED, PaymentSubmission.APPROVED);
-        return view(p);
+        return queries.one(flushed(p));
     }
 
     @Transactional
@@ -219,7 +219,7 @@ public class BillingService {
                 notifications.notify(p.getTenantId(), new NotifyCommand(st.getUserId(), null, "الدفع ما اتأكدش",
                         why + " — راجع البيانات وابعته تاني من «مدفوعاتي».", "PAYMENT", "PaymentSubmission", p.getId(), List.of("IN_APP"))));
         audit.record(actor, "PAYMENT_REJECTED", "PaymentSubmission", p.getId(), PaymentSubmission.SUBMITTED, why);
-        return view(p);
+        return queries.one(flushed(p));
     }
 
     /** {@code fees} are the transfer fees students paid on top (the platform's); {@code teacherShare} is what is the teacher's. */
@@ -231,24 +231,12 @@ public class BillingService {
         List<Long> tenants = managedTenants(actor);
         if (tenants.isEmpty()) return new Summary(0, BigDecimal.ZERO, BigDecimal.ZERO, List.of());
         Instant monthStart = ZonedDateTime.now(PlanAccess.CAIRO).withDayOfMonth(1).toLocalDate().atStartOfDay(PlanAccess.CAIRO).toInstant();
-        var all = submissions.findByTenantIdInOrderByIdDesc(tenants);
-        long waiting = all.stream().filter(p -> PaymentSubmission.SUBMITTED.equals(p.getStatus())).count();
-        var approved = all.stream().filter(p -> PaymentSubmission.APPROVED.equals(p.getStatus()) && p.getAmount() != null).toList();
-        Map<Long, List<PaymentSubmission>> byTenant = approved.stream().collect(Collectors.groupingBy(PaymentSubmission::getTenantId));
-        List<TeacherTotal> teachers = byTenant.entrySet().stream().map(e -> new TeacherTotal(
-                academies.findByTenantId(e.getKey()).map(TeacherAcademy::getName).orElse("—"), e.getValue().size(),
-                sum(e.getValue(), null), sum(e.getValue(), monthStart), fees(e.getValue()), sum(e.getValue(), null).subtract(fees(e.getValue()))))
-                .sorted(Comparator.comparing(TeacherTotal::total).reversed()).toList();
-        return new Summary(waiting, sum(approved, null), sum(approved, monthStart), teachers);
+        List<TeacherTotal> teachers = queries.totals(tenants, monthStart);
+        return new Summary(queries.waiting(tenants), sum(teachers, TeacherTotal::total), sum(teachers, TeacherTotal::thisMonth), teachers);
     }
 
-    private BigDecimal fees(List<PaymentSubmission> list) {
-        return list.stream().map(p -> invoices.feeOf(p.getInvoiceId())).reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    private static BigDecimal sum(List<PaymentSubmission> list, Instant since) {
-        return list.stream().filter(p -> since == null || (p.getReviewedAt() != null && !p.getReviewedAt().isBefore(since)))
-                .map(PaymentSubmission::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    private static BigDecimal sum(List<TeacherTotal> list, java.util.function.Function<TeacherTotal, BigDecimal> amount) {
+        return list.stream().map(amount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     // ---- Helpers ---------------------------------------------------------------------------------------------------
@@ -256,6 +244,8 @@ public class BillingService {
     private PaymentSubmission reviewable(UserPrincipal actor, Long id) {
         PaymentSubmission p = submissions.findById(id).orElseThrow(() -> NotFoundException.of("الدفع", id));
         if (!managedTenants(actor).contains(p.getTenantId())) throw new ForbiddenException("الدفع ده تابع لإدارة تانية");
+        // Two people reviewing the same receipt: the second sees what the first decided.
+        subs.findById(p.getPlanSubscriptionId()).ifPresent(access::lock);
         if (!PaymentSubmission.SUBMITTED.equals(p.getStatus())) throw new ConflictException("الدفع ده اتراجع قبل كده");
         return p;
     }
@@ -266,19 +256,9 @@ public class BillingService {
         return academies.findByManagerTenantId(actor.getTenantId()).stream().map(TeacherAcademy::getTenantId).toList();
     }
 
-    private SubmissionView view(PaymentSubmission p) {
-        PaymentInvoice invoice = p.getInvoiceId() == null ? null : invoiceRepo.findById(p.getInvoiceId()).orElse(null);
-        PlanSubscription s = subs.findById(p.getPlanSubscriptionId()).orElse(null);
-        SubscriptionPlan plan = s == null ? null : plans.findById(s.getPlanId()).orElse(null);
-        Student st = students.findById(p.getStudentId()).orElse(null);
-        String email = st == null || st.getUserId() == null ? "" : users.findById(st.getUserId())
-                .map(u -> Objects.toString(linked.owner(u).getEmail(), "")).orElse("");
-        return new SubmissionView(p.getId(), p.getStatus(), p.getMethodCode(), p.getAmount(), p.getReference(), p.getSender(),
-                p.getReceiptType() != null, p.getNote(), p.getCreatedAt(), p.getReviewedAt(), p.getPlanSubscriptionId(), p.getStudentId(),
-                st == null ? "طالب" : st.getFullName(), email, st == null ? "" : Objects.toString(st.getPhone(), ""),
-                academies.findByTenantId(p.getTenantId()).map(TeacherAcademy::getName).orElse(""),
-                plan == null ? "" : PlanAccess.label(plan), s != null && s.getMonths() > 0 ? s.getMonths() : plan == null ? 0 : plan.getMonths(),
-                s == null ? "" : s.getStatus(), invoice == null ? "" : invoice.getNumber(), invoice == null ? null : invoice.getFeeAmount());
+    /** Its id, once what was just changed is in the database for {@link PaymentQueries} to read. */
+    private Long flushed(PaymentSubmission p) {
+        return submissions.saveAndFlush(p).getId();
     }
 
     static String trim(String v, int max, String what) {
@@ -306,10 +286,5 @@ public class BillingService {
         } catch (java.io.IOException e) {
             throw new BadRequestException("تعذّر قراءة صورة الإيصال");
         }
-    }
-
-    static String base64(MultipartFile file) {
-        try { return Base64.getEncoder().encodeToString(file.getBytes()); }
-        catch (java.io.IOException e) { throw new BadRequestException("تعذّر قراءة صورة الإيصال"); }
     }
 }

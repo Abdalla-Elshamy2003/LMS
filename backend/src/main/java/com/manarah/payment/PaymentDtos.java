@@ -31,6 +31,10 @@ public class PaymentDtos {
                                        List<InstallmentInput> installments) {
     }
 
+    /** {@code skipped}: reminded in the last few days; {@code ruleActive}: false when the school has no active reminder rule, so nothing can be sent. */
+    public record ReminderRun(int sent, int skipped, boolean ruleActive) {
+    }
+
     public record RecordPaymentRequest(@NotNull Long invoiceId, Long installmentId, @NotNull BigDecimal amount,
                                        String method, String reference) {
     }

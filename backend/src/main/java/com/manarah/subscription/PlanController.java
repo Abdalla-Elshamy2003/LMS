@@ -17,7 +17,10 @@ public class PlanController {
 
     public PlanController(PlanService plans) { this.plans = plans; }
 
-    public record CodesBody(Integer count) {}
+    /** {@code months}: one of the lengths the plan is sold for; left out, the plan's own. */
+    public record CodesBody(Integer count, Integer months) {}
+    public record RenewBody(Integer months) {}
+    public record RejectBody(String reason) {}
 
     @GetMapping("/plans") @PreAuthorize(STAFF)
     public List<PlanService.PlanRow> list(@AuthenticationPrincipal UserPrincipal actor) { return plans.plans(actor); }
@@ -36,8 +39,9 @@ public class PlanController {
     }
 
     @PostMapping("/plans/{id}/students/{studentId}/renew") @PreAuthorize(STAFF)
-    public Map<String, Object> renew(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @PathVariable Long studentId) {
-        plans.renew(actor, id, studentId);
+    public Map<String, Object> renew(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @PathVariable Long studentId,
+                                     @RequestBody(required = false) RenewBody body) {
+        plans.renew(actor, id, studentId, body == null ? null : body.months());
         return Map.of("status", "ACTIVE");
     }
 
@@ -48,7 +52,13 @@ public class PlanController {
 
     @PostMapping("/plans/{id}/codes") @PreAuthorize(STAFF)
     public List<PlanService.CodeRow> generate(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @RequestBody(required = false) CodesBody body) {
-        return plans.generate(actor, id, body == null || body.count() == null ? 1 : body.count());
+        return plans.generate(actor, id, body == null || body.count() == null ? 1 : body.count(), body == null ? null : body.months());
+    }
+
+    @DeleteMapping("/plans/codes/{id}") @PreAuthorize(STAFF)
+    public Map<String, Object> revokeCode(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
+        plans.revoke(actor, id);
+        return Map.of("id", id, "status", "REVOKED");
     }
 
     @PostMapping("/plan-subscriptions/{id}/activate") @PreAuthorize(STAFF)
@@ -63,9 +73,10 @@ public class PlanController {
         return Map.of("id", id, "status", "CANCELLED");
     }
 
-    @DeleteMapping("/plan-subscriptions/{id}") @PreAuthorize(STAFF)
-    public Map<String, Object> reject(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
-        plans.reject(actor, id);
+    @PostMapping("/plan-subscriptions/{id}/reject") @PreAuthorize(STAFF)
+    public Map<String, Object> reject(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id,
+                                      @RequestBody(required = false) RejectBody body) {
+        plans.reject(actor, id, body == null ? null : body.reason());
         return Map.of("id", id, "status", "REJECTED");
     }
 

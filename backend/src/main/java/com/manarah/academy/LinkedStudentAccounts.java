@@ -70,6 +70,20 @@ public class LinkedStudentAccounts {
         return users.findById(row.getPrimaryUserId()).orElseThrow(() -> new UnauthorizedException("الجلسة غير صالحة"));
     }
 
+    /** The owner's email for each of these rows, without a query per row. */
+    public Map<Long, String> ownerEmails(Collection<Long> userIds) {
+        List<User> rows = users.findAllById(userIds);
+        Map<Long, User> owners = new HashMap<>();
+        users.findAllById(rows.stream().map(User::getPrimaryUserId).filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet()))
+                .forEach(u -> owners.put(u.getId(), u));
+        Map<Long, String> out = new HashMap<>();
+        for (User row : rows) {
+            User owner = row.getPrimaryUserId() == null ? row : owners.getOrDefault(row.getPrimaryUserId(), row);
+            out.put(row.getId(), Objects.toString(owner.getEmail(), ""));
+        }
+        return out;
+    }
+
     /** Every row the person behind {@code row} has, in any space: the owner first, then the linked ones. */
     public List<User> rowsOf(User row) {
         User owner = owner(row);

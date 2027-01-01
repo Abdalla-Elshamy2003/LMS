@@ -31,9 +31,10 @@ export default function CoursesTab({ say, fail }) {
 
   const update = useFlashAction((c, body) => api.put(`/admin/courses/${c.id}`, body), {
     fail, fallback: 'تعذّر تحديث الكورس',
-    onSuccess: (data, c, _body, msg) => {
+    onSuccess: (data, c, body, msg) => {
       courses.setData((rs) => rs.map((r) => (r.id === c.id ? data : r)))
-      setPrices((p) => ({ ...p, [c.id]: undefined }))
+      // Hiding a course must not drop a price being typed in its row.
+      if (body.price !== undefined) setPrices((p) => ({ ...p, [c.id]: undefined }))
       say(msg)
     },
   })
@@ -47,7 +48,7 @@ export default function CoursesTab({ say, fail }) {
       cell: (c) => (
         <PriceCell course={c} draft={prices[c.id]} pending={update.pending}
           onChange={(value) => setPrices((p) => ({ ...p, [c.id]: value }))}
-          onSave={() => update.run(c, { price: Number(prices[c.id]) }, `اتحدّث سعر ${c.title}`)} />
+          onSave={(price) => update.run(c, { price }, `اتحدّث سعر ${c.title}`)} />
       ),
     },
     { key: 'status', header: 'الظهور', cell: (c) => <VisibilityTag visible={c.status === 'ACTIVE'} /> },

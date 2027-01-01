@@ -7,6 +7,7 @@ import { Tag } from '../../components/ui'
 import DataTable from '../_shared/DataTable'
 import { NewAdminModal, PasswordModal } from './AdminModals'
 import { ActionNotice, Code } from './centerUi'
+import { useConfirm } from '../_shared/useConfirm'
 import { useDeskAction } from './useDeskAction'
 import PageHero from '../../components/shell/PageHero'
 
@@ -38,10 +39,12 @@ export default function AdminsAdmin({ embedded = false }) {
   const [resetting, setResetting] = useState(null)
   const desk = useDeskAction(admins.reload)
 
+  const [ask, dialog] = useConfirm()
   const toggle = (a) => {
     const active = isActive(a)
-    if (active && !window.confirm(`قفل حساب ${a.fullName}؟`)) return
-    desk.run({ key: a.id, call: () => api.put(`/admin/admins/${a.id}/active`, { active: !active }), ok: active ? `اتقفل ${a.fullName}` : `اتفتح ${a.fullName}`, fail: 'تعذّر الحفظ' })
+    const save = () => desk.run({ key: a.id, call: () => api.put(`/admin/admins/${a.id}/active`, { active: !active }), ok: active ? `اتقفل ${a.fullName}` : `اتفتح ${a.fullName}`, fail: 'تعذّر الحفظ' })
+    if (active) ask({ title: `تقفل حساب ${a.fullName}؟`, text: 'مش هيقدر يدخل لحد ما تفتحه تاني.', label: 'اقفل الحساب', onConfirm: save })
+    else save()
   }
   const added = async (row) => { setAdding(false); await admins.reload(); desk.say(`اتضاف ${row.fullName} — يدخل باسم المستخدم ${row.username}`) }
   const passwordSet = () => { desk.say(`اتغيرت كلمة مرور ${resetting.fullName}`); setResetting(null) }
@@ -56,6 +59,7 @@ export default function AdminsAdmin({ embedded = false }) {
 
   return (
     <div className="space-y-5">
+      {dialog}
       {embedded ? <div className="flex justify-end">{addButton}</div> : (
         <PageHero title="مين يقدر يدير المنصة" actions={addButton}
           description="كل أدمن ليه اسم مستخدم وكلمة مرور خاصين بيه، ومحفوظين في قاعدة البيانات. أي تغيير بيتسجل في سجل التدقيق." />

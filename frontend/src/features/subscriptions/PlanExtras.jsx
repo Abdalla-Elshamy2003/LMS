@@ -10,7 +10,7 @@ const MAX_EXTRAS = 6
  * Other lengths at their own price for the whole period (e.g. 6 months for 500), next to the plan's main one.
  * `freeMonths(keep)` lists the lengths not taken yet, plus the row's own.
  */
-export default function PlanExtras({ extras, canAdd, freeMonths, onAdd, onChange, onRemove }) {
+export default function PlanExtras({ extras, errors = {}, canAdd, freeMonths, onAdd, onChange, onRemove }) {
   const titleId = useId()
   return (
     <div role="group" aria-labelledby={titleId} className="border-t border-ink-200 pt-4">
@@ -30,7 +30,7 @@ export default function PlanExtras({ extras, canAdd, freeMonths, onAdd, onChange
                 {freeMonths(x.months).map((m) => <option key={m} value={m}>{monthsLabel(m)}</option>)}
               </select>
               <input type="number" min="1" className="input w-32" value={x.price} onChange={(e) => onChange(i, 'price', e.target.value)}
-                placeholder="السعر كله" aria-label="سعر المدة كلها بالجنيه" />
+                placeholder="السعر كله" aria-label="سعر المدة كلها بالجنيه" aria-invalid={errors[i] ? true : undefined} />
               <span className="text-xs text-ink-600">
                 {Number(x.price) > 0 ? <>يعني <Ltr>{fmtMoney(Number(x.price) / x.months)}</Ltr> في الشهر</> : 'ج.م للمدة كلها'}
               </span>
@@ -38,6 +38,7 @@ export default function PlanExtras({ extras, canAdd, freeMonths, onAdd, onChange
                 className="ms-auto grid h-11 w-11 place-items-center rounded-full text-ink-600 transition hover:bg-rose-50 hover:text-rose-700">
                 <Trash2 size={16} aria-hidden="true" />
               </button>
+              {errors[i] && <p className="field-error basis-full" role="alert">{errors[i]}</p>}
             </li>
           ))}
         </ul>

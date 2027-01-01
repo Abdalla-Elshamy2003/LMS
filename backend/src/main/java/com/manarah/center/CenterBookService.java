@@ -29,10 +29,12 @@ public class CenterBookService {
     private final CenterGroupRepository groups;
     private final CenterCodes codes;
     private final com.manarah.audit.AuditService audit;
+    private final CenterQueries queries;
 
     public CenterBookService(CenterScope scope, CenterService center, CenterBookRepository books, CenterBookReservationRepository reservations,
                              CenterStudentRepository students, CenterGroupRepository groups, CenterCodes codes,
-                             com.manarah.audit.AuditService audit) {
+                             com.manarah.audit.AuditService audit, CenterQueries queries) {
+        this.queries = queries;
         this.scope = scope; this.center = center; this.books = books; this.reservations = reservations; this.students = students;
         this.groups = groups; this.codes = codes; this.audit = audit;
     }
@@ -51,11 +53,11 @@ public class CenterBookService {
     public List<BookView> books(UserPrincipal actor) {
         Long tenantId = scope.require(actor).getTenantId();
         Map<Long, CenterTeacher> teachers = center.teacherMap(tenantId);
-        List<CenterBookReservation> all = reservations.findByTenantIdOrderByIdDesc(tenantId);
+        Map<Long, CenterQueries.Copies> copies = queries.copies(tenantId);
         LocalDate today = CenterDays.today();
         return books.findByTenantId(tenantId).stream()
                 .sorted(Comparator.comparing((CenterBook b) -> !b.isActive()).thenComparing(CenterBook::getReleaseDate, Comparator.reverseOrder()))
-                .map(b -> view(b, teachers.get(b.getTeacherId()), all, today)).toList();
+                .map(b -> view(b, teachers.get(b.getTeacherId()), copies, today)).toList();
     }
 
     @Transactional
@@ -68,7 +70,8 @@ public class CenterBookService {
         b.setTitle(CenterService.required(in.title(), 150, "اسم الكتاب"));
         b.setDescription(CenterService.optional(in.description(), 600));
         b.setGrade(CenterService.optional(in.grade(), 80));
-        BigDecimal price = in.price() == null ? BigDecimal.ZERO : in.price();
+        BigDecimal price = in.price();
+        if (price == null) throw new BadRequestException("اكتب سعر الكتاب، أو ٠ لو مجاني");
         if (price.signum() < 0 || price.compareTo(BigDecimal.valueOf(100000)) > 0) throw new BadRequestException("سعر الكتاب غير صحيح");
         b.setPrice(price);
         b.setReleaseDate(releaseDate(in.releaseDate()));
@@ -79,7 +82,7 @@ public class CenterBookService {
         books.save(b);
         audit.record(actor, id == null ? "CENTER_BOOK_CREATED" : "CENTER_BOOK_UPDATED", "CenterBook", b.getId(), null,
                 b.getTitle() + "/" + b.getPrice() + "/" + b.getReleaseDate());
-        return view(b, t, reservations.findByTenantIdAndBookId(tenantId, b.getId()), CenterDays.today());
+        return view(b, t, queries.copies(tenantId), CenterDays.today());
     }
 
     @Transactional
@@ -190,9 +193,9 @@ public class CenterBookService {
         return groups.findByTenantIdAndId(s.getTenantId(), s.getGroupId()).map(g -> b.getTeacherId().equals(g.getTeacherId())).orElse(false);
     }
 
-    BookView view(CenterBook b, CenterTeacher t, List<CenterBookReservation> all, LocalDate today) {
-        long reserved = all.stream().filter(r -> r.getBookId().equals(b.getId()) && RESERVED.equals(r.getStatus())).count();
-        long delivered = all.stream().filter(r -> r.getBookId().equals(b.getId()) && DELIVERED.equals(r.getStatus())).count();
+    BookView view(CenterBook b, CenterTeacher t, Map<Long, CenterQueries.Copies> copies, LocalDate today) {
+        CenterQueries.Copies taken = copies.getOrDefault(b.getId(), CenterQueries.Copies.NONE);
+        long reserved = taken.reserved(), delivered = taken.delivered();
         Integer remaining = b.getStock() == null ? null : (int) Math.max(0, b.getStock() - reserved - delivered);
         return new BookView(b.getId(), b.getTeacherId(), t == null ? null : t.getName(), t == null ? null : t.getSubject(), b.getTitle(),
                 b.getDescription(), b.getGrade(), b.getPrice(), b.getReleaseDate(), !b.getReleaseDate().isAfter(today), b.getStock(),

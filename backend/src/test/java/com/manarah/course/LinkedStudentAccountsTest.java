@@ -122,12 +122,12 @@ class LinkedStudentAccountsTest {
         var scan = call(post("/api/gate/scan/" + pass), physics.token(), null, 200);
         assertThat(scan.path("teacher").path("name").asText()).isEqualTo("مستر الفيزياء");
         assertThat(scan.path("message").asText()).contains("مستر الفيزياء").contains("الحضور");
-        assertThat(call(get("/api/gate/log"), physics.token(), null, 200)).hasSize(1);
-        assertThat(call(get("/api/gate/log"), arabic.token(), null, 200)).isEmpty();
+        assertThat(call(get("/api/gate/log"), physics.token(), null, 200).path("rows").path("content")).hasSize(1);
+        assertThat(call(get("/api/gate/log"), arabic.token(), null, 200).path("rows").path("content")).isEmpty();
         // A teacher the student never joined: refused, nothing recorded, nothing about the student revealed.
         var refused = call(post("/api/gate/scan/" + pass), stranger.token(), null, 403);
         assertThat(refused.toString()).doesNotContain("طالب واحد").doesNotContain("العربي");
-        assertThat(call(get("/api/gate/log"), stranger.token(), null, 200)).isEmpty();
+        assertThat(call(get("/api/gate/log"), stranger.token(), null, 200).path("rows").path("content")).isEmpty();
         // Per-space codes never travel: the student code from the physics space means nothing to the stranger.
         String studentCode = physicsStudents.get(0).path("code").asText();
         call(post("/api/gate/scan"), stranger.token(), Map.of("code", studentCode), 404);
@@ -137,7 +137,7 @@ class LinkedStudentAccountsTest {
         assertThat(ask.hasNonNull("studentId")).as("nothing recorded yet").isFalse();
         var chosen = call(post("/api/gate/scan/" + pass + "?academyId=" + chemistry.academyId()), admin, null, 200);
         assertThat(chosen.path("teacher").path("name").asText()).isEqualTo("مدرسة الكيمياء");
-        assertThat(call(get("/api/gate/log"), chemistry.token(), null, 200)).hasSize(1);
+        assertThat(call(get("/api/gate/log"), chemistry.token(), null, 200).path("rows").path("content")).hasSize(1);
         // The student's own door history covers all their teachers, each entry marked with its teacher.
         long ownArabicId = call(get("/api/students/me"), inArabic, null, 200).path("summary").path("id").asLong();
         var history = call(get("/api/gate/students/" + ownArabicId + "/log"), inArabic, null, 200);

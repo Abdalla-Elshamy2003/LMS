@@ -1,24 +1,30 @@
 package com.manarah.subscription;
 
-import com.manarah.academy.BundleEnrollmentRepository;
-import com.manarah.academy.BundleSubscriptionRepository;
 import com.manarah.academy.TeacherAcademy;
 import com.manarah.academy.TeacherAcademyRepository;
+import com.manarah.billing.PaymentInvoice;
+import com.manarah.billing.PaymentInvoiceRepository;
+import com.manarah.billing.PaymentSubmission;
+import com.manarah.billing.PaymentSubmissionRepository;
 import com.manarah.common.SchoolYears;
 import com.manarah.common.events.DomainEvents;
 import com.manarah.common.exception.ApiExceptions.BadRequestException;
+import com.manarah.common.exception.ApiExceptions.ConflictException;
 import com.manarah.course.domain.Course;
 import com.manarah.course.repo.CourseRepository;
+import com.manarah.enrollment.CourseAccess;
 import com.manarah.enrollment.CourseRequests;
 import com.manarah.enrollment.domain.Enrollment;
 import com.manarah.enrollment.repo.EnrollmentRepository;
 import com.manarah.notification.NotificationDtos.NotifyCommand;
 import com.manarah.notification.NotificationService;
 import com.manarah.student.repo.StudentRepository;
+import jakarta.persistence.EntityManager;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -35,8 +41,8 @@ import static com.manarah.subscription.PlanSubscription.*;
  * belongs to every year of its subject — including courses the teacher adds later. While a period runs, the student
  * has an ACTIVE enrollment in each of those courses, so exams, homework, the schedule and every count keep working
  * off enrollments as they always have. The enrollments a plan opened are recorded ({@link PlanEnrollment}); when no
- * period runs any more they are locked ({@link #LOCKED}) and reopened on renewal. A plan never touches an enrollment
- * something else granted (a package, a course code, a free course) and never reopens one the teacher closed.
+ * period runs any more they are locked ({@link #LOCKED}) unless something else covers them (the rule is
+ * {@link CourseAccess#release}) and reopened on renewal. A plan never reopens a course the teacher closed.
  */
 @Service
 public class PlanAccess {
@@ -53,31 +59,49 @@ public class PlanAccess {
     private final CourseRepository courses;
     private final TeacherAcademyRepository academies;
     private final StudentRepository students;
-    private final BundleEnrollmentRepository bundleEnrollments;
-    private final BundleSubscriptionRepository bundleSubs;
     private final NotificationService notifications;
+    private final CourseAccess access;
+    private final PaymentInvoiceRepository invoices;
+    private final PaymentSubmissionRepository payments;
+    private final EntityManager em;
 
     public PlanAccess(SubscriptionPlanRepository plans, PlanSubscriptionRepository subs, PlanEnrollmentRepository planEnrollments,
                       EnrollmentRepository enrollments, CourseRepository courses, TeacherAcademyRepository academies,
-                      StudentRepository students, BundleEnrollmentRepository bundleEnrollments,
-                      BundleSubscriptionRepository bundleSubs, NotificationService notifications) {
+                      StudentRepository students, NotificationService notifications, CourseAccess access,
+                      PaymentInvoiceRepository invoices, PaymentSubmissionRepository payments, EntityManager em) {
         this.plans = plans; this.subs = subs; this.planEnrollments = planEnrollments; this.enrollments = enrollments;
-        this.courses = courses; this.academies = academies; this.students = students;
-        this.bundleEnrollments = bundleEnrollments; this.bundleSubs = bundleSubs; this.notifications = notifications;
+        this.courses = courses; this.academies = academies; this.students = students; this.notifications = notifications;
+        this.access = access; this.invoices = invoices; this.payments = payments; this.em = em;
     }
+
+    // ---- One at a time -------------------------------------------------------------------------------------------
+
+    /**
+     * Holds this student's dealings with this plan until the transaction ends, and re-reads them: whatever another
+     * request changed while this one waited (a payment confirmed, a code used) is what the caller then decides on.
+     */
+    public void lock(Long planId, Long studentId) {
+        em.flush();
+        subs.lock(planId, studentId);
+        List<PlanSubscription> periods = subs.findByPlanIdAndStudentIdOrderByIdDesc(planId, studentId);
+        for (PlanSubscription s : periods) {
+            em.refresh(s);
+            invoices.findByPlanSubscriptionIdOrderByIdDesc(s.getId()).forEach(em::refresh);
+            payments.findByPlanSubscriptionId(s.getId()).forEach(em::refresh);
+        }
+    }
+
+    public void lock(PlanSubscription s) { lock(s.getPlanId(), s.getStudentId()); }
 
     // ---- Which plan a course belongs to ------------------------------------------------------------------------
 
     /** A course's subject, or its teacher's subject when the course doesn't name one. */
     public String subjectOf(Course c) {
-        if (!blank(c.getSubject())) return c.getSubject().trim();
-        return academies.findByTenantId(c.getTenantId()).map(a -> Objects.toString(a.getSubject(), "")).orElse("").trim();
+        return access.subjectOf(c);
     }
 
     public boolean covers(SubscriptionPlan p, Course c) {
-        return p.getTenantId().equals(c.getTenantId()) && "ACTIVE".equals(c.getStatus())
-                && p.getSubjectKey().equals(SchoolYears.subjectKey(subjectOf(c)))
-                && (blank(c.getGrade()) || p.getYearKey().equals(SchoolYears.key(c.getGrade())));
+        return "ACTIVE".equals(c.getStatus()) && access.matches(p, c);
     }
 
     public List<Course> coursesOf(SubscriptionPlan p) {
@@ -125,7 +149,7 @@ public class PlanAccess {
         return subs.findByPlanIdAndStudentIdOrderByIdDesc(planId, studentId).stream().anyMatch(s -> runs(s, now));
     }
 
-    static boolean runs(PlanSubscription s, Instant now) {
+    public static boolean runs(PlanSubscription s, Instant now) {
         return ACTIVE.equals(s.getStatus()) && s.getEndsAt() != null && s.getEndsAt().isAfter(now);
     }
 
@@ -148,7 +172,10 @@ public class PlanAccess {
         if (!p.isActive()) throw new BadRequestException("الاشتراك ده مش متاح دلوقتي. تواصل مع المدرس.");
         SubscriptionPlan.Option choice = months == null ? p.option(null).orElse(null)
                 : p.option(months).orElseThrow(() -> new BadRequestException("المدة دي مش من المدد اللي المدرس حددها"));
+        lock(p.getId(), studentId);
         var waiting = pending(p.getId(), studentId);
+        // Asking again without naming a length keeps the one already chosen (an invoice may be open for it).
+        if (waiting.isPresent() && months == null) return waiting.get();
         PlanSubscription s = waiting.orElseGet(() -> fresh(p, studentId, "REQUEST"));
         if (choice != null) { s.setMonths(choice.months()); s.setPrice(choice.price()); }
         subs.save(s);
@@ -156,12 +183,50 @@ public class PlanAccess {
         return s;
     }
 
-    /** A period with no request before it — the teacher renewing at the desk, or a code. Answers a waiting request if there is one. */
+    /**
+     * A period with no payment before it — the teacher renewing at the desk, or a code — for exactly the length and price
+     * given. A request left waiting is closed with its unpaid invoices, so it can't be paid for the same thing later; one
+     * whose receipt is being reviewed stays: that money is real, and approving it starts after this period.
+     */
     @Transactional
-    public PlanSubscription grant(SubscriptionPlan p, Long studentId, Long by, String source, Long codeId) {
-        PlanSubscription s = pending(p.getId(), studentId).orElseGet(() -> fresh(p, studentId, source));
-        s.setCodeId(codeId);
+    public PlanSubscription grant(SubscriptionPlan p, Long studentId, Long by, String source, Long codeId, int months, BigDecimal price) {
+        lock(p.getId(), studentId);
+        pending(p.getId(), studentId).filter(s -> !underReview(s))
+                .ifPresent(s -> closeRequest(s, CANCELLED, "CODE".equals(source) ? "اتفعّل بكود" : "المدرس فعّل الاشتراك"));
+        PlanSubscription s = fresh(p, studentId, source);
+        s.setMonths(months); s.setPrice(price); s.setCodeId(codeId);
         return start(s, p, by, source);
+    }
+
+    /** Whether the student sent a receipt for this request that head office hasn't answered yet. */
+    public boolean underReview(PlanSubscription s) {
+        return invoices.findByPlanSubscriptionIdOrderByIdDesc(s.getId()).stream().anyMatch(i -> PaymentInvoice.AWAITING_REVIEW.equals(i.getStatus()))
+                || payments.findByPlanSubscriptionId(s.getId()).stream().anyMatch(x -> PaymentSubmission.SUBMITTED.equals(x.getStatus()));
+    }
+
+    /** Ends a request that will never start. Its row, invoices and receipts all stay, for the money's history. */
+    void closeRequest(PlanSubscription s, String status, String note) {
+        s.setStatus(status); s.setNote(note); s.setEndedAt(Instant.now());
+        subs.save(s);
+        cancelOpenInvoices(s, note);
+    }
+
+    /** Invoices of this request nobody has paid: nothing is left to pay for. */
+    public void cancelOpenInvoices(PlanSubscription s, String note) {
+        for (PaymentInvoice i : invoices.findByPlanSubscriptionIdOrderByIdDesc(s.getId())) {
+            if (!PaymentInvoice.UNPAID.equals(i.getStatus()) && !PaymentInvoice.EXPIRED.equals(i.getStatus())) continue;
+            i.setStatus(PaymentInvoice.CANCELLED); i.setNote(note); i.setUpdatedAt(Instant.now());
+            invoices.save(i);
+        }
+    }
+
+    /** The teacher turns a request down. Refused while a receipt waits: head office has to answer the money first. */
+    @Transactional
+    public void reject(PlanSubscription s, String reason) {
+        if (underReview(s)) throw new ConflictException("الطالب بعت إيصال دفع لسه الإدارة ما راجعتوش. استنى المراجعة الأول.");
+        closeRequest(s, REJECTED, reason);
+        plans.findById(s.getPlanId()).ifPresent(p -> tellStudent(s, "طلب اشتراكك ما اتقبلش: " + label(p),
+                "السبب: " + reason + ". تقدر تكلم المدرس أو تبعت طلب جديد."));
     }
 
     /** Starts a period: now, or when the running one ends if the student renewed early, for the length and price asked for. */
@@ -216,48 +281,26 @@ public class PlanAccess {
             e = new Enrollment();
             e.setTenantId(p.getTenantId()); e.setStudentId(studentId); e.setCourseId(c.getId()); e.setStatus("ACTIVE");
             enrollments.save(e);
-            record(p, studentId, e);
+            access.record(p, e);
             return;
         }
         String status = e.getStatus();
         if (LOCKED.equals(status) || CourseRequests.WAITING.equals(status)) {
             e.setStatus("ACTIVE");
             enrollments.save(e);
-            record(p, studentId, e);
+            access.record(p, e);
         } else if ("ACTIVE".equals(status) && !planEnrollments.findByEnrollmentId(e.getId()).isEmpty()) {
             // Already open through another plan: this one shares it, so either plan keeps it open.
-            record(p, studentId, e);
+            access.record(p, e);
         }
-        // Open through something else (package, code, free) — not ours to track. Closed by the teacher — stays closed.
+        // Open through something else (package, code, free) — not ours to track; if that ends first, CourseAccess hands it
+        // over to this plan. Closed by the teacher — stays closed.
     }
 
-    private void record(SubscriptionPlan p, Long studentId, Enrollment e) {
-        if (planEnrollments.existsByPlanIdAndEnrollmentId(p.getId(), e.getId())) return;
-        PlanEnrollment pe = new PlanEnrollment();
-        pe.setPlanId(p.getId()); pe.setStudentId(studentId); pe.setEnrollmentId(e.getId());
-        planEnrollments.save(pe);
-    }
-
-    /** No period of the plan runs for the student any more: lock what it opened, unless something else still grants it. */
+    /** No period of the plan runs for the student any more: lock what it opened, unless something else still covers it. */
     void close(SubscriptionPlan p, Long studentId, Instant now) {
         if (running(p.getId(), studentId, now)) return;
-        for (PlanEnrollment pe : planEnrollments.findByPlanIdAndStudentId(p.getId(), studentId)) {
-            Enrollment e = enrollments.findById(pe.getEnrollmentId()).orElse(null);
-            if (e == null || !"ACTIVE".equals(e.getStatus())) continue;
-            Course c = courses.findById(e.getCourseId()).orElse(null);
-            if (c != null && CourseRequests.isFree(c)) continue;
-            if (grantedElsewhere(e, p, studentId, now)) continue;
-            e.setStatus(LOCKED);
-            enrollments.save(e);
-        }
-    }
-
-    private boolean grantedElsewhere(Enrollment e, SubscriptionPlan p, Long studentId, Instant now) {
-        for (PlanEnrollment other : planEnrollments.findByEnrollmentId(e.getId()))
-            if (!other.getPlanId().equals(p.getId()) && running(other.getPlanId(), studentId, now)) return true;
-        for (var be : bundleEnrollments.findByEnrollmentId(e.getId()))
-            if (bundleSubs.findById(be.getSubscriptionId()).map(b -> "ACTIVE".equals(b.getStatus())).orElse(false)) return true;
-        return false;
+        for (PlanEnrollment pe : planEnrollments.findByPlanIdAndStudentId(p.getId(), studentId)) access.release(pe.getEnrollmentId(), now);
     }
 
     /** A course the teacher just published opens at once for everyone whose plan covers it. */
@@ -280,8 +323,9 @@ public class PlanAccess {
     @Transactional
     public int expire(Instant now) {
         int ended = 0;
-        for (PlanSubscription s : subs.findByStatus(ACTIVE)) {
-            if (s.getEndsAt() == null || s.getEndsAt().isAfter(now)) continue;
+        for (PlanSubscription s : subs.endingBy(now)) {
+            lock(s);
+            if (!ACTIVE.equals(s.getStatus()) || s.getEndsAt().isAfter(now)) continue;
             s.setStatus(ENDED);
             s.setEndedAt(now);
             subs.save(s);
@@ -300,9 +344,8 @@ public class PlanAccess {
     @Transactional
     public int remind(Instant now) {
         int reminded = 0;
-        for (PlanSubscription s : subs.findByStatus(ACTIVE)) {
-            if (s.getRemindedAt() != null || s.getEndsAt() == null || !s.getEndsAt().isAfter(now)
-                    || s.getEndsAt().isAfter(now.plus(REMIND_BEFORE))) continue;
+        for (PlanSubscription s : subs.endingBy(now.plus(REMIND_BEFORE))) {
+            if (s.getRemindedAt() != null || !s.getEndsAt().isAfter(now)) continue;
             s.setRemindedAt(now);
             subs.save(s);
             boolean renewed = subs.findByPlanIdAndStudentIdOrderByIdDesc(s.getPlanId(), s.getStudentId()).stream()
@@ -319,7 +362,11 @@ public class PlanAccess {
     // ---- Messages ------------------------------------------------------------------------------------------------
 
     public static String label(SubscriptionPlan p) {
-        return p.getYearLabel() + (blank(p.getSubject()) ? "" : " — " + p.getSubject());
+        return label(p.getYearLabel(), p.getSubject());
+    }
+
+    public static String label(String year, String subject) {
+        return year + (blank(subject) ? "" : " — " + subject);
     }
 
     public static String day(Instant at) { return at == null ? "" : DAY.format(at); }

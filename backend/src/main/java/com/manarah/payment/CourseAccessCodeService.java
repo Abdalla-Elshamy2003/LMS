@@ -42,10 +42,13 @@ public class CourseAccessCodeService {
     private final StudentRepository students;
     private final com.manarah.identity.repo.UserRepository users;
     private final com.manarah.academy.LinkedStudentAccounts linked;
+    private final com.manarah.enrollment.CourseAccess access;
 
     public CourseAccessCodeService(CourseAccessCodeRepository codes, LearningService learning,
                                    EnrollmentRepository enrollments, StudentRepository students,
-                                   com.manarah.identity.repo.UserRepository users, com.manarah.academy.LinkedStudentAccounts linked) {
+                                   com.manarah.identity.repo.UserRepository users, com.manarah.academy.LinkedStudentAccounts linked,
+                                   com.manarah.enrollment.CourseAccess access) {
+        this.access = access;
         this.codes = codes;
         this.learning = learning;
         this.enrollments = enrollments;
@@ -69,13 +72,17 @@ public class CourseAccessCodeService {
             codes.save(c);
             made.add(c);
         }
-        return made.stream().map(this::toView).toList();
+        return made.stream().map(c -> toView(c, null)).toList();
     }
 
     public List<CodeView> list(UserPrincipal actor, Long courseId) {
         learning.access(actor, courseId, true);
         Long tenantId = TenantContext.require();
-        return codes.findByTenantIdAndCourseIdOrderByCreatedAtDesc(tenantId, courseId).stream().map(this::toView).toList();
+        var all = codes.findByTenantIdAndCourseIdOrderByCreatedAtDesc(tenantId, courseId);
+        var names = new java.util.HashMap<Long, String>();
+        students.findAllById(all.stream().map(CourseAccessCode::getUsedByStudentId).filter(java.util.Objects::nonNull).distinct().toList())
+                .forEach(s -> names.put(s.getId(), s.getFullName()));
+        return all.stream().map(c -> toView(c, names.get(c.getUsedByStudentId()))).toList();
     }
 
     @Transactional
@@ -83,9 +90,7 @@ public class CourseAccessCodeService {
         Long tenantId = TenantContext.require();
         var c = codes.findByTenantIdAndId(tenantId, id).orElseThrow(() -> NotFoundException.of("الكود", id));
         learning.access(actor, c.getCourseId(), true);
-        if (!"UNUSED".equals(c.getStatus())) throw new BadRequestException("الكود مستخدم بالفعل ولا يمكن إلغاؤه");
-        c.setStatus("REVOKED");
-        codes.save(c);
+        if (codes.revoke(c.getId()) == 0) throw new ConflictException("الكود ده اتستخدم أو اتلغى قبل كده");
     }
 
     /** Looks up an unused code for the public redeem flow, before any account exists yet. */
@@ -98,15 +103,16 @@ public class CourseAccessCodeService {
         return c;
     }
 
-    /** Marks the code used and grants the student an ACTIVE enrollment in its course. */
+    /**
+     * Uses the code, once, and opens its course for good. A course already open for good doesn't take the code (it stays
+     * usable); one open only while a plan or package lasts does, and then no longer closes with them.
+     */
     @Transactional
     public void redeem(CourseAccessCode code, Long studentId) {
-        code.setStatus("USED");
-        code.setUsedByStudentId(studentId);
-        code.setUsedAt(Instant.now());
-        codes.save(code);
-
         var existing = enrollments.findByTenantIdAndStudentIdAndCourseId(code.getTenantId(), studentId, code.getCourseId());
+        if (existing.filter(e -> java.util.Set.of("ACTIVE", "COMPLETED").contains(e.getStatus()) && !access.temporary(e)).isPresent())
+            throw new ConflictException("الكورس ده مفتوح عندك بالفعل. الكود لسه صالح ومتستخدمش.");
+        if (codes.claim(code.getId(), studentId, Instant.now()) == 0) throw new ConflictException("هذا الكود مُستخدم بالفعل");
         if (existing.isPresent()) {
             existing.get().setStatus("ACTIVE");
             enrollments.save(existing.get());
@@ -140,10 +146,7 @@ public class CourseAccessCodeService {
         return seat.getUserId();
     }
 
-    private CodeView toView(CourseAccessCode c) {
-        String usedByName = null;
-        if (c.getUsedByStudentId() != null)
-            usedByName = students.findById(c.getUsedByStudentId()).map(Student::getFullName).orElse(null);
+    private CodeView toView(CourseAccessCode c, String usedByName) {
         return new CodeView(c.getId(), c.getCode(), c.getStatus(), c.getCreatedAt(), c.getUsedAt(), usedByName);
     }
 

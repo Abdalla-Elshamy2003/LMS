@@ -50,7 +50,7 @@ class CourseContentEditTest {
     @Test
     void teacherRenamesEditsAndDeletesChaptersAndLessonsEvenWithStudentProgress() throws Exception {
         String teacher = login("teacher@manarah.io"), student = login("student@manarah.io");
-        long course = create("/api/courses", teacher, Map.of("title", "كورس التعديل")).path("summary").path("id").asLong();
+        long course = create("/api/courses", teacher, Map.of("title", "كورس التعديل", "price", 0)).path("summary").path("id").asLong();
         long module = create("/api/courses/" + course + "/modules", teacher, Map.of("title", "الفصل الأول")).path("id").asLong();
         long lesson = create("/api/courses/modules/" + module + "/lessons", teacher, Map.of("title", "الدرس الأول", "durationMin", 5)).path("id").asLong();
         create("/api/courses/lessons/" + lesson + "/materials", teacher, Map.of("type", "LINK", "title", "رابط", "url", "https://example.com/a"));

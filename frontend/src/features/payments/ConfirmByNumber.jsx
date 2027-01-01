@@ -4,7 +4,7 @@ import api from '../../lib/api'
 import { useAction } from '../../hooks/useResource'
 import { Field, Section, Tag } from '../../components/ui'
 import PaymentIcon from '../../components/payments/PaymentIcon'
-import { Ltr, Notice, PendingButton } from '../_shared'
+import { Ltr, Notice, PendingButton, useConfirm } from '../_shared'
 import { invoiceState, money } from './invoices'
 
 const CONFIRMABLE = ['UNPAID', 'AWAITING_REVIEW']
@@ -17,6 +17,7 @@ export default function ConfirmByNumber({ onChanged, refresh = 0 }) {
   const [number, setNumber] = useState(''), [reference, setReference] = useState('')
   const [invoice, setInvoice] = useState(null)
   const [done, setDone] = useState('')
+  const [ask, dialog] = useConfirm()
 
   const find = useAction((n) => api.get('/admin/invoices/lookup', { params: { number: n } }), { onSuccess: setInvoice })
   const confirm = useAction((id, ref) => api.post(`/admin/invoices/${id}/confirm`, { reference: ref }), {
@@ -44,8 +45,8 @@ export default function ConfirmByNumber({ onChanged, refresh = 0 }) {
   }
   const submitConfirm = (e) => {
     e.preventDefault()
-    if (!window.confirm(`تأكيد إن ${invoice.studentName} حوّل ${money(invoice.total)}؟ اشتراكه هيبدأ على طول.`)) return
-    confirm.run(invoice.id, reference.trim())
+    ask({ title: `تأكيد دفع ${invoice.studentName}؟`, text: `المبلغ ${money(invoice.total)}، واشتراكه هيبدأ على طول.`, label: 'أكّد الدفع', tone: 'brand',
+      onConfirm: () => confirm.run(invoice.id, reference.trim()) })
   }
 
   const state = invoice && invoiceState(invoice.status)
@@ -54,6 +55,7 @@ export default function ConfirmByNumber({ onChanged, refresh = 0 }) {
   return (
     <Section title="تأكيد دفع برقم الفاتورة"
       description="الطالب اللي بعت سكرين التحويل على الواتساب بيبعت معاه رقم الفاتورة. دوّر بيه، طابق المبلغ مع التحويل، وأكّد.">
+      {dialog}
       <form onSubmit={submitFind} className="flex flex-wrap items-end gap-3">
         <Field label="رقم الفاتورة" className="w-full max-w-xs">
           {(p) => <input {...p} dir="ltr" className="input font-mono" value={number} onChange={(e) => setNumber(e.target.value)} placeholder="DR-XXXXXXX" />}

@@ -16,7 +16,8 @@ import { useDeskScan } from './useDeskScan'
 export default function CenterScan() {
   const desk = useDeskScan()
   const { camera, busy } = desk
-  const [confirm, dialog] = useConfirm()
+  const [ask, dialog] = useConfirm()
+  const undo = () => ask({ title: `تلغي حضور ${desk.result.student.name}؟`, label: 'الغي الحضور', onConfirm: desk.undo })
 
   return (
     <div>
@@ -44,7 +45,7 @@ export default function CenterScan() {
         <div className="space-y-5" aria-busy={busy}>
           <h2 className="sr-only">نتيجة آخر مسح</h2>
           <Notice tone="danger">{desk.actionError}</Notice>
-          <ScanResult result={desk.result} error={desk.error} onPaid={desk.setPaid} onUndo={() => confirm({ title: `تلغي حضور ${desk.result.student.name}؟`, label: 'الغي الحضور', onConfirm: desk.undo })} />
+          <ScanResult result={desk.result} error={desk.error} onPaid={desk.setPaid} onUndo={undo} />
           <ScanLog log={desk.log} />
         </div>
       </div>

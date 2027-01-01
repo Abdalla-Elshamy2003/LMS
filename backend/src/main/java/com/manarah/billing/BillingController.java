@@ -42,8 +42,10 @@ public class BillingController {
     }
 
     @GetMapping("/admin/payments") @PreAuthorize(HEAD_OFFICE)
-    public List<BillingService.SubmissionView> list(@AuthenticationPrincipal UserPrincipal actor, @RequestParam(required = false) String status) {
-        return billing.list(actor, status);
+    public BillingService.SubmissionPage list(@AuthenticationPrincipal UserPrincipal actor, @RequestParam(required = false) String status,
+                                              @RequestParam(required = false) String q, @RequestParam(defaultValue = "0") int page,
+                                              @RequestParam(defaultValue = "25") int size) {
+        return billing.list(actor, status, q, page, size);
     }
 
     @GetMapping("/admin/payments/summary") @PreAuthorize(HEAD_OFFICE)

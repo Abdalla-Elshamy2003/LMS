@@ -15,6 +15,7 @@ export default function GroupModal({ teacher, group, onClose, onSaved }) {
     sessionPrice: group?.sessionPrice ?? '', active: group ? group.active : true,
   })
   const [daysError, setDaysError] = useState('')
+  const [priceError, setPriceError] = useState('')
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   const toggleDay = (d) => setForm({ ...form, days: form.days.includes(d) ? form.days.filter((x) => x !== d) : [...form.days, d] })
   const save = useAction(useCallback((body) => (group?.id ? api.put(`/center/groups/${group.id}`, body) : api.post('/center/groups', body)), [group?.id]))
@@ -23,8 +24,9 @@ export default function GroupModal({ teacher, group, onClose, onSaved }) {
     e.preventDefault()
     if (!form.days.length) { setDaysError('اختار يوم واحد على الأقل'); return }
     setDaysError('')
+    if (form.sessionPrice === '') { setPriceError('اكتب سعر الحصة، أو 0 لو مجانية'); return }
     const res = await save.run({
-      ...form, teacherId: teacher.id, sessionPrice: Number(form.sessionPrice) || 0, name: form.name.trim() || null, endTime: form.endTime || null,
+      ...form, teacherId: teacher.id, sessionPrice: Number(form.sessionPrice), name: form.name.trim() || null, endTime: form.endTime || null,
     })
     if (res) onSaved(group?.id ? 'اتحفظت المجموعة' : 'اتعملت المجموعة — ضيف طلابها')
   }
@@ -43,7 +45,7 @@ export default function GroupModal({ teacher, group, onClose, onSaved }) {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label="من الساعة" required>{(p) => <input {...p} type="time" className="input" value={form.startTime} onChange={set('startTime')} />}</Field>
           <Field label="لحد الساعة">{(p) => <input {...p} type="time" className="input" value={form.endTime} onChange={set('endTime')} />}</Field>
-          <Field label="سعر الحصة (ج.م)">{(p) => <input {...p} type="number" min="0" inputMode="numeric" className="input" value={form.sessionPrice} onChange={set('sessionPrice')} placeholder="50" />}</Field>
+          <Field label="سعر الحصة (ج.م)" error={priceError}>{(p) => <input {...p} type="number" min="0" step="any" inputMode="decimal" className="input" value={form.sessionPrice} onChange={(e) => { setPriceError(''); set('sessionPrice')(e) }} placeholder="50" />}</Field>
           <Field label="القاعة">{(p) => <input {...p} className="input" value={form.room} onChange={set('room')} placeholder="قاعة ١" />}</Field>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">

@@ -33,6 +33,9 @@ export function fmtClock(instant) {
 export const money = (n) => fmtMoney(Number(n || 0))
 
 /** A count in Arabic digits. */
+/** The center's cut as it was in the period: one percent, or each one used when it changed midway. */
+export const percentsText = (line) => (line.percents?.length ? line.percents : [line.centerPercent]).filter((p) => p != null).map((p) => `${num(p)}٪`).join(' ثم ')
+
 export const num = (n) => Number(n || 0).toLocaleString('ar-EG')
 
 /** A WhatsApp link that opens a chat with the number and the text filled in — nothing is sent until the user presses send. */

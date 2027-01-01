@@ -85,6 +85,7 @@ public class InvoiceController {
         return switch (result) {
             case BAD_SIGNATURE -> ResponseEntity.status(401).body(Map.of("status", "bad signature"));
             case UNKNOWN_INVOICE -> ResponseEntity.status(404).body(Map.of("status", "unknown invoice"));
+            case UNCONFIRMED -> ResponseEntity.status(503).body(Map.of("status", "unconfirmed"));
             default -> ResponseEntity.ok(Map.of("status", result.name().toLowerCase(Locale.ROOT)));
         };
     }

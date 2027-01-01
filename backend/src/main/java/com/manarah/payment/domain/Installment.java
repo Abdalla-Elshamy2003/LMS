@@ -34,4 +34,8 @@ public class Installment extends BaseEntity {
 
     @Column(name = "paid_at")
     private Instant paidAt;
+
+    /** The last reminder sent to the family, so they aren't sent the same one again the same day. */
+    @Column(name = "last_reminded_at")
+    private Instant lastRemindedAt;
 }

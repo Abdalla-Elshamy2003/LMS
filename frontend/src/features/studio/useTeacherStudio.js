@@ -4,7 +4,7 @@ import api from '../../lib/api'
 import { useResource } from '../../hooks/useResource'
 import { fmtNum } from '../../lib/format'
 import { useFlash, useFlashAction } from '../control/useFlash'
-import { IMAGE_SLOTS, asCourse, blankCourse, blankTeacher, coursePayload, teacherForm } from './studio.model'
+import { IMAGE_SLOTS, asCourse, blankCourse, blankTeacher, courseProblem, coursePayload, teacherForm } from './studio.model'
 
 const toTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
 const imageBody = (file) => { const body = new FormData(); body.append('file', file); return body }
@@ -65,6 +65,8 @@ export function useTeacherStudio(academyId) {
     e.preventDefault()
     if (!form.name.trim() || !form.subject.trim()) return fail(null, 'اكتب اسم المدرس والمادة')
     if (creating && courses.some((c) => !c.title.trim())) return fail(null, 'اكتب اسم كل كورس أو شيل الكورس الفاضي')
+    const unpriced = creating && courses.find(courseProblem)
+    if (unpriced) return fail(null, `${unpriced.title}: ${courseProblem(unpriced)}`)
     return save.run()
   }
 

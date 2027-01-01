@@ -86,7 +86,7 @@ class MessagingTest {
     }
     JsonNode teacher(String slug) throws Exception {
         return call(post("/api/admin/teachers"), admin, Map.of("name", "مستر " + slug, "subject", "الرياضيات", "slug", slug, "username", slug + ".t",
-                "password", PASS, "published", true, "courses", List.of(Map.of("title", "كورس " + slug))), 200);
+                "password", PASS, "published", true, "courses", List.of(Map.of("title", "كورس " + slug, "price", 0))), 200);
     }
     String student(long academy, String slug, String username) throws Exception {
         call(post("/api/academies/" + academy + "/students"), login(slug + ".t", PASS),
@@ -95,6 +95,8 @@ class MessagingTest {
     }
 
     @Test void outsideMessagesGoOutAfterCommitToTheRightAddress() throws Exception {
+        // Before anything is queued: a send on the worker's thread while this is being set up would be taken for the setup itself.
+        doReturn(false).when(mail).send(any(), eq("refused"), any());
         long user = userId("teacher@manarah.io"), tenant = tenantOf(user);
         tx.executeWithoutResult(s -> {
             notifications.notify(tenant, new NotifyCommand(user, null, "rolled back", "b", null, null, null, List.of("EMAIL")));
@@ -102,7 +104,6 @@ class MessagingTest {
         });
         notifications.notify(tenant, new NotifyCommand(user, null, "by email", "body", null, null, null, List.of("IN_APP", "EMAIL", "SMS")));
         notifications.notify(tenant, new NotifyCommand(null, null, "no address", "body", null, null, null, List.of("WHATSAPP"), null, "ولي أمر"));
-        doReturn(false).when(mail).send(any(), eq("refused"), any());
         notifications.notify(tenant, new NotifyCommand(user, null, "refused", "body", null, null, null, List.of("EMAIL")));
         settled();
 

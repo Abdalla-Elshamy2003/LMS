@@ -13,13 +13,15 @@ export default function BookModal({ book, teachers, onClose, onSaved }) {
     grade: book.grade || '', price: book.price ?? '', releaseDate: book.releaseDate || cairoToday(),
     stock: book.stock ?? '', active: book.id ? book.active : true,
   })
+  const [priceError, setPriceError] = useState('')
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   const save = useAction(useCallback((body) => (book.id ? api.put(`/center/books/${book.id}`, body) : api.post('/center/books', body)), [book.id]))
 
   const submit = async (e) => {
     e.preventDefault()
+    if (form.price === '') { setPriceError('اكتب السعر، أو 0 لو مجاني'); return }
     const res = await save.run({
-      ...form, teacherId: form.teacherId ? Number(form.teacherId) : null, price: Number(form.price) || 0,
+      ...form, teacherId: form.teacherId ? Number(form.teacherId) : null, price: Number(form.price),
       stock: form.stock === '' ? null : Number(form.stock),
     })
     if (res) onSaved(book.id ? 'اتحفظ الكتاب' : `اتضاف «${form.title}» — الطلاب يقدروا يحجزوه دلوقتي`)
@@ -49,7 +51,7 @@ export default function BookModal({ book, teachers, onClose, onSaved }) {
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Field label="السعر (ج.م)">{(p) => <input {...p} type="number" min="0" inputMode="numeric" className="input" value={form.price} onChange={set('price')} />}</Field>
+          <Field label="السعر (ج.م)" error={priceError}>{(p) => <input {...p} type="number" min="0" step="any" inputMode="decimal" className="input" value={form.price} onChange={(e) => { setPriceError(''); set('price')(e) }} />}</Field>
           <Field label="ميعاد النزول" required>{(p) => <input {...p} type="date" className="input" value={form.releaseDate} onChange={set('releaseDate')} />}</Field>
           <Field label="عدد النسخ" hint="سيبه فاضي لو النسخ مش محدودة" className="col-span-2 sm:col-span-1">{(p) => <input {...p} type="number" min="1" inputMode="numeric" className="input" value={form.stock} onChange={set('stock')} placeholder="من غير حد" />}</Field>
         </div>

@@ -16,4 +16,5 @@ public interface CenterStudentRepository extends JpaRepository<CenterStudent, Lo
     boolean existsByToken(String token);
     boolean existsByTenantIdAndGroupId(Long tenantId, Long groupId);
     long countByTenantIdAndActiveTrue(Long tenantId);
+    long countByTenantIdAndGroupIdAndActiveTrue(Long tenantId, Long groupId);
 }

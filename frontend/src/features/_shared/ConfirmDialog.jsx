@@ -8,12 +8,12 @@ import { Notice, PendingButton } from './Feedback'
  *
  *   {removing && <ConfirmDialog title="تمسح القاعة؟" confirmLabel="امسح" onConfirm={…} onClose={…} pending={…} error={…}>…</ConfirmDialog>}
  */
-export default function ConfirmDialog({ title, children, confirmLabel = 'تأكيد', cancelLabel = 'رجوع', tone = 'danger', pending = false, error, onConfirm, onClose }) {
+export default function ConfirmDialog({ title, children, confirmLabel = 'تأكيد', cancelLabel = 'رجوع', tone = 'danger', icon = AlertTriangle, pending = false, disabled = false, error, onConfirm, onClose }) {
   return (
-    <Modal open onClose={pending ? undefined : onClose} dismissable={!pending} title={title} icon={AlertTriangle} tone={tone}
+    <Modal open onClose={pending ? undefined : onClose} dismissable={!pending} title={title} icon={icon} tone={tone}
       footer={(
         <>
-          <PendingButton type="button" pending={pending} className={tone === 'danger' ? 'btn-danger' : 'btn-primary'} onClick={onConfirm}>{confirmLabel}</PendingButton>
+          <PendingButton type="button" pending={pending} disabled={disabled} className={tone === 'danger' ? 'btn-danger' : 'btn-primary'} onClick={onConfirm}>{confirmLabel}</PendingButton>
           <button type="button" disabled={pending} onClick={onClose} className="btn-ghost">{cancelLabel}</button>
         </>
       )}>

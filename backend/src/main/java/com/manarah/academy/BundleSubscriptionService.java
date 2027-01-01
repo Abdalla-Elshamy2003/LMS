@@ -43,11 +43,14 @@ public class BundleSubscriptionService {
     private final CourseRepository courses;
     private final EnrollmentRepository enrollments;
     private final com.manarah.audit.AuditService audit;
+    private final com.manarah.enrollment.CourseAccess access;
 
     public BundleSubscriptionService(TeacherBundleRepository bundles, TeacherBundleMemberRepository members, TeacherAcademyRepository academies,
                                      BundleAccessCodeRepository codes, BundleSubscriptionRepository subscriptions, BundleEnrollmentRepository opened,
                                      BundleService bundleService, LinkedStudentAccounts linked, UserRepository users, StudentRepository students,
-                                     CourseRepository courses, EnrollmentRepository enrollments, com.manarah.audit.AuditService audit) {
+                                     CourseRepository courses, EnrollmentRepository enrollments, com.manarah.audit.AuditService audit,
+                                     com.manarah.enrollment.CourseAccess access) {
+        this.access = access;
         this.bundles = bundles; this.members = members; this.academies = academies; this.codes = codes; this.subscriptions = subscriptions;
         this.opened = opened; this.bundleService = bundleService; this.linked = linked; this.users = users; this.students = students;
         this.courses = courses; this.enrollments = enrollments; this.audit = audit;
@@ -71,7 +74,7 @@ public class BundleSubscriptionService {
             var c = new BundleAccessCode();
             c.setBundleId(b.getId()); c.setCode(freshCode()); c.setCreatedBy(actor.getId()); c.setCreatedAt(Instant.now());
             codes.save(c);
-            made.add(view(c));
+            made.add(view(c, null));
         }
         audit.record(actor, "BUNDLE_CODES_CREATED", "TeacherBundle", b.getId(), null, "count=" + count);
         return made;
@@ -79,22 +82,28 @@ public class BundleSubscriptionService {
 
     public List<CodeView> codes(UserPrincipal actor, Long bundleId) {
         var b = bundleService.manage(actor, bundleId);
-        return codes.findByBundleIdOrderByCreatedAtDesc(b.getId()).stream().map(this::view).toList();
+        var all = codes.findByBundleIdOrderByCreatedAtDesc(b.getId());
+        Map<Long, String> names = new HashMap<>();
+        users.findAllById(all.stream().map(BundleAccessCode::getUsedByUserId).filter(Objects::nonNull).distinct().toList())
+                .forEach(u -> names.put(u.getId(), u.getFullName()));
+        return all.stream().map(c -> view(c, names.get(c.getUsedByUserId()))).toList();
     }
 
     @Transactional
     public void revokeCode(UserPrincipal actor, Long codeId) {
         var c = codes.findById(codeId).orElseThrow(() -> NotFoundException.of("الكود", codeId));
         bundleService.manage(actor, c.getBundleId());
-        if (!"UNUSED".equals(c.getStatus())) throw new BadRequestException("الكود مستخدم بالفعل ولا يمكن إلغاؤه");
-        c.setStatus("REVOKED"); codes.save(c);
+        if (codes.revoke(c.getId()) == 0) throw new ConflictException("الكود ده اتستخدم أو اتلغى قبل كده");
         audit.record(actor, "BUNDLE_CODE_REVOKED", "TeacherBundle", c.getBundleId(), null, c.getCode());
     }
 
     public List<SubscriberView> subscribers(UserPrincipal actor, Long bundleId) {
         var b = bundleService.manage(actor, bundleId);
-        return subscriptions.findByBundleIdOrderByCreatedAtDesc(b.getId()).stream().map(s -> {
-            var u = users.findById(s.getUserId()).orElse(null);
+        var all = subscriptions.findByBundleIdOrderByCreatedAtDesc(b.getId());
+        Map<Long, User> owners = new HashMap<>();
+        users.findAllById(all.stream().map(BundleSubscription::getUserId).distinct().toList()).forEach(u -> owners.put(u.getId(), u));
+        return all.stream().map(s -> {
+            var u = owners.get(s.getUserId());
             return new SubscriberView(s.getId(), s.getUserId(), u == null ? "—" : u.getFullName(), u == null ? "" : login(u),
                     s.getStatus(), s.getSource(), s.getCreatedAt());
         }).toList();
@@ -114,16 +123,37 @@ public class BundleSubscriptionService {
         return new SubscriberView(s.getId(), owner.getId(), owner.getFullName(), login(owner), s.getStatus(), s.getSource(), s.getCreatedAt());
     }
 
-    /** Ends a subscription and closes the courses it opened (not ones the student bought separately). */
+    /** Ends a subscription and closes the courses it opened, except those something else still covers ({@code CourseAccess}). */
     @Transactional
     public void cancel(UserPrincipal actor, Long subscriptionId) {
         var s = subscriptions.findById(subscriptionId).orElseThrow(() -> NotFoundException.of("الاشتراك", subscriptionId));
         bundleService.manage(actor, s.getBundleId());
-        if (!"ACTIVE".equals(s.getStatus())) return;
-        s.setStatus("CANCELLED"); s.setCancelledAt(Instant.now()); subscriptions.save(s);
-        for (var be : opened.findBySubscriptionId(s.getId()))
-            enrollments.findById(be.getEnrollmentId()).ifPresent(e -> { e.setStatus("INACTIVE"); enrollments.save(e); });
+        end(s);
         audit.record(actor, "BUNDLE_CANCELLED", "TeacherBundle", s.getBundleId(), null, "user=" + s.getUserId());
+    }
+
+    /**
+     * Head office deletes a package. Students on it lose what only it opened, so when there are any (or codes already
+     * handed out) it takes an explicit {@code confirm}; the package, its codes and its subscribers stay on record.
+     */
+    @Transactional
+    public void deleteBundle(UserPrincipal actor, Long bundleId, boolean confirm) {
+        var b = bundleService.manage(actor, bundleId);
+        var active = subscriptions.findByBundleIdOrderByCreatedAtDesc(b.getId()).stream().filter(s -> "ACTIVE".equals(s.getStatus())).toList();
+        long unused = codes.countByBundleIdAndStatus(b.getId(), "UNUSED");
+        if (!confirm && (!active.isEmpty() || unused > 0))
+            throw new ConflictException("الباقة دي عليها " + active.size() + " طالب مشترك و" + unused + " كود لسه ما اتستخدمش. أكّد الحذف الأول.");
+        codes.revokeUnused(b.getId());
+        active.forEach(this::end);
+        bundleService.archive(actor, b);
+    }
+
+    private void end(BundleSubscription s) {
+        subscriptions.lock(s.getBundleId(), s.getUserId());
+        if (!"ACTIVE".equals(s.getStatus())) return;
+        Instant now = Instant.now();
+        s.setStatus("CANCELLED"); s.setCancelledAt(now); subscriptions.save(s);
+        for (var be : opened.findBySubscriptionId(s.getId())) access.release(be.getEnrollmentId(), now);
     }
 
     // ---- The student ------------------------------------------------------------------------------------------
@@ -159,8 +189,12 @@ public class BundleSubscriptionService {
 
     @Transactional
     public void use(BundleAccessCode code, User owner) {
-        var b = bundles.findById(code.getBundleId()).orElseThrow(() -> new BadRequestException("الباقة غير متاحة"));
-        code.setStatus("USED"); code.setUsedByUserId(owner.getId()); code.setUsedAt(Instant.now()); codes.save(code);
+        var b = bundles.findById(code.getBundleId()).filter(x -> x.getArchivedAt() == null).orElseThrow(() -> new BadRequestException("الباقة غير متاحة"));
+        if (codes.claim(code.getId(), owner.getId(), Instant.now()) == 0) throw new ConflictException("كود الباقة ده مستخدم بالفعل");
+        subscriptions.lock(b.getId(), owner.getId());
+        // The whole request is refused, so the code is still good for someone else.
+        if (subscriptions.findByBundleIdAndUserId(b.getId(), owner.getId()).filter(s -> "ACTIVE".equals(s.getStatus())).isPresent())
+            throw new ConflictException("الباقة دي مفتوحة عندك بالفعل. الكود لسه صالح ومتستخدمش.");
         subscribe(b, owner, "CODE", code.getId(), null);
     }
 
@@ -174,6 +208,7 @@ public class BundleSubscriptionService {
         for (var s : subscriptions.findByUserIdAndStatus(owner.getId(), "ACTIVE")) {
             var b = bundles.findById(s.getBundleId()).orElse(null);
             if (b == null) continue;
+            subscriptions.lock(b.getId(), owner.getId());
             sync(s, b, owner);
             Map<String, Object> view = new LinkedHashMap<>();
             view.put("slug", b.getSlug()); view.put("name", b.getName()); view.put("tagline", b.getTagline()); view.put("since", s.getCreatedAt());
@@ -209,6 +244,7 @@ public class BundleSubscriptionService {
 
     BundleSubscription subscribe(TeacherBundle b, User owner, String source, Long codeId, Long grantedBy) {
         if (owner.getRole() != Role.STUDENT) throw new BadRequestException("الباقات للطلاب فقط");
+        subscriptions.lock(b.getId(), owner.getId());
         var s = subscriptions.findByBundleIdAndUserId(b.getId(), owner.getId()).orElseGet(BundleSubscription::new);
         if (s.getId() == null || !"ACTIVE".equals(s.getStatus())) {
             s.setBundleId(b.getId()); s.setUserId(owner.getId()); s.setStatus("ACTIVE"); s.setSource(source);
@@ -219,7 +255,10 @@ public class BundleSubscriptionService {
         return s;
     }
 
-    /** Joins every published member teacher and opens each active course the student doesn't already have. */
+    /**
+     * Joins every published member teacher and opens each active course the student doesn't already have. A course the
+     * teacher closed for this student (INACTIVE) stays closed: the package opens courses, it doesn't overrule teachers.
+     */
     private void sync(BundleSubscription s, TeacherBundle b, User owner) {
         for (var m : members.findByBundleIdOrderByPositionAsc(b.getId())) {
             var a = m.getAcademyId() == null ? null : academies.findById(m.getAcademyId()).filter(TeacherAcademy::isPublished).orElse(null);
@@ -233,21 +272,19 @@ public class BundleSubscriptionService {
                 Enrollment e;
                 if (existing.isPresent()) {
                     e = existing.get();
-                    boolean mine = opened.existsBySubscriptionIdAndEnrollmentId(s.getId(), e.getId());
-                    if (Set.of("ACTIVE", "COMPLETED").contains(e.getStatus())) continue; // bought separately, or already open
+                    // Already open (bought separately, or through a plan), or closed by the teacher.
+                    if (!Set.of("EXPIRED", "TRIAL").contains(e.getStatus())) continue;
                     e.setStatus("ACTIVE"); enrollments.save(e);
-                    if (mine) continue;
                 } else {
                     e = new Enrollment(); e.setTenantId(a.getTenantId()); e.setStudentId(seat.getId()); e.setCourseId(c.getId()); e.setStatus("ACTIVE");
                     enrollments.save(e);
                 }
-                var be = new BundleEnrollment(); be.setSubscriptionId(s.getId()); be.setEnrollmentId(e.getId()); opened.save(be);
+                access.record(s, e);
             }
         }
     }
 
-    private CodeView view(BundleAccessCode c) {
-        String by = c.getUsedByUserId() == null ? null : users.findById(c.getUsedByUserId()).map(User::getFullName).orElse(null);
+    private CodeView view(BundleAccessCode c, String by) {
         return new CodeView(c.getId(), c.getCode(), c.getStatus(), c.getCreatedAt(), c.getUsedAt(), by);
     }
 

@@ -43,7 +43,7 @@ public abstract class PeopleTestBase {
     }
 
     protected long course(String token, String title) throws Exception {
-        return post("/api/courses", token, Map.of("title", title, "subject", "علوم")).path("summary").path("id").asLong();
+        return post("/api/courses", token, Map.of("title", title, "subject", "علوم", "price", 0)).path("summary").path("id").asLong();
     }
 
     protected long student(String token, String name) throws Exception {

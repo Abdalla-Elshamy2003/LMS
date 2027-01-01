@@ -54,5 +54,6 @@ public class BundleController {
     @PutMapping("/bundles/{id}") @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
     public Object update(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @RequestBody BundleService.BundleRequest req) { return service.update(actor, id, req); }
     @DeleteMapping("/bundles/{id}") @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
-    public void delete(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) { service.delete(actor, id); }
+    public void delete(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id,
+                       @RequestParam(defaultValue = "false") boolean confirm) { subscriptions.deleteBundle(actor, id, confirm); }
 }

@@ -7,6 +7,7 @@ import { Card, Field } from '../../components/ui'
 import { MONTH_CHOICES, monthsLabel, perMonths, planLabel } from '../../lib/subscriptions'
 import { Ltr, Notice, PendingButton } from '../_shared'
 import PlanExtras from './PlanExtras'
+import { planProblems } from './planForm'
 
 const ALL_MONTHS = Array.from({ length: 24 }, (_, i) => i + 1)
 const PREFERRED_EXTRAS = [6, 3, 12]
@@ -19,6 +20,7 @@ export default function PlanRow({ plan, onSaved, onSubscribers, onCodes }) {
   const [custom, setCustom] = useState(!MONTH_CHOICES.includes(plan.months || 2))
   const [extras, setExtras] = useState(() => (plan.extraOptions || []).map((o) => ({ months: o.months, price: String(o.price) })))
   const [saved, setSaved] = useState(false)
+  const [tried, setTried] = useState(false)
 
   const edit = (next) => { setSaved(false); setForm(next) }
   const set = (k) => (e) => edit({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
@@ -39,11 +41,19 @@ export default function PlanRow({ plan, onSaved, onSubscribers, onCodes }) {
   const save = useAction(() => api.put('/plans', {
     id: plan.id, year: plan.year, subject: plan.subject,
     price: form.price === '' ? null : Number(form.price), discountPercent: discount, months: Number(form.months), active: form.active,
-    extraOptions: extras.filter((x) => x.price !== '').map((x) => ({ months: Number(x.months), price: Number(x.price) })),
-  }), { onSuccess: () => { setSaved(true); onSaved() } })
+    extraOptions: extras.map((x) => ({ months: Number(x.months), price: Number(x.price) })),
+  }), { onSuccess: () => { setSaved(true); setTried(false); onSaved() } })
+  // Errors show from the first try to save, then follow the typing.
+  const problems = planProblems(form, extras)
+  const errors = tried ? problems : {}
+  const submit = (e) => {
+    e.preventDefault()
+    setTried(true)
+    if (Object.keys(problems).length === 0) save.run()
+  }
 
   return (
-    <Card as="form" mark ink="brand" padding="p-5" onSubmit={(e) => { e.preventDefault(); save.run() }} className="space-y-4">
+    <Card as="form" mark ink="brand" padding="p-5" onSubmit={submit} noValidate className="space-y-4">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-base font-bold text-ink-900">{planLabel(plan)}</h3>
@@ -59,13 +69,13 @@ export default function PlanRow({ plan, onSaved, onSubscribers, onCodes }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Field label="السعر (ج.م)">
+        <Field label="السعر (ج.م)" error={errors.price}>
           {(p) => <input {...p} type="number" min="1" className="input" value={form.price} onChange={set('price')} placeholder="مثلاً ٣٠٠" />}
         </Field>
         <Field label="الخصم ٪">
           {(p) => <input {...p} type="number" min="0" max="90" className="input" value={form.discountPercent} onChange={set('discountPercent')} />}
         </Field>
-        <Field label="مدة الاشتراك" className="col-span-2">
+        <Field label="مدة الاشتراك" error={errors.months} className="col-span-2">
           {(p) => (
             <div className="flex gap-2">
               <select {...p} className="input" value={custom ? 'custom' : form.months} onChange={pickMonths}>
@@ -90,11 +100,12 @@ export default function PlanRow({ plan, onSaved, onSubscribers, onCodes }) {
         </p>
       </div>
 
-      <PlanExtras extras={extras} canAdd={price > 0} freeMonths={freeMonths} onAdd={addExtra} onChange={setExtra} onRemove={removeExtra} />
+      <PlanExtras extras={extras} errors={errors.extras} canAdd={price > 0} freeMonths={freeMonths} onAdd={addExtra} onChange={setExtra} onRemove={removeExtra} />
 
       <Notice tone="danger">{save.error}</Notice>
       <div className="flex flex-wrap gap-2">
-        <PendingButton pending={save.pending} icon={Save}><span role="status">{saved ? 'اتحفظ' : 'حفظ'}</span></PendingButton>
+        <PendingButton pending={save.pending} icon={Save}>{saved ? 'اتحفظ' : 'حفظ'}</PendingButton>
+        <span role="status" className="sr-only">{saved && `اتحفظ اشتراك ${planLabel(plan)}`}</span>
         {plan.id && <button type="button" onClick={onSubscribers} className="btn-soft"><Users size={16} aria-hidden="true" />المشتركين</button>}
         {plan.id && <button type="button" onClick={onCodes} className="btn-ghost"><KeyRound size={16} aria-hidden="true" />أكواد</button>}
       </div>

@@ -141,7 +141,8 @@ class StudentCourseSignupTest {
         // Asked for أولى ثانوي, then turned down by the teacher: back to not subscribed.
         assertThat(call(post("/api/me/catalog/" + firstYear + "/request"), student, null, 200).path("state").asText()).isEqualTo("PENDING");
         long firstRequest = call(get("/api/plans/requests"), teacher, null, 200).get(0).path("id").asLong();
-        call(delete("/api/plan-subscriptions/" + firstRequest), teacher, null, 200);
+        call(post("/api/plan-subscriptions/" + firstRequest + "/reject"), teacher, Map.of("reason", ""), 400);
+        call(post("/api/plan-subscriptions/" + firstRequest + "/reject"), teacher, Map.of("reason", "مش دفعت"), 200);
         assertThat(catalog(student).get(firstYear).path("state").asText()).isEqualTo("NONE");
 
         assertThat(call(post("/api/me/catalog/" + forAll + "/request"), student, null, 200).path("state").asText()).isEqualTo("ACTIVE");

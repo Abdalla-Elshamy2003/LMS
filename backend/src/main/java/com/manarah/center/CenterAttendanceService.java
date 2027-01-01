@@ -69,13 +69,13 @@ public class CenterAttendanceService {
         BigDecimal owedBefore = attendance.findByTenantIdAndStudentIdAndPaidFalse(tenantId, s.getId()).stream()
                 .filter(a -> !a.getSessionId().equals(session.getId()))
                 .map(CenterAttendance::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        long groupSize = students.findByTenantIdAndGroupId(tenantId, g.getId()).stream().filter(CenterStudent::isActive).count();
+        long groupSize = students.countByTenantIdAndGroupIdAndActiveTrue(tenantId, g.getId());
         StudentView view = center.cards(tenantId).view(s);
 
         var existing = attendance.findBySessionIdAndStudentId(session.getId(), s.getId());
         if (existing.isPresent()) {
             CenterAttendance a = existing.get();
-            long present = attendance.findByTenantIdAndSessionId(tenantId, session.getId()).size();
+            long present = attendance.countBySessionId(session.getId());
             return new ScanResult(ALREADY, s.getName() + " متسجل حضوره النهارده قبل كده", null, view, a.getId(), a.getScannedAt(),
                     a.getAmount(), a.isPaid(), owedBefore, present, groupSize);
         }
@@ -89,7 +89,7 @@ public class CenterAttendanceService {
         a.setPaid(session.getPrice().signum() == 0 || (c.isAutoPay() && date.equals(CenterDays.today())));
         a.setScannedBy(actor.getId());
         attendance.save(a);
-        long present = attendance.findByTenantIdAndSessionId(tenantId, session.getId()).size();
+        long present = attendance.countBySessionId(session.getId());
         String warning = CenterDays.meets(g.getDays(), date) ? null
                 : "المجموعة دي ميعادها " + CenterDays.label(g.getDays()) + " — اتسجل كحضور في يوم مختلف";
         return new ScanResult(RECORDED, "اتسجل حضور " + s.getName(), warning, view, a.getId(), a.getScannedAt(), a.getAmount(),
@@ -103,6 +103,9 @@ public class CenterAttendanceService {
             s.setGroupId(g.getId());
             s.setSessionDate(date.toString());
             s.setPrice(g.getSessionPrice());
+            CenterTeacher t = center.teacher(g.getTenantId(), g.getTeacherId());
+            s.setTeacherId(t.getId());
+            s.setCenterPercent(t.getCenterPercent());
             return sessions.save(s);
         });
     }
@@ -139,7 +142,7 @@ public class CenterAttendanceService {
         absent.sort(Comparator.comparing(SheetRow::name));
         BigDecimal collected = rows.stream().filter(CenterAttendance::isPaid).map(CenterAttendance::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal outstanding = rows.stream().filter(a -> !a.isPaid()).map(CenterAttendance::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        String teacherName = center.teacherMap(tenantId).getOrDefault(g.getTeacherId(), new CenterTeacher()).getName();
+        String teacherName = center.teacherMap(tenantId).getOrDefault(session == null ? g.getTeacherId() : session.getTeacherId(), new CenterTeacher()).getName();
         List<LocalDate> past = sessions.findByTenantIdAndGroupIdOrderBySessionDateDesc(tenantId, g.getId()).stream()
                 .map(x -> LocalDate.parse(x.getSessionDate())).limit(30).toList();
         return new Sheet(g.getId(), g.getName(), teacherName, g.getSubject(), CenterDays.timeLabel(g.getStartTime(), g.getEndTime()),

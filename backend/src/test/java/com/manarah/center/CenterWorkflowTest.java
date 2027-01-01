@@ -138,6 +138,23 @@ class CenterWorkflowTest {
         assertThat(accounts.path("unpaid").size()).isEqualTo(1);
         assertThat(accounts.path("unpaid").get(0).path("studentName").asText()).isEqualTo("منى سامي");
 
+        // A new percentage, or another teacher taking the group over, changes the days to come, not the one already held.
+        call(put("/api/center/teachers/" + teacherId), center, Map.of("name", "مستر أحمد", "subject", "الفيزياء", "centerPercent", 50), 200);
+        long second = call(post("/api/center/teachers"), center, Map.of("name", "مستر بديل", "subject", "الفيزياء", "centerPercent", 30), 200).path("id").asLong();
+        call(put("/api/center/groups/" + groupId), center, Map.of("teacherId", second, "days", List.of(today, other),
+                "startTime", "16:00", "endTime", "18:00", "sessionPrice", 80), 200);
+        for (JsonNode l : call(get("/api/center/accounts"), center, null, 200).path("teachers")) {
+            boolean first = l.path("teacherId").asLong() == teacherId;
+            assertThat(l.path("collected").decimalValue()).isEqualByComparingTo(first ? "120" : "0");
+            assertThat(l.path("centerShare").decimalValue()).isEqualByComparingTo(first ? "24" : "0");
+        }
+        call(delete("/api/center/teachers/" + teacherId), center, null, 409);
+        call(delete("/api/center/groups/" + groupId), center, null, 409);
+        call(put("/api/center/groups/" + groupId), center, Map.of("teacherId", teacherId, "days", List.of(today, other),
+                "startTime", "16:00", "endTime", "18:00"), 400);
+        call(put("/api/center/groups/" + groupId), center, Map.of("teacherId", teacherId, "days", List.of(today, other),
+                "startTime", "16:00", "endTime", "18:00", "sessionPrice", 80), 200);
+
         // Books: the teacher's notes come out next week, two copies. Ali reserves from his card's page.
         long bookId = call(post("/api/center/books"), center, Map.of("teacherId", teacherId, "title", "ملزمة الكهربية",
                 "price", 50, "releaseDate", LocalDate.now(CenterDays.ZONE).plusDays(7).toString(), "stock", 2), 200).path("id").asLong();
@@ -192,6 +209,9 @@ class CenterWorkflowTest {
         call(put("/api/admin/centers/" + centerId + "/active"), admin, Map.of("active", false), 200);
         call(get("/api/center/overview"), center, null, 401);
         call(post("/api/auth/login"), null, Map.of("email", "nour.center", "password", "CenterPass123!"), 401);
+        // Its cards stop with it: no reservation from a card's page while the center is stopped.
+        call(get("/api/public/center-pass/" + newToken), null, null, 404);
+        call(post("/api/public/center-pass/" + newToken + "/books/" + bookId + "/reserve"), null, null, 404);
         call(put("/api/admin/centers/" + centerId + "/active"), admin, Map.of("active", true), 200);
         call(put("/api/admin/centers/" + centerId + "/credentials"), admin, Map.of("username", "nour.center", "password", "NewCenter123!"), 200);
         login("nour.center", "NewCenter123!");

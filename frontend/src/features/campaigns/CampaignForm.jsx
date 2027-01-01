@@ -3,8 +3,8 @@ import { Send } from 'lucide-react'
 import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
-import { ConfirmDialog, Field, Section } from '../../components/ui'
-import { FilterChips, Notice, PendingButton } from '../_shared'
+import { Field, Section } from '../../components/ui'
+import { ConfirmDialog, FilterChips, Notice, PendingButton } from '../_shared'
 import { AUDIENCES, BODY_MAX, TITLE_MAX, audienceLabel, blankCampaign, campaignProblem, channelStates } from './campaigns.config'
 
 const CHANNEL_BASE = 'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition'
@@ -72,7 +72,7 @@ export default function CampaignForm({ form, setForm, onSent }) {
         <PendingButton icon={Send} className="btn-primary w-full">راجع وابعت</PendingButton>
       </form>
 
-      <ConfirmDialog open={asking} onClose={() => setAsking(false)} title="تبعت الحملة دلوقتي؟" icon={Send} confirmLabel="ابعت الحملة"
+      {asking && <ConfirmDialog tone="brand" onClose={() => setAsking(false)} title="تبعت الحملة دلوقتي؟" icon={Send} confirmLabel="ابعت الحملة"
         pending={send.pending} error={send.error || (reach.error && 'تعذّر حساب عدد المستلمين، جرّب تاني.')}
         disabled={!audience || audience.recipients === 0} onConfirm={send.run}>
         <p className="text-base font-bold text-ink-900">{form.title}</p>
@@ -80,7 +80,7 @@ export default function CampaignForm({ form, setForm, onSent }) {
           ? <p className="font-semibold text-rose-700">مفيش حد في الجمهور ده لسه. اختار جمهور تاني.</p>
           : <p>هتوصل لـ <b>{audience ? fmtNum(audience.recipients) : '…'}</b> شخص ({audienceLabel(form.audience)})، عن طريق {chosen.map((c) => c.label).join(' و')}.</p>}
         <p>بعد الإرسال مش هينفع ترجّعها أو تعدّلها.</p>
-      </ConfirmDialog>
+      </ConfirmDialog>}
     </Section>
   )
 }

@@ -37,6 +37,7 @@ class PackageSubscriptionAndAdminTest {
 
     JsonNode call(MockHttpServletRequestBuilder req, String token, Object body, int expected) throws Exception {
         if (token != null) req.header("Authorization", "Bearer " + token);
+        req.header("X-Forwarded-For", "10.21." + (int) (Math.random() * 250) + "." + (int) (Math.random() * 250));
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         String out = mvc.perform(req).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
         return out.isBlank() ? json.nullNode() : json.readTree(out);
