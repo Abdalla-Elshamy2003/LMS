@@ -17,7 +17,8 @@ class PublicEndpointRateLimitFilterTest {
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, String> values = mock(ValueOperations.class);
-    private final PublicEndpointRateLimitFilter filter = new PublicEndpointRateLimitFilter(redis);
+    private final PublicEndpointRateLimitFilter filter = new PublicEndpointRateLimitFilter(redis,
+            new TrustedClientIpResolver(new com.manarah.platformsubscription.receipt.PlatformReceiptProperties()));
 
     private MockHttpServletResponse call(String method, String uri) throws Exception {
         var response = new MockHttpServletResponse();
