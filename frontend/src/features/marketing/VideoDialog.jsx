@@ -12,7 +12,7 @@ export default function VideoDialog({ video, onClose }) {
         <>
           <div className="bx-modal-video">
             {embed
-              ? <iframe src={embed} title={video.title} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+              ? <iframe src={embed} referrerPolicy="strict-origin-when-cross-origin" title={video.title} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
               : <video src={video.url} controls autoPlay playsInline poster={video.poster || undefined} />}
           </div>
           {video.description && <p className="mt-4 leading-relaxed text-ink-700">{video.description}</p>}

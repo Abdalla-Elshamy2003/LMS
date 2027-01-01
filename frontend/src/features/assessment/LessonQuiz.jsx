@@ -1,205 +1,167 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, XCircle, Lightbulb, Plus, Trash2, Search, Clock, ListChecks, PlayCircle, HelpCircle, ListPlus } from 'lucide-react'
+import { CheckCircle2, XCircle, Lightbulb, PlayCircle, HelpCircle, ListChecks, RotateCcw } from 'lucide-react'
 import api, { fileUrl } from '../../lib/api'
-import { EmptyState, Modal, PageLoader } from '../../components/ui'
-import { apiErrorMessage } from '../../lib/apiError'
+import { Modal } from '../../components/ui'
+import { useResource } from '../../hooks/useResource'
+import { apiErrorMessage, httpStatus } from '../../lib/apiError'
+import { Notice } from '../_shared'
+import { clock, dueAt, leftAtEnd, withOptions } from './lessonQuiz.config'
 
-const withOptions = t => ['MCQ', 'TRUE_FALSE', 'MULTI_SELECT'].includes(t)
-
-export const clock = s => {
-  if (s == null) return 'نهاية الدرس'
-  const m = Math.floor(s / 60), r = Math.floor(s % 60)
-  return `${m}:${String(r).padStart(2, '0')}`
-}
-
-/** Parses "3:20" or "200" into seconds; returns null for an empty value (= end-of-lesson test). */
-const parseClock = v => {
-  const t = (v || '').trim()
-  if (!t) return null
-  if (!t.includes(':')) return Math.max(0, Math.floor(Number(t) || 0))
-  const [m, s] = t.split(':')
-  return Math.max(0, (Number(m) || 0) * 60 + (Number(s) || 0))
+/** The element now filling the screen, so a question can be drawn inside it. A bare <video> can hold nothing: it is left. */
+function useFullscreenHost(active, videoRef) {
+  const [host, setHost] = useState(null)
+  useEffect(() => {
+    const sync = () => setHost(document.fullscreenElement?.tagName === 'VIDEO' ? null : document.fullscreenElement)
+    sync()
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  useEffect(() => {
+    if (!active) return
+    if (document.fullscreenElement?.tagName === 'VIDEO') document.exitFullscreen?.().catch(() => {})
+    if (videoRef?.current?.webkitDisplayingFullscreen) videoRef.current.webkitExitFullscreen?.()
+  }, [active, videoRef])
+  return host
 }
 
 /**
- * Student side. Watches playback and interrupts it at each checkpoint: the video pauses, the question
- * is asked, and playback only resumes once it is answered. Checkpoints with no timestamp run as a
- * short end-of-lesson test after the video finishes.
+ * The student's lesson questions. In our own player the video stops at each question and goes on only after an answer;
+ * questions without a time come when it ends. Where nothing can be paused (`pausable` false: YouTube, Vimeo, the DRM
+ * player, or a lesson without a video) the same questions wait in a card under the lesson.
  */
-export function LessonQuizOverlay({ lessonId, videoRef, endedAt }) {
-  const [checkpoints, setCheckpoints] = useState([])
-  const [active, setActive] = useState(null)
+export function LessonQuizOverlay({ lessonId, videoRef, endedAt, pausable }) {
+  const quiz = useResource(lessonId ? `/courses/lessons/${lessonId}/quiz` : null, { initial: [] })
+  const checkpoints = quiz.data || []
   const [queue, setQueue] = useState([])
+  const met = useRef(new Set())
+  const active = queue[0] || null
+  const host = useFullscreenHost(!!active, videoRef)
+
+  useEffect(() => { met.current = new Set(); setQueue([]) }, [lessonId])
+
+  // Polled rather than onTimeUpdate, so a seek past a question still triggers it. While one is open the video stays
+  // stopped, whatever pressed play (a media key, the lock screen).
+  useEffect(() => {
+    if (!pausable || !checkpoints.length) return
+    const tick = setInterval(() => {
+      const v = videoRef?.current
+      if (!v || v.paused) return
+      if (active) { v.pause(); return }
+      const due = dueAt(checkpoints, met.current, v.currentTime)
+      if (due) { met.current.add(due.id); v.pause(); setQueue([due]) }
+    }, 250)
+    return () => clearInterval(tick)
+  }, [checkpoints, active, videoRef, pausable])
+
+  useEffect(() => {
+    if (!endedAt || !pausable) return
+    const left = leftAtEnd(checkpoints, met.current)
+    left.forEach((c) => met.current.add(c.id))
+    if (left.length) setQueue((q) => [...q, ...left])
+  }, [endedAt, checkpoints, pausable])
+
+  const next = () => {
+    setQueue((q) => q.slice(1))
+    const v = videoRef?.current
+    if (queue.length === 1 && pausable && v && !v.ended) v.play?.().catch(() => {})
+  }
+  const answered = (id, correct) => quiz.setData((list) => list.map((c) => (c.id === id ? { ...c, myCorrect: correct } : c)))
+
+  return (
+    <>
+      {quiz.error && (
+        <Notice tone="warning">
+          <span className="flex flex-wrap items-center gap-3">مقدرناش نحمّل أسئلة الدرس.
+            <button type="button" className="btn-soft" onClick={quiz.reload}><RotateCcw size={15} aria-hidden="true" /> جرّب تاني</button></span>
+        </Notice>
+      )}
+      {!pausable && checkpoints.length > 0 && <QuizCard checkpoints={checkpoints} onStart={(list) => setQueue(list)} />}
+      {/* A new key per place: the dialog must be built again (focus included) when full screen opens or closes. */}
+      {active && <QuestionDialog key={`${active.id}-${host ? 'full' : 'page'}`} question={active} last={queue.length === 1} host={host} onAnswered={answered} onNext={next} />}
+    </>
+  )
+}
+
+function QuizCard({ checkpoints, onStart }) {
+  const open = checkpoints.filter((c) => c.myCorrect == null)
+  return (
+    <section className="card flex flex-wrap items-center justify-between gap-4 p-5">
+      <div className="min-w-0">
+        <h3 className="inline-flex items-center gap-2 font-extrabold text-ink-900"><ListChecks size={18} className="text-brand-600" aria-hidden="true" /> أسئلة الدرس</h3>
+        <p className="mt-1 text-sm leading-7 text-ink-600">
+          {open.length ? `خلّص الدرس وجاوب — فاضلك ${open.length} من ${checkpoints.length}.` : `جاوبت على كل الأسئلة (${checkpoints.length}). تقدر تعيدهم في أي وقت.`}
+        </p>
+      </div>
+      <button type="button" className={open.length ? 'btn-primary' : 'btn-soft'} onClick={() => onStart(open.length ? open : checkpoints)}>
+        <PlayCircle size={16} aria-hidden="true" /> {open.length ? 'جاوب دلوقتي' : 'حل الأسئلة تاني'}
+      </button>
+    </section>
+  )
+}
+
+function QuestionDialog({ question: q, last, host, onAnswered, onNext }) {
+  const choices = withOptions(q.type)
   const [picked, setPicked] = useState([])
   const [text, setText] = useState('')
   const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [gone, setGone] = useState(false)
   const [busy, setBusy] = useState(false)
-  const shown = useRef(new Set())
-
-  useEffect(() => {
-    shown.current = new Set()
-    setActive(null); setQueue([]); setResult(null)
-    if (!lessonId) { setCheckpoints([]); return }
-    api.get(`/courses/lessons/${lessonId}/quiz`).then(r => setCheckpoints(r.data)).catch(() => setCheckpoints([]))
-  }, [lessonId])
-
-  // Timed checkpoints: poll the element rather than relying on onTimeUpdate alone, so a seek past a
-  // checkpoint still triggers it.
-  useEffect(() => {
-    if (!checkpoints.length) return
-    const timed = checkpoints.filter(c => c.atSeconds != null)
-    if (!timed.length) return
-    const tick = setInterval(() => {
-      const v = videoRef?.current
-      if (!v || v.paused || active) return
-      const due = timed.find(c => !shown.current.has(c.id) && v.currentTime >= c.atSeconds)
-      if (due) { shown.current.add(due.id); v.pause(); openOne(due) }
-    }, 500)
-    return () => clearInterval(tick)
-  }, [checkpoints, active, videoRef])
-
-  // End-of-lesson test.
-  useEffect(() => {
-    if (!endedAt || active) return
-    const final = checkpoints.filter(c => c.atSeconds == null && !shown.current.has(c.id))
-    if (!final.length) return
-    final.forEach(c => shown.current.add(c.id))
-    openOne(final[0])
-    setQueue(final.slice(1))
-  }, [endedAt, checkpoints])
-
-  const openOne = c => { setActive(c); setPicked([]); setText(''); setResult(null) }
+  const ready = choices ? picked.length > 0 : text.trim().length > 0
 
   const submit = async () => {
-    setBusy(true)
+    setBusy(true); setError('')
     try {
-      const r = await api.post(`/courses/checkpoints/${active.id}/answer`,
-        { selectedOptions: withOptions(active.type) ? picked : null, answerText: withOptions(active.type) ? null : text })
-      setResult(r.data)
-    } catch (e) { setResult({ correct: false, correctAnswer: apiErrorMessage(e, 'تعذّر إرسال الإجابة') }) }
-    finally { setBusy(false) }
+      const { data } = await api.post(`/courses/checkpoints/${q.id}/answer`, { selectedOptions: choices ? picked : null, answerText: choices ? null : text })
+      setResult(data); onAnswered(q.id, data.correct)
+    } catch (e) {
+      // Not an answer yet: what was written stays, and the same button sends it again.
+      const removed = httpStatus(e) === 404
+      setGone(removed)
+      setError(removed ? 'المدرس شال السؤال ده من الدرس. كمّل عادي.' : apiErrorMessage(e, 'إجابتك ما وصلتش. اتأكد من النت وابعتها تاني.'))
+    } finally { setBusy(false) }
   }
+  const pick = (id) => setPicked(q.type === 'MULTI_SELECT' ? (picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]) : [id])
 
-  const next = () => {
-    if (queue.length) { const [head, ...rest] = queue; setQueue(rest); openOne(head); return }
-    setActive(null); setResult(null)
-    videoRef?.current?.play?.().catch(() => {})
-  }
-
-  if (!active) return null
-  const canSubmit = withOptions(active.type) ? picked.length > 0 : text.trim().length > 0
-  return <Modal open dismissable={false} icon={HelpCircle} tone="grape" title={active.atSeconds == null ? 'اختبار نهاية الدرس' : `سؤال عند ${clock(active.atSeconds)}`}
-    footer={result ? <button className="btn-primary" onClick={next}>{queue.length ? 'السؤال التالي' : <><PlayCircle size={16} /> متابعة الدرس</>}</button>
-      : <button className="btn-primary" disabled={!canSubmit || busy} onClick={submit}>{busy ? 'جارٍ الإرسال…' : 'تأكيد الإجابة'}</button>}>
-    <div className="space-y-4">
-      <p className="whitespace-pre-wrap text-base font-bold leading-8">{active.stem}</p>
-      {active.imageKey && <img src={fileUrl(active.imageKey)} alt="صورة السؤال" className="max-h-72 w-auto max-w-full rounded-xl border border-ink-200" />}
-
-      {withOptions(active.type) ? <div className="space-y-2">{active.options.map(o => {
-        const on = picked.includes(o.id)
-        return <button key={o.id} type="button" disabled={!!result}
-          onClick={() => setPicked(active.type === 'MULTI_SELECT' ? (on ? picked.filter(x => x !== o.id) : [...picked, o.id]) : [o.id])}
-          className={`flex w-full items-center gap-3 rounded-xl border p-3 text-start ${on ? 'border-brand-400 bg-brand-50' : 'border-ink-200 hover:bg-ink-50'}`}>
-          <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${on ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-300'}`}>{on && <CheckCircle2 size={13} />}</span>
-          <span className="text-sm leading-7">{o.text}</span>
-        </button>
-      })}</div>
-        : <input dir="auto" className="input" value={text} disabled={!!result} onChange={e => setText(e.target.value)} placeholder="اكتب إجابتك" />}
-
-      {result && <div className={`rounded-xl p-3 text-sm leading-7 ${result.correct ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
-        <p className="flex items-center gap-2 font-bold">{result.correct ? <><CheckCircle2 size={17} /> إجابة صحيحة</> : <><XCircle size={17} /> إجابة غير صحيحة</>}</p>
-        {!result.correct && result.correctAnswer && <p className="mt-1">الإجابة الصحيحة: {result.correctAnswer}</p>}
-        {result.explanation && <p className="mt-1 flex gap-2"><Lightbulb size={16} className="mt-1 shrink-0" />{result.explanation}</p>}
-      </div>}
-
-    </div>
-  </Modal>
+  return (
+    <Modal open dismissable={false} container={host} icon={HelpCircle} tone="grape" title={q.atSeconds == null ? 'سؤال على الدرس' : `سؤال عند ${clock(q.atSeconds)}`}
+      footer={result || gone
+        ? <button type="button" className="btn-primary" onClick={onNext}>{last ? <><PlayCircle size={16} aria-hidden="true" /> كمّل الدرس</> : 'السؤال التالي'}</button>
+        : <button type="button" className="btn-primary" disabled={!ready || busy} onClick={submit}>{busy ? 'جارٍ الإرسال…' : error ? 'ابعت إجابتي تاني' : 'تأكيد الإجابة'}</button>}>
+      <div className="space-y-4 text-ink-900">
+        <p className="whitespace-pre-wrap text-base font-bold leading-8">{q.stem}</p>
+        {q.imageKey && <img src={fileUrl(q.imageKey)} alt="صورة السؤال" className="max-h-72 w-auto max-w-full rounded-xl border border-ink-200" />}
+        {choices ? (
+          <div className="space-y-2">
+            {q.options.map((o) => {
+              const on = picked.includes(o.id)
+              return (
+                <button key={o.id} type="button" aria-pressed={on} disabled={!!result || busy} onClick={() => pick(o.id)}
+                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl border p-3 text-start ${on ? 'border-brand-400 bg-brand-50' : 'border-ink-200 hover:bg-ink-50'}`}>
+                  <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${on ? 'border-brand-600 bg-brand-600 text-white' : 'border-ink-300'}`}>{on && <CheckCircle2 size={13} />}</span>
+                  <span className="text-sm leading-7">{o.text}</span>
+                </button>
+              )
+            })}
+          </div>
+        ) : <input dir="auto" aria-label="إجابتك" className="input" value={text} disabled={!!result || busy} onChange={(e) => setText(e.target.value)} placeholder="اكتب إجابتك" />}
+        <Notice tone={gone ? 'warning' : 'danger'}>{error}</Notice>
+        {result && <Verdict essay={q.type === 'ESSAY'} result={result} />}
+      </div>
+    </Modal>
+  )
 }
 
-/** Teacher side: pin bank questions to moments in the video, or to the end-of-lesson test. */
-export function LessonQuizManager({ lessonId, videoRef }) {
-  const [rows, setRows] = useState(null)
-  const [picker, setPicker] = useState(false)
-  const [notice, setNotice] = useState('')
-
-  const load = () => api.get(`/courses/lessons/${lessonId}/checkpoints`).then(r => setRows(r.data)).catch(() => setRows([]))
-  useEffect(() => { if (lessonId) load() }, [lessonId])
-
-  const remove = async id => {
-    try { await api.delete(`/courses/checkpoints/${id}`); load() }
-    catch (e) { setNotice(apiErrorMessage(e, 'تعذّر الحذف')) }
-  }
-
-  if (!lessonId) return null
-  return <div className="card p-5">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h3 className="inline-flex items-center gap-2 font-extrabold"><ListChecks size={18} className="text-brand-600" /> أسئلة أثناء الفيديو</h3>
-      <button className="btn-primary" onClick={() => setPicker(true)}><Plus size={16} /> أضف سؤالاً</button>
+function Verdict({ essay, result }) {
+  const right = result.correct
+  return (
+    <div role="status" className={`rounded-xl p-3 text-sm leading-7 ${essay ? 'bg-brand-50 text-brand-900' : right ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+      <p className="flex items-center gap-2 font-bold">
+        {essay || right ? <CheckCircle2 size={17} aria-hidden="true" /> : <XCircle size={17} aria-hidden="true" />}
+        {essay ? 'إجابتك اتسجّلت' : right ? 'إجابة صحيحة' : 'إجابة غير صحيحة'}
+      </p>
+      {!right && result.correctAnswer && <p className="mt-1">{essay ? 'الإجابة النموذجية' : 'الإجابة الصحيحة'}: {result.correctAnswer}</p>}
+      {result.explanation && <p className="mt-1 flex gap-2"><Lightbulb size={16} className="mt-1 shrink-0" aria-hidden="true" />{result.explanation}</p>}
     </div>
-    <p className="mb-4 text-xs leading-6 text-ink-500">الفيديو يقف عند التوقيت المحدد ويسأل الطالب، ولا يكمل إلا بعد ما يجاوب. الأسئلة بدون توقيت بتتجمّع في اختبار قصير آخر الدرس.</p>
-    {notice && <p role="status" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{notice}</p>}
-    {!rows ? <PageLoader /> : rows.length === 0
-      ? <EmptyState compact topic="exams" title="لا توجد أسئلة على هذا الدرس بعد." />
-      : <div className="space-y-2">{rows.map(c => <div key={c.id} className="flex items-start gap-3 rounded-xl border border-ink-100 p-3">
-        <span className="chip shrink-0 bg-brand-50 text-brand-700"><Clock size={13} /> {clock(c.atSeconds)}</span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold leading-7">{c.stem}</p>
-          <p className="mt-0.5 text-[11px] text-ink-400">{c.answered} إجابة · {c.correctCount} صحيحة</p>
-        </div>
-        <button aria-label="حذف" onClick={() => remove(c.id)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-500 transition hover:bg-rose-50 hover:text-rose-700"><Trash2 size={15} /></button>
-      </div>)}</div>}
-    {picker && <CheckpointPicker lessonId={lessonId} videoRef={videoRef} onClose={() => setPicker(false)}
-      onSaved={() => { setPicker(false); load() }} />}
-  </div>
-}
-
-function CheckpointPicker({ lessonId, videoRef, onClose, onSaved }) {
-  const [q, setQ] = useState(''), [data, setData] = useState(null)
-  const [selected, setSelected] = useState(null)
-  const [at, setAt] = useState('')
-  const [saving, setSaving] = useState(false), [err, setErr] = useState('')
-
-  useEffect(() => {
-    const t = setTimeout(() => api.get('/exams/questions', { params: { q, page: 0, size: 10 } })
-      .then(r => setData(r.data)).catch(() => setData({ content: [] })), 250)
-    return () => clearTimeout(t)
-  }, [q])
-
-  const save = async () => {
-    if (!selected) { setErr('اختر سؤالاً أولاً'); return }
-    setSaving(true); setErr('')
-    try {
-      await api.post(`/courses/lessons/${lessonId}/checkpoints`, { questionId: selected.id, atSeconds: parseClock(at) })
-      onSaved()
-    } catch (e) { setErr(apiErrorMessage(e, 'تعذّر إضافة السؤال')) } finally { setSaving(false) }
-  }
-
-  return <Modal open onClose={onClose} icon={ListPlus} title="أضف سؤالاً على الفيديو" wide
-    footer={<><button className="btn-primary" disabled={saving} onClick={save}>{saving ? 'جارٍ الحفظ…' : 'إضافة'}</button><button className="btn-ghost" onClick={onClose}>إلغاء</button></>}>
-    <div className="space-y-4">
-      <label className="relative block"><Search size={15} className="absolute start-3 top-3 text-ink-400" />
-        <input className="input ps-9" value={q} onChange={e => setQ(e.target.value)} placeholder="ابحث في بنك الأسئلة..." /></label>
-      <div className="space-y-2">
-        {!data ? <PageLoader /> : data.content.length === 0
-          ? <EmptyState compact topic="exams" title="لا توجد أسئلة" hint="أضف أسئلة للبنك من صفحة الامتحانات أولاً." />
-          : data.content.map(qn => <button key={qn.id} type="button" onClick={() => setSelected(qn)}
-            className={`flex w-full items-center gap-2 rounded-xl border p-2.5 text-start ${selected?.id === qn.id ? 'border-brand-400 bg-brand-50' : 'border-ink-100 hover:bg-ink-50'}`}>
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{qn.stem}</span>
-              <span className="text-[11px] text-ink-400">{qn.subject || '—'} · {qn.points} درجة</span></span>
-            {selected?.id === qn.id && <CheckCircle2 size={16} className="shrink-0 text-brand-600" />}
-          </button>)}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-        <div>
-          <label className="label">توقيت السؤال (د:ث) — اتركه فارغاً ليكون ضمن اختبار نهاية الدرس</label>
-          <input aria-label="توقيت السؤال (د:ث) — اتركه فارغاً ليكون ضمن اختبار نهاية الدرس" className="input" value={at} onChange={e => setAt(e.target.value)} placeholder="مثال: 3:20" />
-        </div>
-        <button type="button" className="btn-soft self-end"
-          onClick={() => { const v = videoRef?.current; if (v) setAt(clock(Math.floor(v.currentTime))) }}>
-          <Clock size={15} /> التوقيت الحالي
-        </button>
-      </div>
-      {err && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</p>}
-    </div>
-  </Modal>
+  )
 }

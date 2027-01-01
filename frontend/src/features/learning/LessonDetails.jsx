@@ -27,6 +27,15 @@ export default function LessonDetails({ lesson, course, materials, learners, wat
     ['files', `ملفات الدرس (${attachments(materials).length})`, Files],
     ...(staff ? [['learners', `متابعة الطلاب (${learners.length})`, Users]] : []),
   ]
+  // Right goes to the previous tab: the row reads from the right.
+  const onKeyDown = (e) => {
+    const at = tabs.findIndex(([key]) => key === tab)
+    const to = { ArrowLeft: (at + 1) % tabs.length, ArrowRight: (at + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    setTab(tabs[to][0])
+    document.getElementById(`${baseId}-${tabs[to][0]}`)?.focus()
+  }
   return (
     <section className="card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -40,10 +49,10 @@ export default function LessonDetails({ lesson, course, materials, learners, wat
         </div>
         <LessonAction student={student} staff={staff} saved={saved} saving={saving} onMarkDone={onMarkDone} onAddMaterial={onAddMaterial} />
       </div>
-      <div role="tablist" aria-label="تفاصيل الدرس" className="mt-6 flex flex-wrap gap-2 border-b border-ink-100 pb-3">
+      <div role="tablist" aria-label="تفاصيل الدرس" onKeyDown={onKeyDown} className="mt-6 flex flex-wrap gap-2 border-b border-ink-100 pb-3">
         {tabs.map(([key, label, Icon]) => (
           <button key={key} type="button" role="tab" id={`${baseId}-${key}`} aria-selected={tab === key} aria-controls={`${baseId}-panel`}
-            onClick={() => setTab(key)} className={tab === key ? 'btn-soft' : 'btn-ghost'}>
+            tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)} className={tab === key ? 'btn-soft' : 'btn-ghost'}>
             <Icon size={16} aria-hidden="true" />{label}
           </button>
         ))}
