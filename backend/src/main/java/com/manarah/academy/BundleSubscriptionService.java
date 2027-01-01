@@ -10,6 +10,7 @@ import com.manarah.identity.repo.UserRepository;
 import com.manarah.security.UserPrincipal;
 import com.manarah.student.domain.Student;
 import com.manarah.student.repo.StudentRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,12 +64,19 @@ public class BundleSubscriptionService {
     // ---- Head office: codes, subscribers, grants ---------------------------------------------------------------
 
     public record CodeView(Long id, String code, String status, Instant createdAt, Instant usedAt, String usedBy) {}
-    public record SubscriberView(Long id, Long userId, String fullName, String login, String status, String source, Instant createdAt) {}
+    public record SubscriberView(Long id, Long userId, String fullName, String login, String status, String source, Instant createdAt,
+                                 Instant cancelledAt, String code) {}
+    public record StudentView(Long userId, String fullName, String login, String phone, boolean subscribed) {}
+    /** One page of a list, with how many rows each status has in the whole package (not just in this page). */
+    public record PageView<T>(List<T> items, long total, int page, int size, Map<String, Long> counts) {}
+    private static final int MAX_PAGE = 200, SUGGESTIONS = 8;
 
     @Transactional
     public List<CodeView> generate(UserPrincipal actor, Long bundleId, int count) {
         var b = bundleService.manage(actor, bundleId);
-        if (count < 1 || count > 100) throw new BadRequestException("العدد من 1 إلى 100");
+        if (count < 1 || count > 100) throw new BadRequestException("عدد الأكواد من ١ لـ ١٠٠ في المرة");
+        if (b.getPrice() == null) throw new BadRequestException("حدد سعر الباقة الأول، وبعدها اعمل الأكواد");
+        bundleService.requireOpensSomething(b);
         List<CodeView> made = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             var c = new BundleAccessCode();
@@ -80,13 +88,11 @@ public class BundleSubscriptionService {
         return made;
     }
 
-    public List<CodeView> codes(UserPrincipal actor, Long bundleId) {
+    public PageView<CodeView> codes(UserPrincipal actor, Long bundleId, String status, String q, int page, int size) {
         var b = bundleService.manage(actor, bundleId);
-        var all = codes.findByBundleIdOrderByCreatedAtDesc(b.getId());
-        Map<Long, String> names = new HashMap<>();
-        users.findAllById(all.stream().map(BundleAccessCode::getUsedByUserId).filter(Objects::nonNull).distinct().toList())
-                .forEach(u -> names.put(u.getId(), u.getFullName()));
-        return all.stream().map(c -> view(c, names.get(c.getUsedByUserId()))).toList();
+        var found = codes.search(b.getId(), status.trim(), like(q), page(page, size));
+        return new PageView<>(found.map(r -> view(r.getCode(), r.getUsedBy())).getContent(), found.getTotalElements(),
+                found.getNumber(), found.getSize(), counts(codes.countByStatus(b.getId())));
     }
 
     @Transactional
@@ -97,30 +103,56 @@ public class BundleSubscriptionService {
         audit.record(actor, "BUNDLE_CODE_REVOKED", "TeacherBundle", c.getBundleId(), null, c.getCode());
     }
 
-    public List<SubscriberView> subscribers(UserPrincipal actor, Long bundleId) {
+    public PageView<SubscriberView> subscribers(UserPrincipal actor, Long bundleId, String status, String q, int page, int size) {
         var b = bundleService.manage(actor, bundleId);
-        var all = subscriptions.findByBundleIdOrderByCreatedAtDesc(b.getId());
-        Map<Long, User> owners = new HashMap<>();
-        users.findAllById(all.stream().map(BundleSubscription::getUserId).distinct().toList()).forEach(u -> owners.put(u.getId(), u));
-        return all.stream().map(s -> {
-            var u = owners.get(s.getUserId());
-            return new SubscriberView(s.getId(), s.getUserId(), u == null ? "—" : u.getFullName(), u == null ? "" : login(u),
-                    s.getStatus(), s.getSource(), s.getCreatedAt());
-        }).toList();
+        var found = subscriptions.search(b.getId(), status.trim(), like(q), page(page, size));
+        return new PageView<>(found.map(r -> view(r.getSubscription(), r.getOwner(), r.getCode())).getContent(), found.getTotalElements(),
+                found.getNumber(), found.getSize(), counts(subscriptions.countByStatus(b.getId())));
     }
 
-    /** Head office confirmed the transfer itself: subscribe the student by the email or username they sign in with. */
-    @Transactional
-    public SubscriberView grant(UserPrincipal actor, Long bundleId, String studentLogin) {
+    /** A few of this office's students matching a name, sign-in or phone, to pick one from. */
+    public List<StudentView> students(UserPrincipal actor, Long bundleId, String q) {
         var b = bundleService.manage(actor, bundleId);
-        String id = studentLogin == null ? "" : studentLogin.trim();
-        if (id.isEmpty()) throw new BadRequestException("اكتب إيميل الطالب أو اسم المستخدم");
-        User owner = (id.contains("@") ? users.findAllByEmailIgnoreCase(id) : users.findByUsernameIgnoreCase(id).map(List::of).orElse(List.<User>of()))
-                .stream().filter(u -> u.getPrimaryUserId() == null && u.getRole() == Role.STUDENT && "ACTIVE".equals(u.getStatus()))
-                .findFirst().orElseThrow(() -> new NotFoundException("مفيش طالب بالبيانات دي"));
+        if (q.trim().length() < 2) return List.of();
+        return officeStudents(actor, like(q), null).stream().map(u -> new StudentView(u.getId(), u.getFullName(), login(u), Objects.toString(u.getPhone(), ""),
+                subscriptions.findByBundleIdAndUserId(b.getId(), u.getId()).filter(s -> "ACTIVE".equals(s.getStatus())).isPresent())).toList();
+    }
+
+    /**
+     * Head office confirmed the transfer itself: subscribe the student it picked (one of its own teachers' students, or
+     * someone who had this package before), or whoever signs in with the email or username it typed.
+     */
+    @Transactional
+    public SubscriberView grant(UserPrincipal actor, Long bundleId, String studentLogin, Long userId) {
+        var b = bundleService.manage(actor, bundleId);
+        bundleService.requireOpensSomething(b);
+        User owner = userId != null ? picked(actor, b, userId) : byLogin(studentLogin);
+        subscriptions.lock(b.getId(), owner.getId());
+        if (subscriptions.findByBundleIdAndUserId(b.getId(), owner.getId()).filter(s -> "ACTIVE".equals(s.getStatus())).isPresent())
+            throw new ConflictException(owner.getFullName() + " مشترك في الباقة دي بالفعل");
         var s = subscribe(b, owner, "ADMIN", null, actor.getId());
         audit.record(actor, "BUNDLE_GRANTED", "TeacherBundle", b.getId(), null, "user=" + owner.getId());
-        return new SubscriberView(s.getId(), owner.getId(), owner.getFullName(), login(owner), s.getStatus(), s.getSource(), s.getCreatedAt());
+        return view(s, owner, null);
+    }
+
+    private User picked(UserPrincipal actor, TeacherBundle b, Long userId) {
+        return officeStudents(actor, "", userId).stream().findFirst()
+                .or(() -> subscriptions.findByBundleIdAndUserId(b.getId(), userId).flatMap(s -> users.findById(s.getUserId()))
+                        .filter(u -> "ACTIVE".equals(u.getStatus())))
+                .orElseThrow(() -> new NotFoundException("الطالب ده مش متاح"));
+    }
+
+    private User byLogin(String typed) {
+        String id = typed == null ? "" : typed.trim();
+        if (id.isEmpty()) throw new BadRequestException("اكتب إيميل الطالب أو اسم المستخدم");
+        return (id.contains("@") ? users.findAllByEmailIgnoreCase(id) : users.findByUsernameIgnoreCase(id).map(List::of).orElse(List.<User>of()))
+                .stream().filter(u -> u.getPrimaryUserId() == null && u.getRole() == Role.STUDENT && "ACTIVE".equals(u.getStatus()))
+                .findFirst().orElseThrow(() -> new NotFoundException("مفيش طالب بالبيانات دي"));
+    }
+
+    private List<User> officeStudents(UserPrincipal actor, String like, Long userId) {
+        var tenants = academies.findByManagerTenantIdAndArchivedAtIsNull(actor.getTenantId()).stream().map(TeacherAcademy::getTenantId).toList();
+        return tenants.isEmpty() ? List.of() : subscriptions.studentsOf(tenants, like, userId, PageRequest.of(0, SUGGESTIONS));
     }
 
     /** Ends a subscription and closes the courses it opened, except those something else still covers ({@code CourseAccess}). */
@@ -139,7 +171,7 @@ public class BundleSubscriptionService {
     @Transactional
     public void deleteBundle(UserPrincipal actor, Long bundleId, boolean confirm) {
         var b = bundleService.manage(actor, bundleId);
-        var active = subscriptions.findByBundleIdOrderByCreatedAtDesc(b.getId()).stream().filter(s -> "ACTIVE".equals(s.getStatus())).toList();
+        var active = subscriptions.findByBundleIdAndStatus(b.getId(), "ACTIVE");
         long unused = codes.countByBundleIdAndStatus(b.getId(), "UNUSED");
         if (!confirm && (!active.isEmpty() || unused > 0))
             throw new ConflictException("الباقة دي عليها " + active.size() + " طالب مشترك و" + unused + " كود لسه ما اتستخدمش. أكّد الحذف الأول.");
@@ -190,6 +222,8 @@ public class BundleSubscriptionService {
     @Transactional
     public void use(BundleAccessCode code, User owner) {
         var b = bundles.findById(code.getBundleId()).filter(x -> x.getArchivedAt() == null).orElseThrow(() -> new BadRequestException("الباقة غير متاحة"));
+        // Refused before the code is spent: a code that opens nothing must stay good until a teacher is available.
+        bundleService.requireOpensSomething(b);
         if (codes.claim(code.getId(), owner.getId(), Instant.now()) == 0) throw new ConflictException("كود الباقة ده مستخدم بالفعل");
         subscriptions.lock(b.getId(), owner.getId());
         // The whole request is refused, so the code is still good for someone else.
@@ -286,6 +320,25 @@ public class BundleSubscriptionService {
 
     private CodeView view(BundleAccessCode c, String by) {
         return new CodeView(c.getId(), c.getCode(), c.getStatus(), c.getCreatedAt(), c.getUsedAt(), by);
+    }
+
+    private SubscriberView view(BundleSubscription s, User u, String code) {
+        return new SubscriberView(s.getId(), s.getUserId(), u == null ? "—" : u.getFullName(), u == null ? "" : login(u),
+                s.getStatus(), s.getSource(), s.getCreatedAt(), s.getCancelledAt(), code);
+    }
+
+    private static PageRequest page(int page, int size) { return PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, MAX_PAGE))); }
+
+    /** A "contains" pattern for what was typed; its own % and _ are plain characters. */
+    private static String like(String q) {
+        String s = q.trim().toLowerCase(Locale.ROOT);
+        return s.isEmpty() ? "" : "%" + s.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+    }
+
+    private static Map<String, Long> counts(List<BundleAccessCodeRepository.StatusCount> rows) {
+        Map<String, Long> out = new HashMap<>();
+        rows.forEach(r -> out.put(r.getStatus(), r.getTotal()));
+        return out;
     }
 
     private static String login(User u) {

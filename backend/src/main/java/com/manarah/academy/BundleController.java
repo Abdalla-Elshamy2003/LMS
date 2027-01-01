@@ -12,7 +12,8 @@ public class BundleController {
     public BundleController(BundleService service, BundleSubscriptionService subscriptions) { this.service = service; this.subscriptions = subscriptions; }
 
     public record CountBody(Integer count) {}
-    public record GrantBody(String login) {}
+    /** {@code userId}: the student picked from the search. {@code login}: what they sign in with, typed. */
+    public record GrantBody(String login, Long userId) {}
     public record CodeBody(String code) {}
 
     // ---- Package codes and subscribers (head office) ----
@@ -21,14 +22,25 @@ public class BundleController {
         return subscriptions.generate(actor, id, body.count() == null ? 1 : body.count());
     }
     @GetMapping("/bundles/{id}/codes") @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
-    public Object codes(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) { return subscriptions.codes(actor, id); }
+    public Object codes(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @RequestParam(defaultValue = "") String status,
+                        @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return subscriptions.codes(actor, id, status, q, page, size);
+    }
     @DeleteMapping("/bundles/codes/{codeId}") @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
     public void revokeCode(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long codeId) { subscriptions.revokeCode(actor, codeId); }
     @GetMapping("/bundles/{id}/subscribers") @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
-    public Object subscribers(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) { return subscriptions.subscribers(actor, id); }
+    public Object subscribers(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @RequestParam(defaultValue = "") String status,
+                              @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return subscriptions.subscribers(actor, id, status, q, page, size);
+    }
+    /** Students to subscribe by hand: this office's teachers' students, marked when they already have the package. */
+    @GetMapping("/bundles/{id}/students") @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
+    public Object students(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @RequestParam(defaultValue = "") String q) {
+        return subscriptions.students(actor, id, q);
+    }
     @PostMapping("/bundles/{id}/subscribers") @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
     public Object grant(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id, @RequestBody GrantBody body) {
-        return subscriptions.grant(actor, id, body.login());
+        return subscriptions.grant(actor, id, body.login(), body.userId());
     }
     @DeleteMapping("/bundles/subscriptions/{subscriptionId}") @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER')")
     public void cancel(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long subscriptionId) { subscriptions.cancel(actor, subscriptionId); }

@@ -108,6 +108,12 @@ public class BundleService {
         return out;
     }
 
+    /** A package opens its teachers' published pages; with none, whoever pays for it would get nothing. */
+    void requireOpensSomething(TeacherBundle b) {
+        if (members.findByBundleIdOrderByPositionAsc(b.getId()).stream().noneMatch(m -> publishedAcademy(m) != null))
+            throw new BadRequestException("الباقة لسه مفيهاش مدرس صفحته منشورة، فمش هتفتح حاجة للطالب");
+    }
+
     /** The published member teachers' active courses, at their own prices — what the package saves the student. */
     public java.math.BigDecimal coursesValue(TeacherBundle b) {
         java.math.BigDecimal sum = java.math.BigDecimal.ZERO;
@@ -184,23 +190,23 @@ public class BundleService {
     }
 
     private void apply(UserPrincipal actor, TeacherBundle b, BundleRequest req) {
-        String slug = required(req.slug(), 70).toLowerCase(Locale.ROOT);
+        String slug = required(req.slug(), 70, "رابط الباقة").toLowerCase(Locale.ROOT);
         if (!SLUG.matcher(slug).matches()) throw new BadRequestException("استخدم حروفاً إنجليزية وأرقاماً وشرطات في رابط الباقة");
         bundles.findBySlug(slug).filter(other -> !other.getId().equals(b.getId()))
                 .ifPresent(other -> { throw new ConflictException("رابط الباقة مستخدم بالفعل"); });
         b.setSlug(slug);
-        b.setName(required(req.name(), 150));
-        b.setTagline(optional(req.tagline(), 220));
-        b.setDescription(optional(req.description(), 1500));
+        b.setName(required(req.name(), 150, "اسم الباقة"));
+        b.setTagline(optional(req.tagline(), 220, "السطر التعريفي"));
+        b.setDescription(optional(req.description(), 1500, "وصف الباقة"));
         if (req.published() != null) b.setPublished(req.published());
         if (req.sortOrder() != null) b.setSortOrder(req.sortOrder());
         // No price means "not for sale yet"; zero would read as free, which a package never is.
         if (req.price() != null && (req.price().signum() <= 0 || req.price().compareTo(new java.math.BigDecimal("1000000")) > 0))
             throw new BadRequestException("اكتب سعر الباقة أكبر من صفر، أو سيبه فاضي لو لسه مش للبيع");
         b.setPrice(req.price());
-        b.setInstapayNumber(optional(req.instapayNumber(), 40));
-        b.setVodafoneCashNumber(optional(req.vodafoneCashNumber(), 40));
-        b.setPaymentNote(optional(req.paymentNote(), 500));
+        b.setInstapayNumber(optional(req.instapayNumber(), 40, "رقم إنستاباي"));
+        b.setVodafoneCashNumber(optional(req.vodafoneCashNumber(), 40, "رقم فودافون كاش"));
+        b.setPaymentNote(optional(req.paymentNote(), 500, "ملاحظة الدفع"));
         var list = req.members() == null ? List.<MemberRequest>of() : req.members();
         if (list.isEmpty()) throw new BadRequestException("أضف مدرساً واحداً على الأقل للباقة");
         if (list.size() > MAX_MEMBERS) throw new BadRequestException("الباقة تضم " + MAX_MEMBERS + " مدرساً بحد أقصى");
@@ -214,12 +220,12 @@ public class BundleService {
                 if (!linked.add(a.getId())) throw new BadRequestException("المدرس مضاف مرتين في نفس الباقة");
                 m.setAcademyId(a.getId());
             }
-            m.setDisplayName(optional(r.displayName(), 120));
-            m.setSubject(required(r.subject(), 100));
-            String photo = optional(r.photoUrl(), 2000);
+            m.setDisplayName(optional(r.displayName(), 120, "اسم المدرس"));
+            m.setSubject(required(r.subject(), 100, "مادة كل مدرس"));
+            String photo = optional(r.photoUrl(), 2000, "رابط الصورة");
             if (!photo.isEmpty() && !PHOTO.matcher(photo).matches()) throw new BadRequestException("رابط صورة المدرس غير صحيح");
             m.setPhotoUrl(photo);
-            String video = optional(r.introVideoUrl(), 2000);
+            String video = optional(r.introVideoUrl(), 2000, "رابط الفيديو");
             if (!video.isEmpty() && !VIDEO.matcher(video).matches()) throw new BadRequestException("استخدم رابط HTTPS لفيديو التعريف");
             m.setIntroVideoUrl(video);
             validated.add(m);
@@ -242,6 +248,10 @@ public class BundleService {
         v.put("unusedCodes", codes.countByBundleIdAndStatus(b.getId(), "UNUSED"));
         v.put("members", members.findByBundleIdOrderByPositionAsc(b.getId()).stream().map(m -> {
             Map<String, Object> mv = new LinkedHashMap<>();
+            var page = m.getAcademyId() == null ? null : academies.findById(m.getAcademyId()).orElse(null);
+            // Shown, never saved: whose page it is, and whether it opens for students now.
+            mv.put("teacherName", page == null ? "" : page.getName()); mv.put("teacherPhotoUrl", page == null ? "" : Objects.toString(page.getPhotoUrl(), ""));
+            mv.put("open", publishedAcademy(m) != null);
             mv.put("academyId", m.getAcademyId()); mv.put("displayName", m.getDisplayName()); mv.put("subject", m.getSubject());
             mv.put("photoUrl", m.getPhotoUrl()); mv.put("introVideoUrl", m.getIntroVideoUrl());
             return mv;
@@ -249,13 +259,14 @@ public class BundleService {
         return v;
     }
 
-    private static String required(String s, int max) {
-        if (s == null || s.isBlank() || s.trim().length() > max) throw new BadRequestException("أكمل الحقول المطلوبة ضمن الحد المسموح");
-        return s.trim();
+    private static String required(String s, int max, String field) {
+        String v = optional(s, max, field);
+        if (v.isEmpty()) throw new BadRequestException("اكتب " + field);
+        return v;
     }
-    private static String optional(String s, int max) {
+    private static String optional(String s, int max, String field) {
         String v = s == null ? "" : s.trim();
-        if (v.length() > max) throw new BadRequestException("أحد الحقول أطول من المسموح");
+        if (v.length() > max) throw new BadRequestException(field + " أطول من " + max + " حرف");
         return v;
     }
 }

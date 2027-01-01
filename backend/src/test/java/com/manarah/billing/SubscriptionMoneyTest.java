@@ -288,7 +288,7 @@ class SubscriptionMoneyTest {
         ok(post("/api/courses/redeem-code"), s, Map.of("code", planCode(null)));
         String ownCode = ok(post("/api/courses/" + own + "/access-codes"), teacher, Map.of("count", 1)).get(0).path("code").asText();
         ok(post("/api/courses/redeem-code"), s, Map.of("code", ownCode));
-        long sub = ok(get("/api/bundles/" + pack + "/subscribers"), admin, null).get(0).path("id").asLong();
+        long sub = ok(get("/api/bundles/" + pack + "/subscribers"), admin, null).path("items").get(0).path("id").asLong();
         ok(delete("/api/bundles/subscriptions/" + sub), admin, null);
         assertThat(open(s, course)).isEqualTo(200);
         assertThat(open(s, own)).isEqualTo(200);

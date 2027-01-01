@@ -107,7 +107,7 @@ class PackageSubscriptionAndAdminTest {
         assertThat(courseTitles(student)).hasSize(6);
 
         // Cancelling the package closes what it opened — never the course bought on its own.
-        var subs = call(get("/api/bundles/" + bundleId + "/subscribers"), admin, null, 200);
+        var subs = call(get("/api/bundles/" + bundleId + "/subscribers"), admin, null, 200).path("items");
         long subId = 0; long studentUserId = 0;
         for (var s : subs) if (s.path("login").asText().equals("physics.first@example.com")) { subId = s.path("id").asLong(); studentUserId = s.path("userId").asLong(); }
         call(delete("/api/bundles/subscriptions/" + subId), admin, null, 200);

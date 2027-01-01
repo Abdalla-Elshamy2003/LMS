@@ -106,4 +106,69 @@ class TeacherBundleWorkflowTest {
         String audit = mvc.perform(get("/api/dashboard/audit").header("Authorization", "Bearer " + admin)).andReturn().getResponse().getContentAsString();
         assertThat(audit).contains("BUNDLE_CHANGED", "BUNDLE_DELETED");
     }
+
+    /** What head office works with every day: codes and subscribers, searched and paged, and never for a package that opens nothing. */
+    @Test void codesAndSubscribersAreSearchedPagedAndNeverSoldForAnEmptyPackage() throws Exception {
+        String admin = login("admin@manarah.io", "manarah123");
+        long teacher = call(post("/api/academies"), admin, Map.of("name", "مستر الأحياء", "slug", "sell-bio", "username", "sell.bio", "password", "TestPass123!"), 200).path("id").asLong();
+        String student = call(post("/api/public/register"), null, Map.of("fullName", "نور بدر", "email", "nour_badr@example.com",
+                "password", "TestPass123!", "phone", "01033333333", "tenantSlug", "sell-bio"), 200).path("accessToken").asText();
+
+        // No teacher page behind it yet: no codes, and nobody is subscribed to nothing.
+        var priced = new HashMap<>(bundle("sell-pack", true, List.of(member(null, "الأحياء", "", "")))); priced.put("price", 400);
+        long id = call(post("/api/bundles"), admin, priced, 200).path("id").asLong();
+        String codes = "/api/bundles/" + id + "/codes", subscribers = "/api/bundles/" + id + "/subscribers";
+        call(post(codes), admin, Map.of("count", 1), 400);
+        call(post(subscribers), admin, Map.of("login", "nour_badr@example.com"), 400);
+
+        // Linked, but without a price: still not for sale.
+        var linked = new HashMap<>(bundle("sell-pack", true, List.of(member(teacher, "الأحياء", "", ""))));
+        var view = call(put("/api/bundles/" + id), admin, linked, 200);
+        assertThat(view.path("members").get(0).path("open").asBoolean()).isTrue();
+        assertThat(view.path("members").get(0).path("teacherName").asText()).isEqualTo("مستر الأحياء");
+        call(post(codes), admin, Map.of("count", 1), 400);
+        linked.put("price", 400);
+        call(put("/api/bundles/" + id), admin, linked, 200);
+
+        var made = call(post(codes), admin, Map.of("count", 30), 200);
+        call(delete("/api/bundles/codes/" + made.get(0).path("id").asLong()), admin, null, 200);
+        call(post("/api/courses/redeem-code"), student, Map.of("code", made.get(1).path("code").asText()), 200);
+        var page = call(get(codes).param("status", "UNUSED").param("size", "20").param("page", "1"), admin, null, 200);
+        assertThat(page.path("total").asInt()).isEqualTo(28);
+        assertThat(page.path("items")).hasSize(8);
+        assertThat(page.path("counts").path("UNUSED").asInt()).isEqualTo(28);
+        assertThat(page.path("counts").path("REVOKED").asInt()).isEqualTo(1);
+        var used = call(get(codes).param("q", "نور"), admin, null, 200);
+        assertThat(used.path("items")).hasSize(1);
+        assertThat(used.path("items").get(0).path("usedBy").asText()).isEqualTo("نور بدر");
+        // What is typed is text, not a pattern.
+        assertThat(call(get(codes).param("q", "%"), admin, null, 200).path("total").asInt()).isZero();
+
+        // The student shows with the code that let them in, and can't be subscribed twice.
+        var row = call(get(subscribers).param("q", "nour_badr"), admin, null, 200).path("items").get(0);
+        assertThat(row.path("code").asText()).isEqualTo(made.get(1).path("code").asText());
+        var found = call(get("/api/bundles/" + id + "/students").param("q", "نور"), admin, null, 200);
+        assertThat(found).hasSize(1);
+        assertThat(found.get(0).path("subscribed").asBoolean()).isTrue();
+        long userId = found.get(0).path("userId").asLong();
+        call(post(subscribers), admin, Map.of("userId", userId), 409);
+        call(delete("/api/bundles/subscriptions/" + row.path("id").asLong()), admin, null, 200);
+        assertThat(call(get(subscribers).param("status", "CANCELLED"), admin, null, 200).path("total").asInt()).isEqualTo(1);
+        call(post(subscribers), admin, Map.of("userId", userId), 200);
+        call(post(subscribers), admin, Map.of("userId", 999_999), 404);
+
+        // The teacher's page goes away: a code is refused before it is spent, and works again once the page is back.
+        String late = made.get(2).path("code").asText();
+        String other = call(post("/api/public/register"), null, Map.of("fullName", "طالب تاني", "email", "late.code@example.com",
+                "password", "TestPass123!", "phone", "01033333334", "tenantSlug", "sell-bio"), 200).path("accessToken").asText();
+        call(put("/api/admin/teachers/" + teacher + "/published"), admin, Map.of("published", false), 200);
+        call(post("/api/courses/redeem-code"), other, Map.of("code", late), 400);
+        call(put("/api/admin/teachers/" + teacher + "/published"), admin, Map.of("published", true), 200);
+        call(post("/api/courses/redeem-code"), other, Map.of("code", late), 200);
+
+        // None of it is a teacher's to see.
+        String asTeacher = login("sell.bio", "TestPass123!");
+        call(get(codes), asTeacher, null, 403);
+        call(get("/api/bundles/" + id + "/students").param("q", "نور"), asTeacher, null, 403);
+    }
 }
