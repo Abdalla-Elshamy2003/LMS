@@ -483,7 +483,7 @@ public class DataSeeder implements CommandLineRunner {
         for (int i = 0; i < Math.min(4, created.size()); i++) {
             Student s = students.findByTenantIdAndId(t, created.get(i).getId()).orElseThrow();
             rulesEngine.onStudentAbsent(t, s.getId(), "الرياضيات");
-            if (s.getAvgScore() < 60) rulesEngine.onLowScore(t, s.getId(), "امتحان منتصف الفصل", s.getAvgScore());
+            if (s.getAvgScore() != null && s.getAvgScore() < 60) rulesEngine.onLowScore(t, s.getId(), "امتحان منتصف الفصل", s.getAvgScore());
         }
     }
 

@@ -47,7 +47,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
               AND (:status IS NULL OR s.status = :status)
               AND (:academicStatus IS NULL OR s.academicStatus = :academicStatus)
               AND (CAST(:q AS string) IS NULL OR LOWER(s.fullName) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
-                   OR s.code LIKE CONCAT('%', CAST(:q AS string), '%')
+                   OR LOWER(s.code) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
                    OR s.phone LIKE CONCAT('%', CAST(:q AS string), '%'))
             """)
     Page<Student> search(@Param("tenantId") Long tenantId,
@@ -57,8 +57,36 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
                          @Param("q") String q,
                          Pageable pageable);
 
-    @Query("SELECT COALESCE(AVG(s.overallPercent), 0) FROM Student s WHERE s.tenantId = :tenantId")
-    double averageOverall(@Param("tenantId") Long tenantId);
+    @Query("""
+            SELECT s.id FROM Student s
+            WHERE s.tenantId = :tenantId AND s.status <> 'ARCHIVED'
+              AND (CAST(:q AS string) IS NULL OR LOWER(s.fullName) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+                   OR LOWER(s.code) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))
+                   OR s.phone LIKE CONCAT('%', CAST(:q AS string), '%'))
+            ORDER BY s.fullName, s.id
+            """)
+    List<Long> searchIds(@Param("tenantId") Long tenantId, @Param("q") String q);
+
+    List<Student> findTop6ByTenantIdAndOverallPercentIsNotNullOrderByOverallPercentDesc(Long tenantId);
+
+    long countByTenantIdAndOverallPercentIsNotNull(Long tenantId);
+
+    long countByTenantIdAndOverallPercentGreaterThan(Long tenantId, Double overallPercent);
+
+    /** The weakest first; one with no overall figure (judged by attendance alone, say) comes last. */
+    @Query("""
+            SELECT s FROM Student s WHERE s.tenantId = :tenantId AND s.status = 'ACTIVE' AND s.academicStatus IN ('AT_RISK', 'NEEDS_ATTENTION')
+            ORDER BY s.overallPercent ASC NULLS LAST, s.id
+            """)
+    List<Student> needingHelp(@Param("tenantId") Long tenantId, Pageable pageable);
+
+    /** Over the students who have figures; null when nobody does. */
+    @Query("SELECT AVG(s.overallPercent) FROM Student s WHERE s.tenantId = :tenantId")
+    Double averageOverall(@Param("tenantId") Long tenantId);
+
+    List<Student> findTop200ByMetricsAtIsNullOrderById();
+
+    List<Student> findByTenantIdAndIdIn(Long tenantId, java.util.Collection<Long> ids);
 
     /** One person's student rows inside the given teacher spaces (a student joined to several teachers has one per space). */
     List<Student> findByTenantIdInAndUserIdIn(java.util.Collection<Long> tenantIds, java.util.Collection<Long> userIds);

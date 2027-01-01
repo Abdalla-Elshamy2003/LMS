@@ -6,7 +6,6 @@ import com.manarah.common.exception.ApiExceptions.NotFoundException;
 import com.manarah.common.tenant.TenantContext;
 import com.manarah.course.repo.CourseRepository;
 import com.manarah.student.repo.StudentRepository;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +23,7 @@ public class CertificateService {
     private final CertificateRepository certificates;
     private final StudentRepository students;
     private final CourseRepository courses;
+    private final com.manarah.student.InstitutionNameResolver institutions;
     @org.springframework.beans.factory.annotation.Autowired
     private com.manarah.enrollment.repo.EnrollmentRepository enrollments;
 
@@ -38,17 +38,19 @@ public class CertificateService {
                 .map(c -> new CourseOption(c.getId(), c.getTitle())).toList();
     }
 
-    public CertificateService(CertificateRepository certificates, StudentRepository students, CourseRepository courses) {
+    public CertificateService(CertificateRepository certificates, StudentRepository students, CourseRepository courses,
+                              com.manarah.student.InstitutionNameResolver institutions) {
+        this.institutions = institutions;
         this.certificates = certificates;
         this.students = students;
         this.courses = courses;
     }
 
     public record CertificateView(Long id, Long studentId, String studentName, Long courseId, String courseTitle,
-                                  String grade, String serial, String verifyCode, Instant issuedAt) {
+                                  String grade, String serial, String verifyCode, Instant issuedAt, String issuer) {
     }
 
-    public record VerifyResult(boolean valid, String studentName, String courseTitle, String grade, Instant issuedAt, String serial) {
+    public record VerifyResult(boolean valid, String studentName, String courseTitle, String grade, Instant issuedAt, String serial, String issuer) {
     }
 
     @Transactional
@@ -67,12 +69,12 @@ public class CertificateService {
         cert.setTenantId(tenantId);
         cert.setStudentId(studentId);
         cert.setCourseId(courseId);
-        cert.setGrade(grade);
+        cert.setGrade(grade == null || grade.isBlank() ? null : grade.trim());
         // Placeholder for the initial insert; the real serial is derived from the DB-assigned id
         // right after, which is race-free by construction — see the comment below.
         cert.setSerial("PENDING-" + java.util.UUID.randomUUID());
         cert.setVerifyCode(generateVerifyCode());
-        saveWithRetryOnVerifyCodeCollision(cert);
+        certificates.save(cert);
 
         // Now that the row has a real auto-increment id, derive the serial from it instead of
         // count()+1: two concurrent issuances can never be assigned the same id, so this needs
@@ -81,7 +83,7 @@ public class CertificateService {
         certificates.save(cert);
 
         return new CertificateView(cert.getId(), studentId, student.getFullName(), courseId, courseTitle,
-                grade, cert.getSerial(), cert.getVerifyCode(), cert.getIssuedAt());
+                grade, cert.getSerial(), cert.getVerifyCode(), cert.getIssuedAt(), issuer(tenantId));
     }
 
     public List<CertificateView> forStudent(Long studentId) {
@@ -97,36 +99,29 @@ public class CertificateService {
                     String name = students.findById(c.getStudentId()).map(s -> s.getFullName()).orElse("—");
                     String title = c.getCourseId() == null ? null
                             : courses.findById(c.getCourseId()).map(cc -> cc.getTitle()).orElse(null);
-                    return new VerifyResult(true, name, title, c.getGrade(), c.getIssuedAt(), c.getSerial());
+                    return new VerifyResult(true, name, title, c.getGrade(), c.getIssuedAt(), c.getSerial(), issuer(c.getTenantId()));
                 })
-                .orElse(new VerifyResult(false, null, null, null, null, null));
+                .orElse(new VerifyResult(false, null, null, null, null, null, null));
     }
 
     private CertificateView toView(Certificate c) {
         String name = students.findById(c.getStudentId()).map(s -> s.getFullName()).orElse("—");
         String title = c.getCourseId() == null ? null : courses.findById(c.getCourseId()).map(cc -> cc.getTitle()).orElse(null);
         return new CertificateView(c.getId(), c.getStudentId(), name, c.getCourseId(), title,
-                c.getGrade(), c.getSerial(), c.getVerifyCode(), c.getIssuedAt());
+                c.getGrade(), c.getSerial(), c.getVerifyCode(), c.getIssuedAt(), issuer(c.getTenantId()));
     }
 
-    /** verify_code is random over a large alphabet (32^10 space) so a collision is astronomically
-     *  unlikely, but the DB now enforces uniqueness (V3 migration) — retry a couple of times with
-     *  a fresh code rather than surfacing a raw constraint-violation 500 in that rare case. */
-    private void saveWithRetryOnVerifyCodeCollision(Certificate cert) {
-        for (int attempt = 0; attempt < 3; attempt++) {
-            try {
-                certificates.save(cert);
-                return;
-            } catch (DataIntegrityViolationException e) {
-                cert.setVerifyCode(generateVerifyCode());
-            }
-        }
-        certificates.save(cert);
-    }
+    /** Whose name stands on the certificate: the teacher's academy, or the school. */
+    private String issuer(Long tenantId) { return institutions.nameOf(tenantId).orElse(null); }
 
+    /** Random over 32^10 codes and unique in the database. Asked before inserting: a failed insert would end the transaction. */
     private String generateVerifyCode() {
-        StringBuilder sb = new StringBuilder(10);
-        for (int i = 0; i < 10; i++) sb.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
-        return sb.toString();
+        String code;
+        do {
+            StringBuilder sb = new StringBuilder(10);
+            for (int i = 0; i < 10; i++) sb.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
+            code = sb.toString();
+        } while (certificates.findByVerifyCode(code).isPresent());
+        return code;
     }
 }

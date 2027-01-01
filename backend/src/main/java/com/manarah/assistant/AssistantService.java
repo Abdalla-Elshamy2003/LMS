@@ -1,5 +1,7 @@
 package com.manarah.assistant;
 
+import com.manarah.attendance.domain.AttendanceRecord;
+import com.manarah.attendance.domain.ClassSession;
 import com.manarah.academy.TeacherScope;
 import com.manarah.attendance.repo.AttendanceRecordRepository;
 import com.manarah.attendance.repo.ClassSessionRepository;
@@ -229,11 +231,10 @@ public class AssistantService {
         long followUpCount = notes.findByTenantIdAndStatusOrderByCreatedAtDesc(tenantId, "OPEN").stream()
                 .filter(n -> n.getFollowUpOn() != null && !n.getFollowUpOn().isAfter(today)).count();
 
-        List<Map<String, Object>> absent = absentToday(tenantId, today, names);
+        List<AttendanceRecord> absentees = absentToday(tenantId, today);
+        List<Map<String, Object>> absent = absentRows(tenantId, absentees.stream().limit(12).toList(), names);
 
-        List<Map<String, Object>> atRisk = students.findByTenantId(tenantId).stream()
-                .filter(s -> "ACTIVE".equals(s.getStatus()) && Set.of("AT_RISK", "NEEDS_ATTENTION").contains(s.getAcademicStatus()))
-                .sorted(Comparator.comparingDouble(Student::getOverallPercent)).limit(6)
+        List<Map<String, Object>> atRisk = students.needingHelp(tenantId, org.springframework.data.domain.PageRequest.of(0, 6)).stream()
                 .map(s -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", s.getId()); m.put("name", s.getFullName()); m.put("code", s.getCode());
@@ -245,7 +246,7 @@ public class AssistantService {
         Map<String, Object> counts = new LinkedHashMap<>();
         counts.put("homeworkToGrade", homework); counts.put("examsToReview", exams); counts.put("openSupport", support);
         counts.put("openTasks", open.size()); counts.put("overdueTasks", overdue);
-        counts.put("followUpsDue", followUpCount); counts.put("absentToday", absent.size());
+        counts.put("followUpsDue", followUpCount); counts.put("absentToday", absentees.size());
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("counts", counts); out.put("tasks", topTasks); out.put("followUps", followUps);
@@ -253,21 +254,23 @@ public class AssistantService {
         return out;
     }
 
-    private List<Map<String, Object>> absentToday(Long tenantId, LocalDate today, Names names) {
+    private List<AttendanceRecord> absentToday(Long tenantId, LocalDate today) {
         Instant from = today.atStartOfDay(ZONE).toInstant(), to = today.plusDays(1).atStartOfDay(ZONE).toInstant();
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (var session : sessions.findByTenantIdOrderByScheduledStartDesc(tenantId)) {
-            var start = session.getScheduledStart();
-            if (start == null || start.isBefore(from) || !start.isBefore(to)) continue;
-            for (var rec : attendance.findByTenantIdAndSessionId(tenantId, session.getId())) {
-                if (!"ABSENT".equals(rec.getStatus())) continue;
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("studentId", rec.getStudentId()); m.put("studentName", names.student(rec.getStudentId()));
-                m.put("session", session.getTitle()); m.put("at", start);
-                rows.add(m);
-            }
-        }
-        return rows.size() > 12 ? rows.subList(0, 12) : rows;
+        List<Long> held = sessions.findByTenantIdAndScheduledStartBetweenOrderByScheduledStart(tenantId, from, to).stream()
+                .filter(s -> s.getScheduledStart().isBefore(to)).map(ClassSession::getId).toList();
+        return held.isEmpty() ? List.of() : attendance.findByTenantIdAndSessionIdInAndStatus(tenantId, held, "ABSENT");
+    }
+
+    private List<Map<String, Object>> absentRows(Long tenantId, List<AttendanceRecord> records, Names names) {
+        Map<Long, ClassSession> byId = new HashMap<>();
+        sessions.findAllById(records.stream().map(AttendanceRecord::getSessionId).distinct().toList()).forEach(s -> byId.put(s.getId(), s));
+        return records.stream().map(rec -> {
+            ClassSession session = byId.get(rec.getSessionId());
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("studentId", rec.getStudentId()); m.put("studentName", names.student(rec.getStudentId()));
+            m.put("session", session.getTitle()); m.put("at", session.getScheduledStart());
+            return m;
+        }).toList();
     }
 
     // ---- helpers -------------------------------------------------------------------------------------------

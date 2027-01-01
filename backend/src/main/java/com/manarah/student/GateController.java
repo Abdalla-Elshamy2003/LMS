@@ -69,9 +69,19 @@ public class GateController {
     }
 
     @GetMapping("/log")
-    public List<GateService.LogRow> day(@AuthenticationPrincipal UserPrincipal actor,
-                                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return service.day(actor, date);
+    public GateService.DayView day(@AuthenticationPrincipal UserPrincipal actor,
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                   @RequestParam(required = false) String q,
+                                   @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return service.day(actor, date, q, page, size);
+    }
+
+    public record PassesBody(List<Long> studentIds) {}
+
+    /** The passes of up to 200 students, to print their cards. */
+    @PostMapping("/students/passes")
+    public List<GateService.PassView> passes(@AuthenticationPrincipal UserPrincipal actor, @RequestBody PassesBody body) {
+        return service.passes(actor, body.studentIds());
     }
 
     @GetMapping("/students/{studentId}/log")

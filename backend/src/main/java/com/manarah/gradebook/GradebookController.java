@@ -8,7 +8,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/gradebook")
@@ -24,7 +23,7 @@ public class GradebookController {
     }
 
     @GetMapping("/student/{studentId}")
-    public Map<String, Object> forStudent(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long studentId) {
+    public GradebookService.Gradebook forStudent(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long studentId) {
         accessPolicy.assertCanView(actor, studentId);
         return service.forStudent(studentId);
     }
@@ -35,12 +34,12 @@ public class GradebookController {
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER','TEACHER','ASSISTANT')")
     public GradeItem record(@AuthenticationPrincipal UserPrincipal actor,
                             @RequestBody GradebookService.ManualGrade body) {
-        return service.record(actor.getTenantId(), body);
+        return service.record(actor, body);
     }
 
     @DeleteMapping("/grades/{id}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','BRANCH_ADMIN','ACADEMIC_MANAGER','TEACHER','ASSISTANT')")
     public void remove(@AuthenticationPrincipal UserPrincipal actor, @PathVariable Long id) {
-        service.remove(actor.getTenantId(), id);
+        service.remove(actor, id);
     }
 }

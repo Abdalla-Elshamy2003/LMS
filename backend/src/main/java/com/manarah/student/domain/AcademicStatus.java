@@ -6,7 +6,9 @@ public enum AcademicStatus {
     GOOD("جيد"),
     AVERAGE("متوسط"),
     NEEDS_ATTENTION("يحتاج متابعة"),
-    AT_RISK("معرّض للخطر");
+    AT_RISK("معرّض للخطر"),
+    /** Nothing recorded yet: a new student is not a failing one. */
+    NO_DATA("لسه مفيش بيانات");
 
     private final String arabic;
 
@@ -19,7 +21,8 @@ public enum AcademicStatus {
     }
 
     /** Map an overall percentage to a standing. */
-    public static AcademicStatus fromOverall(double overallPercent) {
+    public static AcademicStatus fromOverall(Double overallPercent) {
+        if (overallPercent == null) return NO_DATA;
         if (overallPercent >= 85) return EXCELLENT;
         if (overallPercent >= 70) return GOOD;
         if (overallPercent >= 55) return AVERAGE;

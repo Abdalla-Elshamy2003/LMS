@@ -9,4 +9,5 @@ import java.util.List;
 public interface CalendarEventRepository extends JpaRepository<CalendarEvent, Long> {
     List<CalendarEvent> findByTenantIdOrderByStartAt(Long tenantId);
     List<CalendarEvent> findByTenantIdAndStartAtBetweenOrderByStartAt(Long tenantId, Instant from, Instant to);
+    java.util.Optional<CalendarEvent> findByTenantIdAndId(Long tenantId, Long id);
 }

@@ -46,9 +46,13 @@ public class AnalyticsController {
     @GetMapping("/teacher")
     public Map<String, Object> teacher(@AuthenticationPrincipal UserPrincipal me,
                                        @RequestParam(required = false) Long teacherId) {
+        if (!me.isStaff()) throw new com.manarah.common.exception.ApiExceptions.ForbiddenException("اللوحة دي للمدرسين والإدارة");
         // An assistant sees the dashboard of the teacher they work for, not an empty one of their own.
         Long acting = teacherScope.teacherIdFor(me);
-        return analytics.teacherDashboard(teacherId != null ? teacherId : acting != null ? acting : me.getId());
+        Long own = acting != null ? acting : me.getId();
+        if (teacherId != null && !me.isAdmin() && !teacherId.equals(own))
+            throw new com.manarah.common.exception.ApiExceptions.ForbiddenException("تقدر تشوف لوحتك إنت بس");
+        return analytics.teacherDashboard(teacherId != null ? teacherId : own);
     }
 
     @GetMapping("/student/{studentId}")

@@ -1,7 +1,9 @@
 package com.manarah.gradebook;
 
+import com.manarah.security.UserPrincipal;
 import com.manarah.common.events.DomainEvents;
 import com.manarah.common.exception.ApiExceptions.BadRequestException;
+import com.manarah.common.exception.ApiExceptions.ForbiddenException;
 import com.manarah.common.exception.ApiExceptions.NotFoundException;
 import com.manarah.common.tenant.TenantContext;
 import com.manarah.gradebook.domain.GradeItem;
@@ -11,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Map;
 
 @Service
 public class GradebookService {
@@ -25,10 +26,21 @@ public class GradebookService {
     // Both read grade rows through the repository, never through this service, so there is no cycle.
     private final com.manarah.student.StudentMetricsService metrics;
     private final com.manarah.risk.RiskService risk;
+    private final com.manarah.student.repo.StudentRepository students;
+    private final com.manarah.enrollment.repo.EnrollmentRepository enrollments;
+    private final com.manarah.course.LearningService learning;
+    private final com.manarah.academy.TeacherScope teacherScope;
+    private final com.manarah.academy.TeacherAcademyRepository academies;
+    private final com.manarah.audit.AuditService audit;
 
     public GradebookService(GradeItemRepository grades, ApplicationEventPublisher events,
                             com.manarah.student.StudentMetricsService metrics,
-                            com.manarah.risk.RiskService risk) {
+                            com.manarah.risk.RiskService risk, com.manarah.student.repo.StudentRepository students,
+                            com.manarah.enrollment.repo.EnrollmentRepository enrollments, com.manarah.course.LearningService learning,
+                            com.manarah.academy.TeacherScope teacherScope, com.manarah.academy.TeacherAcademyRepository academies,
+                            com.manarah.audit.AuditService audit) {
+        this.students = students; this.enrollments = enrollments; this.learning = learning;
+        this.teacherScope = teacherScope; this.academies = academies; this.audit = audit;
         this.grades = grades;
         this.events = events;
         this.metrics = metrics;
@@ -53,13 +65,22 @@ public class GradebookService {
      * overwrite the previous one.
      */
     @Transactional
-    public GradeItem record(Long tenantId, ManualGrade cmd) {
+    public GradeItem record(UserPrincipal actor, ManualGrade cmd) {
+        Long tenantId = actor.getTenantId();
         if (cmd.studentId() == null) throw new BadRequestException("اختر الطالب");
+        students.findByTenantIdAndId(tenantId, cmd.studentId()).orElseThrow(() -> NotFoundException.of("الطالب", cmd.studentId()));
+        if (cmd.courseId() != null) {
+            learning.access(actor, cmd.courseId(), true);
+            if (!enrollments.existsByTenantIdAndStudentIdAndCourseId(tenantId, cmd.studentId(), cmd.courseId()))
+                throw new BadRequestException("الطالب مش مشترك في الكورس ده");
+        }
         if (cmd.title() == null || cmd.title().isBlank()) throw new BadRequestException("اكتب اسم التقييم");
+        if (cmd.title().trim().length() > 150) throw new BadRequestException("اسم التقييم طويل، خليه 150 حرف بالكتير");
+        if (cmd.score() == null) throw new BadRequestException("اكتب الدرجة");
         double max = cmd.maxScore() == null ? 0 : cmd.maxScore();
-        double score = cmd.score() == null ? 0 : cmd.score();
-        if (max <= 0) throw new BadRequestException("الدرجة النهائية يجب أن تكون أكبر من صفر");
-        if (score < 0 || score > max) throw new BadRequestException("الدرجة يجب أن تكون بين صفر و" + fmt(max));
+        double score = cmd.score();
+        if (!(max > 0) || Double.isInfinite(max)) throw new BadRequestException("الدرجة النهائية يجب أن تكون أكبر من صفر");
+        if (!(score >= 0 && score <= max)) throw new BadRequestException("الدرجة يجب أن تكون بين صفر و" + fmt(max));
 
         // Saved first with no sourceId so the database assigns an id we can key the event on.
         GradeItem item = new GradeItem();
@@ -71,12 +92,14 @@ public class GradebookService {
         item.setScore(score);
         item.setMaxScore(max);
         item.setSourceType(MANUAL);
+        item.setCreatedBy(actor.getId());
         item = grades.save(item);
         item.setSourceId(item.getId());
         grades.save(item);
 
         events.publishEvent(new DomainEvents.ScoreRecorded(tenantId, cmd.studentId(), cmd.courseId(),
                 item.getTitle(), item.getCategory(), score, max, MANUAL, item.getId()));
+        audit.record(actor, "ADD_GRADE", "GradeItem", item.getId(), null, describe(item));
         return item;
     }
 
@@ -90,16 +113,32 @@ public class GradebookService {
      * on them — counting a grade that no longer exists.
      */
     @Transactional
-    public void remove(Long tenantId, Long id) {
+    public void remove(UserPrincipal actor, Long id) {
+        Long tenantId = actor.getTenantId();
         GradeItem item = grades.findByTenantIdAndId(tenantId, id)
                 .orElseThrow(() -> NotFoundException.of("الدرجة", id));
         if (!MANUAL.equals(item.getSourceType()))
             throw new BadRequestException("هذه الدرجة ناتجة عن امتحان أو واجب — عدّلها من مكانها الأصلي");
+        // A course's marks belong to whoever teaches it; one tied to no course goes with its author.
+        if (item.getCourseId() != null) learning.access(actor, item.getCourseId(), true);
+        else if (!actor.isAdmin() && !actor.getId().equals(item.getCreatedBy()) && !ownSpace(actor))
+            throw new ForbiddenException("الدرجة دي سجّلها حد تاني. اطلب منه أو من الإدارة يمسحها");
         Long studentId = item.getStudentId();
+        audit.record(actor, "DELETE_GRADE", "GradeItem", id, describe(item), null);
         grades.delete(item);
         grades.flush();
         metrics.recompute(tenantId, studentId);
         risk.assess(tenantId, studentId);
+    }
+
+    /** One academy, one teacher: everything in it is theirs (and their assistant's). */
+    private boolean ownSpace(UserPrincipal actor) {
+        Long teacherId = academies.findByTenantId(actor.getTenantId()).map(a -> a.getTeacherId()).orElse(null);
+        return teacherId != null && teacherId.equals(teacherScope.teacherIdFor(actor));
+    }
+
+    private static String describe(GradeItem g) {
+        return "student " + g.getStudentId() + ": " + g.getTitle() + " " + fmt(g.getScore()) + "/" + fmt(g.getMaxScore());
     }
 
     private static String fmt(double v) {
@@ -123,10 +162,12 @@ public class GradebookService {
         grades.save(item);
     }
 
-    public Map<String, Object> forStudent(Long studentId) {
+    /** {@code overallPercent} is null while nothing was graded. */
+    public record Gradebook(List<GradeItem> items, Double overallPercent) {}
+
+    public Gradebook forStudent(Long studentId) {
         Long tenantId = TenantContext.require();
-        List<GradeItem> items = grades.findByTenantIdAndStudentId(tenantId, studentId);
-        double overall = grades.averagePercent(tenantId, studentId);
-        return Map.of("items", items, "overallPercent", Math.round(overall * 10) / 10.0);
+        Double overall = grades.averages(tenantId, List.of(studentId)).stream().findFirst().map(a -> a.getAverage()).orElse(null);
+        return new Gradebook(grades.findByTenantIdAndStudentId(tenantId, studentId), overall == null ? null : Math.round(overall * 10) / 10.0);
     }
 }
