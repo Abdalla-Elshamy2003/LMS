@@ -1,6 +1,7 @@
 package com.manarah.enrollment;
 
 import com.manarah.common.events.DomainEvents;
+import com.manarah.common.exception.ApiExceptions.BadRequestException;
 import com.manarah.common.exception.ApiExceptions.ConflictException;
 import com.manarah.common.exception.ApiExceptions.ForbiddenException;
 import com.manarah.common.exception.ApiExceptions.NotFoundException;
@@ -64,7 +65,9 @@ public class EnrollmentService {
         academyAccess.rejectManagedAcademySelfService(tenantId);
         Course course = courses.findByTenantIdAndId(tenantId, courseId)
                 .orElseThrow(() -> NotFoundException.of("الكورس", courseId));
-        if (course.getPrice() != null && course.getPrice().compareTo(BigDecimal.ZERO) > 0) {
+        // A hidden or draft course isn't on offer to anyone, free or not.
+        if (!"ACTIVE".equals(course.getStatus())) throw NotFoundException.of("الكورس", courseId);
+        if (!CourseRequests.isFree(course)) {
             throw new ForbiddenException("هذا الكورس مدفوع — أكمل عملية الدفع أولاً للالتحاق به");
         }
         return enrollInternal(studentId, courseId, null);
@@ -84,6 +87,8 @@ public class EnrollmentService {
         if (enrollments.existsByTenantIdAndStudentIdAndCourseId(tenantId, studentId, courseId)) {
             throw new ConflictException("الطالب مسجل بالفعل في هذا الكورس");
         }
+        if (groupId != null && groups.findById(groupId).filter(g -> tenantId.equals(g.getTenantId()) && courseId.equals(g.getCourseId())).isEmpty())
+            throw new BadRequestException("المجموعة دي مش تبع الكورس ده");
         Enrollment e = new Enrollment();
         e.setTenantId(tenantId);
         e.setStudentId(studentId);

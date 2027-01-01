@@ -279,7 +279,9 @@ public class AcademyService {
         var u = new User(); u.setTenantId(a.getTenantId()); u.setBranchId(teacher.getBranchId()); u.setRole(Role.STUDENT);
         u.setFullName(required(req.fullName(), 120)); u.setEmail(UUID.randomUUID() + "@accounts.local"); credentials(u, req.username(), req.password()); users.save(u);
         var s = new Student(); s.setTenantId(a.getTenantId()); s.setBranchId(teacher.getBranchId()); s.setFullName(u.getFullName());
-        s.setUserId(u.getId()); s.setCode("STD-" + UUID.randomUUID()); students.save(s);
+        s.setUserId(u.getId()); s.setCode("PENDING-" + UUID.randomUUID()); students.save(s);
+        // The short code is made from the row's own number (unique by itself), as at registration.
+        s.setCode(String.format("STD-%05d", s.getId())); students.save(s);
         replaceAccess(a, s.getId(), ids);
         audit.record(actor, "ACADEMY_STUDENT_CREATED", "Student", s.getId(), null, "academy=" + id);
         return Map.of("id", s.getId(), "username", u.getUsername());

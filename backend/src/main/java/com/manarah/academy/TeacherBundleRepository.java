@@ -7,5 +7,5 @@ public interface TeacherBundleRepository extends JpaRepository<TeacherBundle, Lo
     Optional<TeacherBundle> findBySlug(String slug);
     boolean existsBySlug(String slug);
     List<TeacherBundle> findByPublishedTrueOrderBySortOrderAscIdAsc();
-    List<TeacherBundle> findAllByOrderBySortOrderAscIdAsc();
+    List<TeacherBundle> findByArchivedAtIsNullOrderBySortOrderAscIdAsc();
 }

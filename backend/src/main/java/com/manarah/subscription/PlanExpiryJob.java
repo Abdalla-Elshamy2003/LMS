@@ -2,10 +2,10 @@ package com.manarah.subscription;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
@@ -23,24 +23,13 @@ public class PlanExpiryJob {
 
     public PlanExpiryJob(PlanAccess access, JdbcTemplate jdbc) { this.access = access; this.jdbc = jdbc; }
 
+    /** The lock belongs to the transaction, so it is released with it whatever happens, on whichever connection. */
+    @Transactional
     @Scheduled(fixedDelayString = "${manarah.subscriptions.expiry-interval-ms:600000}", initialDelay = 60000)
     public void run() {
-        boolean locked;
-        try {
-            locked = Boolean.TRUE.equals(jdbc.queryForObject("SELECT pg_try_advisory_lock(?)", Boolean.class, LOCK_KEY));
-        } catch (DataAccessException e) {
-            locked = true;
-        }
-        if (!locked) return;
-        try {
-            Instant now = Instant.now();
-            int ended = access.expire(now), reminded = access.remind(now);
-            if (ended + reminded > 0) log.info("plan_expiry ended={} reminded={}", ended, reminded);
-        } catch (RuntimeException e) {
-            log.warn("plan_expiry outcome=error cause={}", e.toString());
-        } finally {
-            try { jdbc.queryForObject("SELECT pg_advisory_unlock(?)", Boolean.class, LOCK_KEY); }
-            catch (DataAccessException ignored) {}
-        }
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT pg_try_advisory_xact_lock(?)", Boolean.class, LOCK_KEY))) return;
+        Instant now = Instant.now();
+        int ended = access.expire(now), reminded = access.remind(now);
+        if (ended + reminded > 0) log.info("plan_expiry ended={} reminded={}", ended, reminded);
     }
 }

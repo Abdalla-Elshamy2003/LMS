@@ -168,17 +168,30 @@ public class PlanService {
         // dashboards read this list for every teacher, and an error here only filled their logs with 400s.
         if (academies.findByTenantId(actor.getTenantId()).isEmpty()) return List.of();
         Long tenantId = manage(actor);
-        return subs.findByTenantIdAndStatus(tenantId, PENDING).stream()
+        List<PlanSubscription> waiting = subs.findByTenantIdAndStatus(tenantId, PENDING);
+        if (waiting.isEmpty()) return List.of();
+        Map<Long, SubscriptionPlan> planOf = plans.findByTenantId(tenantId).stream().collect(Collectors.toMap(SubscriptionPlan::getId, p -> p));
+        Set<Long> studentIds = waiting.stream().map(PlanSubscription::getStudentId).collect(Collectors.toSet());
+        Map<Long, Student> studentOf = students.findAllById(studentIds).stream().collect(Collectors.toMap(Student::getId, x -> x));
+        Map<Long, String> emailOf = emails(studentOf.values());
+        // A student with an earlier period of the same plan is renewing it.
+        Set<String> subscribedBefore = subs.findByStudentIdInOrderByIdDesc(studentIds).stream().filter(PlanSubscription::started)
+                .map(x -> x.getPlanId() + "/" + x.getStudentId()).collect(Collectors.toSet());
+        Map<Long, com.manarah.billing.PaymentSubmission> paidFor = payments
+                .findByPlanSubscriptionIdInOrderByIdDesc(waiting.stream().map(PlanSubscription::getId).toList()).stream()
+                .collect(Collectors.toMap(com.manarah.billing.PaymentSubmission::getPlanSubscriptionId, x -> x, (newest, older) -> newest));
+        return waiting.stream()
                 .sorted(Comparator.comparing(PlanSubscription::getRequestedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(s -> {
-                    SubscriptionPlan p = plans.findById(s.getPlanId()).orElseThrow();
-                    Student st = students.findById(s.getStudentId()).orElse(null);
-                    boolean renewal = subs.findByPlanIdAndStudentIdOrderByIdDesc(p.getId(), s.getStudentId()).stream()
-                            .anyMatch(x -> !PENDING.equals(x.getStatus()));
-                    var paid = payments.findFirstByPlanSubscriptionIdOrderByIdDesc(s.getId()).orElse(null);
-                    return new RequestRow(s.getId(), p.getId(), PlanAccess.label(p), p.finalPrice(), p.getMonths(), s.getStudentId(),
-                            st == null ? "طالب" : st.getFullName(), email(st), st == null ? "" : Objects.toString(st.getPhone(), ""),
-                            st == null ? "" : Objects.toString(st.getGrade(), ""), s.getRequestedAt(), renewal,
+                    SubscriptionPlan p = planOf.get(s.getPlanId());
+                    Student st = studentOf.get(s.getStudentId());
+                    var paid = paidFor.get(s.getId());
+                    // What was asked for, which is what starts — not what the plan costs today.
+                    return new RequestRow(s.getId(), p.getId(), PlanAccess.label(p), s.getPrice() != null ? s.getPrice() : p.finalPrice(),
+                            s.getMonths() > 0 ? s.getMonths() : p.getMonths(), s.getStudentId(),
+                            st == null ? "طالب" : st.getFullName(), emailOf.getOrDefault(s.getStudentId(), ""),
+                            st == null ? "" : Objects.toString(st.getPhone(), ""), st == null ? "" : Objects.toString(st.getGrade(), ""),
+                            s.getRequestedAt(), subscribedBefore.contains(p.getId() + "/" + s.getStudentId()),
                             paid == null ? null : paid.getStatus(), paid == null ? null : paid.getMethodCode());
                 }).toList();
     }
@@ -188,17 +201,19 @@ public class PlanService {
         SubscriptionPlan p = plan(actor, planId);
         Instant now = Instant.now();
         Map<Long, List<PlanSubscription>> byStudent = subs.findByPlanIdOrderByIdDesc(p.getId()).stream()
-                .filter(s -> !PENDING.equals(s.getStatus()))
+                .filter(PlanSubscription::started)
                 .collect(Collectors.groupingBy(PlanSubscription::getStudentId, LinkedHashMap::new, Collectors.toList()));
+        Map<Long, Student> studentOf = students.findAllById(byStudent.keySet()).stream().collect(Collectors.toMap(Student::getId, x -> x));
+        Map<Long, String> emailOf = emails(studentOf.values());
         List<SubscriberRow> out = new ArrayList<>();
         byStudent.forEach((studentId, list) -> {
-            Student st = students.findById(studentId).orElse(null);
+            Student st = studentOf.get(studentId);
             var running = list.stream().filter(s -> PlanAccess.runs(s, now)).toList();
             PlanSubscription shown = running.isEmpty() ? list.get(0)
                     : running.stream().min(Comparator.comparing(PlanSubscription::getStartsAt)).orElseThrow();
             Instant ends = running.isEmpty() ? shown.getEndsAt()
                     : running.stream().map(PlanSubscription::getEndsAt).max(Comparator.naturalOrder()).orElseThrow();
-            out.add(new SubscriberRow(shown.getId(), studentId, st == null ? "طالب" : st.getFullName(), email(st),
+            out.add(new SubscriberRow(shown.getId(), studentId, st == null ? "طالب" : st.getFullName(), emailOf.getOrDefault(studentId, ""),
                     st == null ? "" : Objects.toString(st.getPhone(), ""), running.isEmpty() ? shown.getStatus() : ACTIVE,
                     shown.getStartsAt(), ends, running.isEmpty() ? 0 : daysLeft(ends, now)));
         });
@@ -208,24 +223,29 @@ public class PlanService {
 
     @Transactional
     public void activate(UserPrincipal actor, Long subscriptionId) {
-        PlanSubscription s = subscription(actor, subscriptionId);
+        PlanSubscription s = lockedSubscription(actor, subscriptionId);
         if (!PENDING.equals(s.getStatus())) throw new ConflictException("الطلب ده اتعامل معاه قبل كده");
         SubscriptionPlan p = plans.findById(s.getPlanId()).orElseThrow();
+        // Paid at the desk: the invoice the student left unpaid must not be payable on top of it.
+        access.cancelOpenInvoices(s, "المدرس فعّل الاشتراك");
         access.start(s, p, actor.getId(), null);
         audit.record(actor, "SUBSCRIPTION_ACTIVATED", "PlanSubscription", s.getId(), PENDING, ACTIVE + " until " + s.getEndsAt());
     }
 
     @Transactional
-    public void reject(UserPrincipal actor, Long subscriptionId) {
-        PlanSubscription s = subscription(actor, subscriptionId);
+    public void reject(UserPrincipal actor, Long subscriptionId, String reason) {
+        String why = reason == null ? "" : reason.trim();
+        if (why.isEmpty()) throw new BadRequestException("اكتب سبب الرفض عشان الطالب يعرف");
+        if (why.length() > 300) throw new BadRequestException("السبب طويل: ٣٠٠ حرف بحد أقصى");
+        PlanSubscription s = lockedSubscription(actor, subscriptionId);
         if (!PENDING.equals(s.getStatus())) throw new ConflictException("الطلب ده اتعامل معاه قبل كده");
-        subs.delete(s);
-        audit.record(actor, "SUBSCRIPTION_REQUEST_REJECTED", "PlanSubscription", s.getId(), PENDING, null);
+        access.reject(s, why);
+        audit.record(actor, "SUBSCRIPTION_REQUEST_REJECTED", "PlanSubscription", s.getId(), PENDING, REJECTED + ": " + why);
     }
 
     @Transactional
     public void cancel(UserPrincipal actor, Long subscriptionId) {
-        PlanSubscription s = subscription(actor, subscriptionId);
+        PlanSubscription s = lockedSubscription(actor, subscriptionId);
         if (!ACTIVE.equals(s.getStatus())) throw new ConflictException("الاشتراك ده مش شغال");
         // Stopping a student stops every period they have of this plan, renewals paid ahead included.
         for (PlanSubscription x : subs.findByPlanIdAndStudentIdOrderByIdDesc(s.getPlanId(), s.getStudentId()))
@@ -233,36 +253,68 @@ public class PlanService {
         audit.record(actor, "SUBSCRIPTION_CANCELLED", "PlanSubscription", s.getId(), ACTIVE, CANCELLED);
     }
 
-    /** The teacher took the money at the desk: a new period for this student, after the running one if any. */
+    /**
+     * The teacher took the money at the desk: a new period for this student, after the running one if any — for the plan's
+     * own length, or another length it is sold for. Never for what an old request happened to ask.
+     */
     @Transactional
-    public void renew(UserPrincipal actor, Long planId, Long studentId) {
+    public void renew(UserPrincipal actor, Long planId, Long studentId, Integer months) {
         SubscriptionPlan p = plan(actor, planId);
         students.findByTenantIdAndId(p.getTenantId(), studentId).orElseThrow(() -> NotFoundException.of("الطالب", studentId));
-        PlanSubscription s = access.grant(p, studentId, actor.getId(), "TEACHER", null);
+        PlanSubscription s = access.grant(p, studentId, actor.getId(), "TEACHER", null, length(p, months), price(p, months));
         audit.record(actor, "SUBSCRIPTION_RENEWED", "PlanSubscription", s.getId(), null, ACTIVE + " until " + s.getEndsAt());
     }
 
     // ---- Codes -----------------------------------------------------------------------------------------------------
 
-    public record CodeRow(Long id, String code, String status, Instant createdAt, String usedBy, Instant usedAt) {}
+    /** {@code months}: the length the code starts — its own, or the plan's for a code made before codes kept theirs. */
+    public record CodeRow(Long id, String code, String status, Instant createdAt, String usedBy, Instant usedAt, int months, BigDecimal price) {}
 
     @Transactional
-    public List<CodeRow> generate(UserPrincipal actor, Long planId, int count) {
+    public List<CodeRow> generate(UserPrincipal actor, Long planId, int count, Integer months) {
         SubscriptionPlan p = plan(actor, planId);
         if (count < 1 || count > 50) throw new BadRequestException("من كود واحد لحد ٥٠ كود في المرة");
+        int length = length(p, months);
+        BigDecimal price = price(p, months);
         List<CodeRow> out = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             PlanAccessCode c = new PlanAccessCode();
             c.setTenantId(p.getTenantId()); c.setPlanId(p.getId()); c.setCode(freshCode()); c.setCreatedBy(actor.getId());
+            c.setMonths(length); c.setPrice(price);
             codes.save(c);
-            out.add(codeRow(c));
+            out.add(codeRow(c, p, null));
         }
-        audit.record(actor, "SUBSCRIPTION_CODES_CREATED", "SubscriptionPlan", p.getId(), null, "count=" + count);
+        audit.record(actor, "SUBSCRIPTION_CODES_CREATED", "SubscriptionPlan", p.getId(), null, "count=" + count + " months=" + length);
         return out;
     }
 
     public List<CodeRow> codes(UserPrincipal actor, Long planId) {
-        return codes.findByPlanIdOrderByIdDesc(plan(actor, planId).getId()).stream().map(this::codeRow).toList();
+        SubscriptionPlan p = plan(actor, planId);
+        List<PlanAccessCode> all = codes.findByPlanIdOrderByIdDesc(p.getId());
+        Map<Long, String> names = students.findAllById(all.stream().map(PlanAccessCode::getUsedByStudentId).filter(Objects::nonNull).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(Student::getId, Student::getFullName));
+        return all.stream().map(c -> codeRow(c, p, names.get(c.getUsedByStudentId()))).toList();
+    }
+
+    /** Cancels a code nobody used (sent to the wrong person, leaked). A used one stays used. */
+    @Transactional
+    public void revoke(UserPrincipal actor, Long codeId) {
+        Long tenantId = manage(actor);
+        PlanAccessCode c = codes.findById(codeId).filter(x -> x.getTenantId().equals(tenantId)).orElseThrow(() -> NotFoundException.of("الكود", codeId));
+        if (codes.revoke(c.getId()) == 0) throw new ConflictException("الكود ده اتستخدم أو اتلغى قبل كده");
+        audit.record(actor, "SUBSCRIPTION_CODE_REVOKED", "PlanAccessCode", c.getId(), "UNUSED", "REVOKED");
+    }
+
+    private static int length(SubscriptionPlan p, Integer months) {
+        return months == null ? p.getMonths() : option(p, months).months();
+    }
+
+    private static BigDecimal price(SubscriptionPlan p, Integer months) {
+        return months == null ? p.finalPrice() : option(p, months).price();
+    }
+
+    private static SubscriptionPlan.Option option(SubscriptionPlan p, Integer months) {
+        return p.option(months).orElseThrow(() -> new BadRequestException("المدة دي مش من المدد اللي محدّدها للاشتراك"));
     }
 
     public static boolean isPlanCode(String raw) {
@@ -279,12 +331,13 @@ public class PlanService {
 
     public SubscriptionPlan planOf(PlanAccessCode c) { return plans.findById(c.getPlanId()).orElseThrow(); }
 
-    /** Uses the code for this student: one period of its plan starts. */
+    /** Uses the code for this student, once: one period of its plan starts, for the length the code was sold for. */
     @Transactional
     public PlanSubscription use(PlanAccessCode c, Long studentId) {
-        c.setStatus("USED"); c.setUsedByStudentId(studentId); c.setUsedAt(Instant.now());
-        codes.save(c);
-        return access.grant(planOf(c), studentId, null, "CODE", c.getId());
+        if (codes.claim(c.getId(), studentId, Instant.now()) == 0) throw new ConflictException("هذا الكود مُستخدم بالفعل");
+        SubscriptionPlan p = planOf(c);
+        return access.grant(p, studentId, null, "CODE", c.getId(), c.getMonths() != null ? c.getMonths() : p.getMonths(),
+                c.getMonths() != null ? c.getPrice() : p.finalPrice());
     }
 
     /** A signed-in student's code; a code from another teacher joins them to that teacher. Returns the seat to switch to, if any. */
@@ -302,9 +355,10 @@ public class PlanService {
         return seat.getUserId();
     }
 
-    private CodeRow codeRow(PlanAccessCode c) {
-        String usedBy = c.getUsedByStudentId() == null ? null : students.findById(c.getUsedByStudentId()).map(Student::getFullName).orElse(null);
-        return new CodeRow(c.getId(), c.getCode(), c.getStatus(), c.getCreatedAt(), usedBy, c.getUsedAt());
+    private CodeRow codeRow(PlanAccessCode c, SubscriptionPlan p, String usedBy) {
+        boolean own = c.getMonths() != null;
+        return new CodeRow(c.getId(), c.getCode(), c.getStatus(), c.getCreatedAt(), usedBy, c.getUsedAt(),
+                own ? c.getMonths() : p.getMonths(), own ? c.getPrice() : p.finalPrice());
     }
 
     private String freshCode() {
@@ -322,9 +376,11 @@ public class PlanService {
     // ---- The student's own subscriptions -----------------------------------------------------------------------
 
     public record Period(Long id, String status, Instant startsAt, Instant endsAt, int months, BigDecimal price) {}
+    /** {@code rejection}: why the latest request was turned down, until they ask again. */
     public record MySubscription(Long planId, String teacher, String teacherPhoto, String slug, String year, String subject,
                                  String status, Instant startsAt, Instant endsAt, long daysLeft, int months,
-                                 BigDecimal price, boolean renewalPending, Long seatUserId, boolean current, List<Period> periods) {}
+                                 BigDecimal price, boolean renewalPending, Long seatUserId, boolean current, List<Period> periods,
+                                 String rejection) {}
 
     /** Every plan the student has asked for, with any teacher, newest first: when it started, when it ends, how long is left. */
     public List<MySubscription> mine(UserPrincipal actor) {
@@ -339,7 +395,8 @@ public class PlanService {
             if (p == null) return;
             Student seat = seats.get(list.get(0).getStudentId());
             TeacherAcademy a = academies.findByTenantId(p.getTenantId()).orElse(null);
-            out.add(summary(p, list, now, a, seat, seat != null && seat.getTenantId().equals(actor.getTenantId())));
+            MySubscription m = summary(p, list, now, a, seat, seat != null && seat.getTenantId().equals(actor.getTenantId()));
+            if (!"NONE".equals(m.status()) || m.rejection() != null) out.add(m);
         });
         return out;
     }
@@ -348,7 +405,9 @@ public class PlanService {
     public MySubscription summary(SubscriptionPlan p, List<PlanSubscription> list, Instant now, TeacherAcademy a, Student seat, boolean current) {
         var running = list.stream().filter(s -> PlanAccess.runs(s, now)).toList();
         boolean waiting = list.stream().anyMatch(s -> PENDING.equals(s.getStatus()));
-        var done = list.stream().filter(s -> !PENDING.equals(s.getStatus())).toList();
+        var done = list.stream().filter(PlanSubscription::started).toList();
+        // Newest first: a rejection is news only while nothing came after it.
+        String rejection = !list.isEmpty() && REJECTED.equals(list.get(0).getStatus()) ? list.get(0).getNote() : null;
         String status; Instant starts = null, ends = null;
         if (!running.isEmpty()) {
             status = ACTIVE;
@@ -365,7 +424,7 @@ public class PlanService {
         return new MySubscription(p.getId(), a == null ? "" : a.getName(), a == null ? "" : Objects.toString(a.getPhotoUrl(), ""),
                 a == null ? "" : a.getSlug(), p.getYearLabel(), p.getSubject(), status, starts, ends,
                 ACTIVE.equals(status) ? daysLeft(ends, now) : 0, p.getMonths(), p.finalPrice(), waiting && !PENDING.equals(status),
-                seat == null ? null : seat.getUserId(), current, periods);
+                seat == null ? null : seat.getUserId(), current, periods, rejection);
     }
 
     /** Subscribe to (or renew) a plan of a teacher the student has. */
@@ -400,14 +459,24 @@ public class PlanService {
         return subs.findById(id).filter(s -> s.getTenantId().equals(tenantId)).orElseThrow(() -> NotFoundException.of("الاشتراك", id));
     }
 
+    /** The same, held for this transaction: nobody else pays for, starts or stops it meanwhile. */
+    private PlanSubscription lockedSubscription(UserPrincipal actor, Long id) {
+        PlanSubscription s = subscription(actor, id);
+        access.lock(s);
+        return s;
+    }
+
     private Student me(UserPrincipal actor) {
         return students.findByTenantIdAndUserId(actor.getTenantId(), actor.getId())
                 .orElseThrow(() -> new ForbiddenException("لا يوجد ملف طالب مرتبط بالحساب"));
     }
 
-    private String email(Student st) {
-        if (st == null || st.getUserId() == null) return "";
-        return users.findById(st.getUserId()).map(u -> Objects.toString(linked.owner(u).getEmail(), "")).orElse("");
+    /** The address each student signs in with (their own account's, not the seat's), in two queries for the whole list. */
+    private Map<Long, String> emails(Collection<Student> list) {
+        Map<Long, String> byUser = linked.ownerEmails(list.stream().map(Student::getUserId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<Long, String> out = new HashMap<>();
+        list.forEach(st -> out.put(st.getId(), st.getUserId() == null ? "" : byUser.getOrDefault(st.getUserId(), "")));
+        return out;
     }
 
     static long daysLeft(Instant ends, Instant now) {

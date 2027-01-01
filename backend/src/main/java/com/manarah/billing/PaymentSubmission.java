@@ -21,8 +21,8 @@ public class PaymentSubmission {
     private String reference = "";
     private String sender = "";
     private String receiptType;
-    /** Legacy Base64 or an object-storage reference; only head office and the sender may read it. */
-    @Basic(fetch = FetchType.LAZY) @Column(columnDefinition = "TEXT") private String receiptData;
+    // The photo itself (receipt_data) is deliberately not mapped: loading a payment must never load megabytes of image.
+    // PaymentSubmissionRepository#receiptData and #saveReceipt read and write it.
     private String status = SUBMITTED;
     private String note = "";
     private Long reviewedBy;

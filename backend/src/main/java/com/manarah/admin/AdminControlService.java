@@ -70,8 +70,9 @@ public class AdminControlService {
         kpis.put("publishedTeachers", managed.stream().filter(TeacherAcademy::isPublished).count());
         kpis.put("students", people);
         kpis.put("courses", all.stream().filter(c -> "ACTIVE".equals(c.getStatus())).count());
-        kpis.put("packages", bundles.count());
-        kpis.put("packageSubscribers", subscriptions.countByStatus("ACTIVE"));
+        List<Long> packages = packages(actor).stream().map(com.manarah.academy.TeacherBundle::getId).toList();
+        kpis.put("packages", packages.size());
+        kpis.put("packageSubscribers", packages.isEmpty() ? 0 : subscriptions.countByBundleIdInAndStatus(packages, "ACTIVE"));
         List<Map<String, Object>> perTeacher = managed.stream().map(a -> Map.<String, Object>of(
                 "name", a.getName(), "subject", Objects.toString(a.getSubject(), ""),
                 "students", students.countByTenantIdAndStatusNot(a.getTenantId(), "ARCHIVED"),
@@ -85,11 +86,17 @@ public class AdminControlService {
         return Map.of("kpis", kpis, "perTeacher", perTeacher, "recentStudents", recent);
     }
 
+    /** This office's packages (one nobody has claimed yet counts too, as on the packages page), without deleted ones. */
+    private List<com.manarah.academy.TeacherBundle> packages(UserPrincipal actor) {
+        return bundles.findByArchivedAtIsNullOrderBySortOrderAscIdAsc().stream()
+                .filter(b -> b.getManagerTenantId() == null || b.getManagerTenantId().equals(actor.getTenantId())).toList();
+    }
+
     // ---- Teachers ---------------------------------------------------------------------------------------------
 
     public List<TeacherRow> teachers(UserPrincipal actor) {
         Map<Long, List<String>> packagesOf = new HashMap<>();
-        for (var b : bundles.findAll())
+        for (var b : packages(actor))
             for (var m : bundleMembers.findByBundleIdOrderByPositionAsc(b.getId()))
                 if (m.getAcademyId() != null) packagesOf.computeIfAbsent(m.getAcademyId(), k -> new ArrayList<>()).add(b.getName());
         return managed(actor).stream().map(a -> new TeacherRow(a.getId(), a.getSlug(), a.getName(), Objects.toString(a.getSubject(), ""),

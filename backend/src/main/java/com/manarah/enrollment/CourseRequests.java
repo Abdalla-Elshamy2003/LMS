@@ -73,7 +73,13 @@ public class CourseRequests {
             if ("CLOSED".equals(state)) throw new ForbiddenException("اشتراكك في الكورس ده موقوف عند المدرس. تواصل معاه.");
             if (!"EXPIRED".equals(state)) return state;
         }
-        if (existing == null && isFree(course)) return requestFree(tenantId, studentId, course);
+        if (isFree(course)) {
+            if (existing == null) return requestFree(tenantId, studentId, course);
+            // Their subscription ran out, and the teacher has made the course free since.
+            existing.setStatus("ACTIVE");
+            enrollments.save(existing);
+            return stateOf(existing);
+        }
         // Paid (or its subscription ran out): subscribe to the teacher's plan for the course's year and subject.
         String grade = students.findByTenantIdAndId(tenantId, studentId).map(s -> s.getGrade()).orElse(null);
         var plan = plans.planFor(course, grade);

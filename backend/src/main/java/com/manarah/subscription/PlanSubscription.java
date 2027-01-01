@@ -10,7 +10,7 @@ import java.time.Instant;
 /** One period of a student's subscription to a plan — or a request for one that waits for payment. */
 @Entity @Table(name = "plan_subscriptions") @Getter @Setter
 public class PlanSubscription {
-    public static final String PENDING = "PENDING", ACTIVE = "ACTIVE", ENDED = "ENDED", CANCELLED = "CANCELLED";
+    public static final String PENDING = "PENDING", ACTIVE = "ACTIVE", ENDED = "ENDED", CANCELLED = "CANCELLED", REJECTED = "REJECTED";
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     private Long tenantId;
@@ -30,4 +30,9 @@ public class PlanSubscription {
     private Long activatedBy;
     private Instant remindedAt;
     private Instant endedAt;
+    /** Why a request was turned down, shown to the student. */
+    private String note = "";
+
+    /** A period that ran (or runs), as opposed to a request that never started. */
+    public boolean started() { return startsAt != null; }
 }

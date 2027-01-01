@@ -5,6 +5,7 @@ public interface TeacherAcademyRepository extends JpaRepository<TeacherAcademy, 
     Optional<TeacherAcademy> findByTenantId(Long tenantId);
     Optional<TeacherAcademy> findBySlug(String slug);
     Optional<TeacherAcademy> findByDefaultHomeTrue();
+    Optional<TeacherAcademy> findFirstByManagerTenantIdIsNotNullOrderByIdAsc();
     /** Every space this head office ever made, deleted ones included — for money and history, not for listings. */
     List<TeacherAcademy> findByManagerTenantId(Long tenantId);
     List<TeacherAcademy> findByManagerTenantIdAndArchivedAtIsNull(Long tenantId);

@@ -49,6 +49,7 @@ class ObjectMediaUploadTest {
     }
     JsonNode call(MockHttpServletRequestBuilder req,String token,Object body)throws Exception{
         if(token!=null)req.header("Authorization","Bearer "+token);
+        req.header("X-Forwarded-For","10.22."+(int)(Math.random()*250)+"."+(int)(Math.random()*250));
         if(body!=null)req.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         return json.readTree(mvc.perform(req).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
@@ -77,12 +78,13 @@ class ObjectMediaUploadTest {
         assertThat(editor.path("photoUrl").asText()).startsWith("data:image/png;base64,");
         academyRecord.setPublished(true);academies.saveAndFlush(academyRecord);
         call(post("/api/courses"),teacher,Map.of("title","Storage QA course","price",100,"subject","الرياضيات","grade","الصف الثالث الثانوي"));
+        call(put("/api/admin/payment-methods/VODAFONE_CASH"),admin,Map.of("enabled",true,"account","01011110000"));
         long plan=call(put("/api/plans"),teacher,Map.of("year","الصف الثالث الثانوي","subject","الرياضيات","price",100,"months",1)).path("id").asLong();
         String student=register("object.one@example.com","01011113333"),other=register("object.two@example.com","01011114444");
         long invoice=call(post("/api/me/invoices"),student,Map.of("planId",plan,"months",1,"method","VODAFONE_CASH")).path("id").asLong();
         call(multipart("/api/me/invoices/"+invoice+"/receipt").file(new MockMultipartFile("receipt","receipt.png","image/png",PNG)).param("reference","QA-ONLY"),student,null);
         var receipt=submissions.findFirstByInvoiceIdOrderByIdDesc(invoice).orElseThrow();
-        assertThat(receipt.getReceiptData()).startsWith("object:image/png:t").contains("/receipts/");
+        assertThat(submissions.receiptData(receipt.getId())).startsWith("object:image/png:t").contains("/receipts/");
         mvc.perform(get("/api/me/payments/"+receipt.getId()+"/receipt").header("Authorization","Bearer "+student)).andExpect(status().isOk()).andExpect(content().bytes(PNG));
         mvc.perform(get("/api/admin/payments/"+receipt.getId()+"/receipt").header("Authorization","Bearer "+admin)).andExpect(status().isOk()).andExpect(content().bytes(PNG));
         mvc.perform(get("/api/me/payments/"+receipt.getId()+"/receipt").header("Authorization","Bearer "+other)).andExpect(status().isForbidden());

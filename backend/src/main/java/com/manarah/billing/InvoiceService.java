@@ -61,13 +61,17 @@ public class InvoiceService {
     private final com.manarah.audit.AuditService audit;
     private final String appUrl;
     private final com.manarah.media.MediaContent media;
+    private final PaymentInvoiceCodeRepository codes;
+    private final jakarta.persistence.EntityManager em;
 
     public InvoiceService(PaymentInvoiceRepository invoices, PaymentMethodRepository methods, PaymentSubmissionRepository submissions,
                           PlanSubscriptionRepository subs, SubscriptionPlanRepository plans, PlanAccess access,
                           LinkedStudentAccounts linked, StudentRepository students, UserRepository users,
                           TeacherAcademyRepository academies, FawryGateway gateway, PaymentNotices notices,
                           com.manarah.audit.AuditService audit, @Value("${manarah.public-app-url:}") String appUrl,
-                          com.manarah.media.MediaContent media) {
+                          com.manarah.media.MediaContent media, PaymentInvoiceCodeRepository codes, jakarta.persistence.EntityManager em) {
+        this.em = em;
+        this.codes = codes;
         this.invoices = invoices; this.methods = methods; this.submissions = submissions; this.subs = subs; this.plans = plans;
         this.access = access; this.linked = linked; this.students = students; this.users = users; this.academies = academies;
         this.gateway = gateway; this.notices = notices; this.audit = audit;
@@ -141,13 +145,19 @@ public class InvoiceService {
 
     /** The open invoice for a subscription request, made (or replaced) for this length and method. */
     PaymentInvoice open(PlanSubscription sub, SubscriptionPlan plan, Student seat, SubscriptionPlan.Option option, PaymentMethod method) {
+        access.lock(sub);
+        if (!PlanSubscription.PENDING.equals(sub.getStatus())) throw new ConflictException("طلب الاشتراك ده مبقاش مستني دفع — حدّث الصفحة");
         Instant now = Instant.now();
+        BigDecimal base = option.price().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal pct = method.getFeePercent() == null ? BigDecimal.ZERO : method.getFeePercent();
         for (PaymentInvoice existing : invoices.findByPlanSubscriptionIdOrderByIdDesc(sub.getId())) {
             expireIfDue(existing, now);
             if (PaymentInvoice.AWAITING_REVIEW.equals(existing.getStatus()))
                 throw new ConflictException("بعت إيصال للاشتراك ده ومستني المراجعة (" + existing.getNumber() + ") — استنى رد الإدارة");
             if (!PaymentInvoice.UNPAID.equals(existing.getStatus())) continue;
-            if (existing.getMethodCode().equals(method.getCode()) && existing.getMonths() == option.months()) return existing;
+            // The same choice at today's price and fee: the same invoice. A price changed since means a new one.
+            if (existing.getMethodCode().equals(method.getCode()) && existing.getMonths() == option.months()
+                    && existing.getBaseAmount().compareTo(base) == 0 && existing.getFeePercent().compareTo(pct) == 0) return existing;
             existing.setStatus(PaymentInvoice.CANCELLED);
             existing.setUpdatedAt(now);
             invoices.save(existing);
@@ -160,8 +170,6 @@ public class InvoiceService {
         inv.setMonths(option.months());
         inv.setDescription("اشتراك " + PlanAccess.label(plan) + " — " + teacherName(sub.getTenantId()) + " · " + months(option.months()));
         inv.setMethodCode(method.getCode());
-        BigDecimal base = option.price().setScale(2, RoundingMode.HALF_UP);
-        BigDecimal pct = method.getFeePercent() == null ? BigDecimal.ZERO : method.getFeePercent();
         BigDecimal fee = base.multiply(pct).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         inv.setBaseAmount(base);
         inv.setFeePercent(pct);
@@ -194,6 +202,10 @@ public class InvoiceService {
         inv.setStatus(PaymentInvoice.UNPAID);
         inv.setUpdatedAt(Instant.now());
         invoices.save(inv);
+        PaymentInvoiceCode issued = new PaymentInvoiceCode();
+        issued.setInvoiceId(inv.getId()); issued.setGatewayInvoiceId(code.gatewayInvoiceId());
+        issued.setGatewayInvoiceKey(code.gatewayInvoiceKey()); issued.setFawryCode(code.code());
+        codes.save(issued);
     }
 
     // ---- The student's own invoices ------------------------------------------------------------------------------
@@ -203,31 +215,31 @@ public class InvoiceService {
     public List<InvoiceView> mine(UserPrincipal actor) {
         List<Long> seatIds = seatIds(actor);
         if (seatIds.isEmpty()) return List.of();
-        Instant now = Instant.now();
-        return invoices.findByStudentIdInOrderByIdDesc(seatIds).stream().peek(i -> expireIfDue(i, now)).map(this::view).toList();
+        invoices.expireDue(seatIds, Instant.now());
+        return invoices.findByStudentIdInOrderByIdDesc(seatIds).stream().map(this::view).toList();
     }
 
     @Transactional
     public InvoiceView get(UserPrincipal actor, Long id) {
-        PaymentInvoice inv = owned(actor, id);
-        expireIfDue(inv, Instant.now());
-        return view(inv);
+        invoices.expireDue(seatIds(actor), Instant.now());
+        return view(owned(actor, id));
     }
 
     /** "I paid": asks the gateway whether a Fawry invoice is paid, in case its webhook hasn't arrived. */
     @Transactional
     public InvoiceView check(UserPrincipal actor, Long id) {
         PaymentInvoice inv = owned(actor, id);
-        if (FAWRY.equals(inv.getMethodCode()) && inv.open() && inv.getGatewayInvoiceId() != null
-                && gateway.isPaid(inv.getGatewayInvoiceId()).orElse(false))
-            markPaid(inv.getId(), null, "FAWRY_CHECK", inv.getFawryCode());
+        if (FAWRY.equals(inv.getMethodCode()) && !PaymentInvoice.PAID.equals(inv.getStatus()))
+            // Any code issued for it: the student may have paid the one from before they renewed.
+            for (PaymentInvoiceCode code : codes.findByInvoiceIdOrderByIdDesc(inv.getId()))
+                if (gateway.isPaid(code.getGatewayInvoiceId()).orElse(false)) paidByCode(code, "FAWRY_CHECK", code.getFawryCode());
         return view(invoices.findById(id).orElseThrow());
     }
 
     /** A new Fawry code for an invoice whose code ran out. */
     @Transactional
     public InvoiceView renewCode(UserPrincipal actor, Long id) {
-        PaymentInvoice inv = owned(actor, id);
+        PaymentInvoice inv = held(owned(actor, id));
         expireIfDue(inv, Instant.now());
         if (!FAWRY.equals(inv.getMethodCode())) throw new BadRequestException("الفاتورة دي مش بفوري");
         if (!PaymentInvoice.EXPIRED.equals(inv.getStatus())) throw new BadRequestException("كود فوري لسه شغال");
@@ -240,7 +252,7 @@ public class InvoiceService {
     /** Cancels an unpaid invoice (a manual one the student no longer means to pay). */
     @Transactional
     public InvoiceView cancel(UserPrincipal actor, Long id) {
-        PaymentInvoice inv = owned(actor, id);
+        PaymentInvoice inv = held(owned(actor, id));
         if (!PaymentInvoice.UNPAID.equals(inv.getStatus()) && !PaymentInvoice.EXPIRED.equals(inv.getStatus()))
             throw new ConflictException("الفاتورة دي مينفعش تتلغي دلوقتي");
         inv.setStatus(PaymentInvoice.CANCELLED);
@@ -255,7 +267,7 @@ public class InvoiceService {
      */
     @Transactional
     public InvoiceView sendReceipt(UserPrincipal actor, Long id, String reference, String sender, MultipartFile receipt) {
-        PaymentInvoice inv = owned(actor, id);
+        PaymentInvoice inv = held(owned(actor, id));
         if (FAWRY.equals(inv.getMethodCode())) throw new BadRequestException("فوري بيتأكد لوحده — مش محتاج إيصال");
         if (!inv.open()) throw new ConflictException("الفاتورة دي مش مستنية دفع");
         String ref = BillingService.trim(reference, 80, "رقم العملية"), from = BillingService.trim(sender, 80, "الرقم اللي حوّلت منه");
@@ -266,11 +278,9 @@ public class InvoiceService {
         p.setTenantId(inv.getTenantId()); p.setStudentId(inv.getStudentId()); p.setPlanSubscriptionId(inv.getPlanSubscriptionId());
         p.setInvoiceId(inv.getId()); p.setMethodCode(inv.getMethodCode()); p.setAmount(inv.getTotal());
         p.setReference(ref); p.setSender(from); p.setStatus(PaymentSubmission.SUBMITTED); p.setNote(""); p.setCreatedAt(Instant.now());
-        if (hasFile) {
-            p.setReceiptType(BillingService.imageType(receipt));
-            p.setReceiptData(media.storeImage(inv.getTenantId(), "receipts", receipt, p.getReceiptType(), false));
-        }
+        if (hasFile) p.setReceiptType(BillingService.imageType(receipt));
         submissions.save(p);
+        if (hasFile) submissions.saveReceipt(p.getId(), media.storeImage(inv.getTenantId(), "receipts", receipt, p.getReceiptType(), false));
         inv.setStatus(PaymentInvoice.AWAITING_REVIEW);
         inv.setNote("");
         inv.setUpdatedAt(Instant.now());
@@ -285,13 +295,13 @@ public class InvoiceService {
     // ---- Settling ------------------------------------------------------------------------------------------------
 
     /**
-     * The one way an invoice gets paid — head office approving a receipt, or the gateway. Locks the invoice, so a
+     * The one way an invoice gets paid — head office approving a receipt, or the gateway. Holds the request, so a
      * repeated webhook can't pay it twice; starts the subscription for the chosen length if it's still waiting; and
      * records a Fawry payment as an approved payment so it counts in head office's totals. Returns false if already paid.
      */
     @Transactional
     public boolean markPaid(Long invoiceId, Long by, String source, String reference) {
-        PaymentInvoice inv = invoices.lockById(invoiceId).orElseThrow(() -> NotFoundException.of("الفاتورة", invoiceId));
+        PaymentInvoice inv = held(invoices.findById(invoiceId).orElseThrow(() -> NotFoundException.of("الفاتورة", invoiceId)));
         if (PaymentInvoice.PAID.equals(inv.getStatus())) return false;
         Instant now = Instant.now();
         inv.setStatus(PaymentInvoice.PAID);
@@ -305,6 +315,8 @@ public class InvoiceService {
             sub.setMonths(inv.getMonths());
             sub.setPrice(inv.getBaseAmount());
             access.start(sub, plan, by, "PAYMENT");
+            // Another invoice opened for the same request (the student changed method): there is nothing left to pay.
+            access.cancelOpenInvoices(sub, "اتدفعت بفاتورة " + inv.getNumber());
         } else {
             // Money arrived for a request that no longer waits (opened by the teacher, or paid twice): head office decides.
             notices.headOffice(inv.getTenantId(), "دفع لطلب اتقفل قبل كده",
@@ -334,20 +346,32 @@ public class InvoiceService {
         return true;
     }
 
-    /** An invoice by the number the student sends with their screenshot (on WhatsApp, say); "dr-abc" and "ABC" work too. */
-    @Transactional
-    /** The transfer fee added on top of the teacher's price — the platform's, not the teacher's. */
-    public BigDecimal feeOf(Long invoiceId) {
-        if (invoiceId == null) return BigDecimal.ZERO;
-        return invoices.findById(invoiceId).map(PaymentInvoice::getFeeAmount).filter(java.util.Objects::nonNull).orElse(BigDecimal.ZERO);
+    /** A Fawry code was paid. The first one pays the invoice; money for a second code of a paid invoice goes to head office to sort out. */
+    private boolean paidByCode(PaymentInvoiceCode code, String source, String reference) {
+        PaymentInvoice inv = held(invoices.findById(code.getInvoiceId()).orElseThrow());
+        em.refresh(code);
+        if (code.getPaidAt() != null) return false;
+        code.setPaidAt(Instant.now());
+        codes.save(code);
+        if (markPaid(inv.getId(), null, source, reference)) return true;
+        notices.headOffice(inv.getTenantId(), "فاتورة اتدفعت مرتين",
+                "فاتورة " + inv.getNumber() + " كانت مدفوعة، واتدفعت تاني بكود فوري " + code.getFawryCode() + " (" + inv.getTotal().toPlainString()
+                        + " ج.م). رجّع المبلغ للطالب أو اتفق معاه.");
+        return false;
     }
 
-    public InvoiceView byNumber(String number) {
+    /**
+     * An invoice of one of {@code tenants}, by the number the student sends with their screenshot (on WhatsApp, say);
+     * "dr-abc" and "ABC" work too.
+     */
+    @Transactional
+    public InvoiceView byNumber(String number, Collection<Long> tenants) {
         String n = Objects.toString(number, "").trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
         if (!n.startsWith("DR-")) n = "DR-" + n;
-        PaymentInvoice inv = invoices.findByNumber(n).orElseThrow(() -> new NotFoundException("مفيش فاتورة بالرقم ده"));
-        expireIfDue(inv, Instant.now());
-        return view(inv);
+        PaymentInvoice found = invoices.findByNumber(n).filter(i -> tenants.contains(i.getTenantId()))
+                .orElseThrow(() -> new NotFoundException("مفيش فاتورة بالرقم ده"));
+        invoices.expireDue(List.of(found.getStudentId()), Instant.now());
+        return view(invoices.findById(found.getId()).orElseThrow());
     }
 
     /**
@@ -355,8 +379,9 @@ public class InvoiceService {
      * Fawry invoices are left to the gateway, so a code can't be paid once here and again at the kiosk.
      */
     @Transactional
-    public InvoiceView confirm(Long invoiceId, Long by, String reference) {
-        PaymentInvoice inv = invoices.findById(invoiceId).orElseThrow(() -> NotFoundException.of("الفاتورة", invoiceId));
+    public InvoiceView confirm(Long invoiceId, Long by, String reference, Collection<Long> tenants) {
+        PaymentInvoice inv = held(invoices.findById(invoiceId).filter(i -> tenants.contains(i.getTenantId()))
+                .orElseThrow(() -> NotFoundException.of("الفاتورة", invoiceId)));
         if (FAWRY.equals(inv.getMethodCode())) throw new BadRequestException("فاتورة فوري بتتأكد لوحدها من بوابة الدفع");
         if (PaymentInvoice.PAID.equals(inv.getStatus())) throw new ConflictException("الفاتورة دي اتدفعت قبل كده");
         if (!inv.open()) throw new ConflictException("الفاتورة دي اتلغت — الطالب يعمل فاتورة جديدة");
@@ -377,11 +402,14 @@ public class InvoiceService {
 
     // ---- The gateway's webhook -----------------------------------------------------------------------------------
 
-    public enum WebhookResult { PAID, ALREADY_PAID, CLOSED, IGNORED, BAD_SIGNATURE, UNKNOWN_INVOICE }
+    /** {@code UNCONFIRMED}: signed, but the gateway itself doesn't have it as paid (yet) — it should send it again. */
+    public enum WebhookResult { PAID, ALREADY_PAID, CLOSED, IGNORED, UNCONFIRMED, BAD_SIGNATURE, UNKNOWN_INVOICE }
 
     /**
      * A Fawaterak webhook. "Paid" names the invoice by its id and key (both secret per invoice) and is signed over them;
-     * "cancelled"/"expired" is signed over its referenceId. Nothing changes unless the signature checks out.
+     * "cancelled"/"expired" is signed over its referenceId. Nothing changes unless the signature checks out. The signature
+     * doesn't cover the status, so "paid" is also checked with the gateway: it must not say otherwise, and a message with
+     * no status at all counts only when the gateway confirms it.
      */
     @Transactional
     public WebhookResult webhook(Map<String, String> f) {
@@ -389,19 +417,23 @@ public class InvoiceService {
         String hash = f.getOrDefault("hashKey", "");
         if (!invoiceId.isBlank() && !invoiceKey.isBlank()) {
             if (!gateway.validPaidSignature(invoiceId, invoiceKey, f.getOrDefault("payment_method", ""), hash)) return WebhookResult.BAD_SIGNATURE;
-            PaymentInvoice inv = invoices.findByGatewayInvoiceId(invoiceId).filter(i -> invoiceKey.equals(i.getGatewayInvoiceKey())).orElse(null);
-            if (inv == null) return WebhookResult.UNKNOWN_INVOICE;
+            PaymentInvoiceCode code = codes.findFirstByGatewayInvoiceIdAndGatewayInvoiceKey(invoiceId, invoiceKey).orElse(null);
+            if (code == null) return WebhookResult.UNKNOWN_INVOICE;
             String status = f.getOrDefault("invoice_status", "").toLowerCase(Locale.ROOT);
             if (!status.isBlank() && !status.equals("paid")) return WebhookResult.IGNORED;  // a failed attempt: the code stays usable
-            return markPaid(inv.getId(), null, "FAWRY_WEBHOOK", f.getOrDefault("referenceNumber", inv.getFawryCode()))
+            if (code.getPaidAt() != null) return WebhookResult.ALREADY_PAID;
+            if (!gateway.isPaid(invoiceId).orElse(!status.isBlank())) return WebhookResult.UNCONFIRMED;
+            return paidByCode(code, "FAWRY_WEBHOOK", f.getOrDefault("referenceNumber", code.getFawryCode()))
                     ? WebhookResult.PAID : WebhookResult.ALREADY_PAID;
         }
         String referenceId = f.getOrDefault("referenceId", "");
         if (!referenceId.isBlank()) {
             if (!gateway.validCancelSignature(referenceId, f.getOrDefault("paymentMethod", ""), hash)) return WebhookResult.BAD_SIGNATURE;
-            PaymentInvoice inv = invoices.findByGatewayInvoiceKey(referenceId).or(() -> invoices.findByGatewayInvoiceId(referenceId)).orElse(null);
-            if (inv == null) return WebhookResult.UNKNOWN_INVOICE;
-            if (PaymentInvoice.UNPAID.equals(inv.getStatus())) {
+            PaymentInvoiceCode code = codes.findFirstByGatewayInvoiceKeyOrGatewayInvoiceId(referenceId, referenceId).orElse(null);
+            if (code == null) return WebhookResult.UNKNOWN_INVOICE;
+            PaymentInvoice inv = held(invoices.findById(code.getInvoiceId()).orElseThrow());
+            // An older code running out says nothing about the one the student has now.
+            if (PaymentInvoice.UNPAID.equals(inv.getStatus()) && code.getGatewayInvoiceId().equals(inv.getGatewayInvoiceId())) {
                 inv.setStatus(PaymentInvoice.EXPIRED);
                 inv.setUpdatedAt(Instant.now());
                 invoices.save(inv);
@@ -412,6 +444,12 @@ public class InvoiceService {
     }
 
     // ---- Helpers -------------------------------------------------------------------------------------------------
+
+    /** The invoice as it is now, with its subscription request held until the transaction ends (see {@link PlanAccess#lock}). */
+    private PaymentInvoice held(PaymentInvoice inv) {
+        access.lock(subs.findById(inv.getPlanSubscriptionId()).orElseThrow());
+        return inv;
+    }
 
     private void expireIfDue(PaymentInvoice inv, Instant now) {
         if (PaymentInvoice.UNPAID.equals(inv.getStatus()) && inv.getExpiresAt() != null && inv.getExpiresAt().isBefore(now)) {
