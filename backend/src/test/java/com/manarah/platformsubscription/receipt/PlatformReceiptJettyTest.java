@@ -28,6 +28,7 @@ import static org.mockito.Mockito.*;
     "manarah.security.jwt.secret="+PlatformReceiptFoundationTest.SECRET,
     "manarah.receipts.trusted-boundary-verified=true", "manarah.receipts.trusted-proxy-cidrs[0]=127.0.0.0/8",
     "server.forward-headers-strategy=none", "manarah.demo.seed-enabled=false"})
+@org.junit.jupiter.api.Tag("isolated-container")
 class PlatformReceiptJettyTest {
     private static final java.nio.file.Path MULTIPART_TEMP = multipartTemp();
     private static java.nio.file.Path multipartTemp() {

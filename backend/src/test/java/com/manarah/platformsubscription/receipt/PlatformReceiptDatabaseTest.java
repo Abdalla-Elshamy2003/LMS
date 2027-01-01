@@ -8,6 +8,7 @@ import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
 
 /** Explicitly disposable public-schema fixture. Never uses application datasource defaults. */
+@org.junit.jupiter.api.Tag("isolated-container")
 class PlatformReceiptDatabaseTest {
     /** Offline fallback for database assertions when Maven's test runner is unavailable.
      * This does not substitute for Spring/Jetty or API-1C regression execution. */
