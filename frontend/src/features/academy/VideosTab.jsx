@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { Field, Section } from '../../components/ui'
 import ImageUpload from '../../components/ImageUpload'
 import { fmtNum } from '../../lib/format'
-import { DataTable, Ltr, PendingButton } from '../_shared'
+import { DataTable, Ltr, PendingButton, useConfirm } from '../_shared'
 import { BLANK_VIDEO } from './academy.config'
 import { bindField } from './controls'
 
@@ -26,18 +26,21 @@ const VIDEO_COLUMNS = [
 /** Free video lessons shown on the teacher's public page. Adding or removing one publishes straight away. */
 export default function VideosTab({ videos, busy, onSaveVideos }) {
   const [video, setVideo] = useState(BLANK_VIDEO)
+  const [ask, dialog] = useConfirm()
   const add = (e) => {
     e.preventDefault()
     onSaveVideos([...videos, video], 'تم نشر الدرس على صفحة المستر', () => setVideo(BLANK_VIDEO))
   }
-  const remove = (index) => onSaveVideos(videos.filter((_, i) => i !== index), 'تم حذف الدرس')
+  const remove = (v) => ask({ title: `تحذف «${v.title}»؟`, text: 'الدرس هيختفي من صفحة المستر على طول.', label: 'احذف الدرس',
+    onConfirm: () => onSaveVideos(videos.filter((_, i) => i !== v.index), 'تم حذف الدرس') })
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[360px_1fr]">
+      {dialog}
       <Section title="درس فيديو جديد" description="الدرس بيظهر على صفحة المستر فوراً بعد الحفظ، جنب الكورسات في نفس السلايدر.">
         <form onSubmit={add} className="space-y-4">
           <Field label="عنوان الدرس" required>{(p) => <input {...p} {...bindField(video, setVideo, 'title')} maxLength={140} className="input" />}</Field>
-          <Field label="الصف / التصنيف">{(p) => <input {...p} {...bindField(video, setVideo, 'category')} maxLength={60} placeholder="الصف الثالث الثانوي" className="input" />}</Field>
+          <Field label="الصف / التصنيف" required>{(p) => <input {...p} {...bindField(video, setVideo, 'category')} maxLength={60} placeholder="الصف الثالث الثانوي" className="input" />}</Field>
           <Field label="رابط الفيديو" required>
             {(p) => <input {...p} {...bindField(video, setVideo, 'url')} type="url" dir="ltr" placeholder="https://youtu.be/..." className="input text-start" />}
           </Field>
@@ -55,7 +58,7 @@ export default function VideosTab({ videos, busy, onSaveVideos }) {
         <DataTable caption="دروس الفيديو" columns={VIDEO_COLUMNS} rows={videos.map((v, i) => ({ ...v, index: i }))} rowKey={(v) => v.index}
           topic="courses" minWidth="min-w-[460px]" actionsLabel={(v) => `خيارات ${v.title}`}
           empty={{ title: 'لسه مفيش دروس فيديو', hint: 'ابدأ بإضافة أول درس من النموذج المجاور.' }}
-          rowActions={(v) => [{ label: 'حذف الدرس', icon: Trash2, danger: true, disabled: busy, onClick: () => remove(v.index) }]} />
+          rowActions={(v) => [{ label: 'حذف الدرس', icon: Trash2, danger: true, disabled: busy, onClick: () => remove(v) }]} />
       </section>
     </div>
   )

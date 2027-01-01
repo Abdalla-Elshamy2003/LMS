@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { useResource } from '../hooks/useResource'
 import { apiErrorMessage } from '../lib/apiError'
 import { Avatar, Card, EmptyState, Resource, Skeleton } from '../components/ui'
+import { FilterChips } from '../features/_shared'
 import PageHero from '../components/shell/PageHero'
 
 const num = (n) => n.toLocaleString('ar-EG')
@@ -52,7 +53,7 @@ export default function MyPackage() {
   const packages = useResource('/me/packages')
   return (
     <Resource resource={packages} skeleton={<PackageSkeleton />}>
-      {(list) => (list?.[0] ? <PackageView pkg={list[0]} /> : (
+      {(list) => (list?.length ? <Packages list={list} /> : (
         <div className="space-y-6">
           <PageHero />
           <div className="card"><EmptyState topic="courses" title="مفيش باقة مفعّلة على حسابك" hint="اشترك في باقة مدرسين وكل فيديوهاتهم هتتجمع هنا في مكان واحد."
@@ -60,6 +61,18 @@ export default function MyPackage() {
         </div>
       ))}
     </Resource>
+  )
+}
+
+/** One package fills the page; with more than one, a row of names switches between them. */
+function Packages({ list }) {
+  const [id, setId] = useState(list[0].id)
+  const pkg = list.find((p) => p.id === id) || list[0]
+  return (
+    <div className="space-y-4">
+      {list.length > 1 && <FilterChips label="باقاتي" value={pkg.id} onChange={setId} options={list.map((p) => ({ value: p.id, label: p.name }))} />}
+      <PackageView key={pkg.id} pkg={pkg} />
+    </div>
   )
 }
 

@@ -1,14 +1,17 @@
 import { Trash2 } from 'lucide-react'
 import { Section, Tag } from '../../components/ui'
 import { MAX_POSTERS } from './academy.config'
+import { useConfirm } from '../_shared'
 import { UploadButton } from './controls'
 
 /** The page's pictures: the teacher's photo, the "about" picture and the promotional posters. Each saves on upload. */
 export default function ContentImages({ form, busy, onUpload, onAddPoster, onSaveGallery }) {
   const gallery = form.gallery || []
+  const [ask, dialog] = useConfirm()
   const makeFirst = (src) => onSaveGallery([src, ...gallery.filter((x) => x !== src)], 'تم تعيين الصورة الرئيسية')
   return (
     <aside className="space-y-4" aria-label="صور الصفحة">
+      {dialog}
       <Section title="صورة المستر">
         <img src={form.photoUrl} alt={`صورة ${form.name}`} width="320" height="320" decoding="async"
           className="aspect-square w-full rounded-2xl border border-ink-200 object-cover" />
@@ -35,7 +38,7 @@ export default function ContentImages({ form, busy, onUpload, onAddPoster, onSav
                     : <span />}
                   <button type="button" disabled={busy} aria-label={`حذف الصورة ${i + 1}`}
                     className="grid h-11 w-11 place-items-center rounded-full text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                    onClick={() => onSaveGallery(gallery.filter((x) => x !== src), 'تم حذف الصورة')}>
+                    onClick={() => ask({ title: 'تحذف الصورة؟', text: 'هتختفي من صفحة المستر على طول.', label: 'احذفها', onConfirm: () => onSaveGallery(gallery.filter((x) => x !== src), 'تم حذف الصورة') })}>
                     <Trash2 size={16} aria-hidden="true" />
                   </button>
                 </div>

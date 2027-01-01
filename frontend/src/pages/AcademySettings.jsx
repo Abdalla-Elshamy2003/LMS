@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { EmptyState, ErrorState, PageLoader } from '../components/ui'
-import { Notice, TabPanel, Tabs } from '../features/_shared'
+import { Notice, TabPanel, Tabs, useConfirm } from '../features/_shared'
 import AssistantAccounts from '../features/assistant/AssistantAccounts'
 import { academyAccess, tabsFor } from '../features/academy/academy.config'
 import { useAcademyWorkspace } from '../features/academy/useAcademyWorkspace'
@@ -23,6 +23,7 @@ export default function AcademySettings() {
   const ws = useAcademyWorkspace(access)
   const [tab, setTab] = useState('content')
   const [creating, setCreating] = useState(false)
+  const [ask, dialog] = useConfirm()
 
   const hero = <PageHero title="صفحة المدرس وحسابات الطلاب"
     description="عدّل النصوص والصور، وأنشئ حسابات الطلاب وحدد الكورسات المسموحة لكل طالب." />
@@ -40,21 +41,29 @@ export default function AcademySettings() {
   }
 
   const { form, busy } = ws
+  const select = (id) => {
+    const go = () => { ws.setSelected(id); setCreating(false) }
+    if (!ws.dirty) go()
+    else ask({ title: 'تسيب التعديلات؟', text: `فيه تعديلات في صفحة ${form.name} لسه ما اتحفظتش.`, label: 'سيبها وافتح التانية', onConfirm: go })
+  }
   const tabs = tabsFor(access)
   const current = tabs.some((t) => t.key === tab) ? tab : 'content'
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       {hero}
+      {dialog}
 
       <AcademyToolbar items={ws.items} selected={ws.selected} form={form} teachers={ws.teachers} admin={admin} busy={busy}
         creating={creating} onToggleCreate={() => setCreating((open) => !open)} onSetOwner={ws.setOwner}
-        onSelect={(id) => { ws.setSelected(id); setCreating(false) }} />
+        onSelect={select} />
 
       <Notice tone="danger">{ws.error || ws.listError}</Notice>
       <Notice tone="success">{ws.message}</Notice>
 
       {creating && <NewAcademyForm busy={busy} onCancel={() => setCreating(false)} onCreate={(body, after) => ws.createAcademy(body, () => { after(); setCreating(false) })} />}
+
+      {ws.dirty && <Notice tone="warning">فيه تعديلات لسه ما اتحفظتش. اضغط حفظ في نفس القسم عشان تظهر للطلاب.</Notice>}
 
       {form && (
         <>
@@ -68,7 +77,7 @@ export default function AcademySettings() {
             )}
             {current === 'videos' && <VideosTab videos={form.videos || []} busy={busy} onSaveVideos={ws.saveVideos} />}
             {current === 'students' && <StudentsTab students={ws.students} courses={ws.courses} busy={busy} onSave={ws.saveStudent} onRemove={ws.removeStudent} />}
-            {current === 'payments' && <PaymentsTab form={form} setForm={ws.setForm} courses={ws.courses} busy={busy} assistant={assistant} onSave={ws.savePage} />}
+            {current === 'payments' && <PaymentsTab form={form} setForm={ws.setForm} courses={ws.courses} busy={busy} assistant={assistant} onSave={ws.savePayments} />}
             {current === 'assistants' && <AssistantAccounts academyId={ws.selected} />}
             {current === 'credentials' && <CredentialsTab busy={busy} onSave={ws.saveCredentials} />}
           </TabPanel>

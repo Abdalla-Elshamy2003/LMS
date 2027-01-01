@@ -4,7 +4,7 @@ import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
 import { Field, Tag } from '../../components/ui'
-import { DataTable, Ltr, Notice, PendingButton } from '../_shared'
+import { DataTable, Ltr, Notice, PendingButton, useConfirm } from '../_shared'
 import { CODE_STATUS } from './bundles.config'
 
 const EMPTY = { title: 'لسه مفيش أكواد', hint: 'اعمل أكواد وابعت كل كود لطالب بعد ما تتأكد من تحويله.' }
@@ -30,6 +30,8 @@ export default function PackageCodes({ bundle, onChange }) {
   const copy = (code) => navigator.clipboard?.writeText(code).then(() => setDone(`اتنسخ الكود ${code}`))
   const unused = (codes.data || []).filter((c) => c.status === 'UNUSED').length
 
+  const [ask, dialog] = useConfirm()
+
   const create = (e) => {
     e.preventDefault()
     run(() => api.post(`/bundles/${bundle.id}/codes`, { count: Number(count) || 1 }), 'اتعملت الأكواد')
@@ -37,6 +39,7 @@ export default function PackageCodes({ bundle, onChange }) {
 
   return (
     <section className="space-y-4">
+      {dialog}
       <div>
         <h2 className="section-title">أكواد الباقة <span className="text-sm font-semibold text-ink-600">· {fmtNum(unused)} متاح</span></h2>
         <p className="mt-1 text-sm leading-relaxed text-ink-600">كل كود بيفتح الباقة كلها لطالب واحد مرة واحدة. ابعته للطالب بعد ما تتأكد من التحويل.</p>
@@ -56,7 +59,7 @@ export default function PackageCodes({ bundle, onChange }) {
         rowActions={(c) => [
           { label: 'نسخ الكود', icon: Copy, onClick: () => copy(c.code) },
           { label: 'إلغاء الكود', icon: XCircle, danger: true, hidden: c.status !== 'UNUSED',
-            onClick: () => run(() => api.delete(`/bundles/codes/${c.id}`), 'اتلغى الكود') },
+            onClick: () => ask({ title: 'تلغي الكود؟', text: `الكود ${c.code} مش هيشتغل مع أي طالب بعد كده.`, label: 'الغي الكود', onConfirm: () => run(() => api.delete(`/bundles/codes/${c.id}`), 'اتلغى الكود') }) },
         ]} />
     </section>
   )

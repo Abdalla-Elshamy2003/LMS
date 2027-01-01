@@ -22,20 +22,22 @@ const COLUMNS = [
   { key: 'courses', header: 'الكورسات', align: 'end', sortable: true, sortValue: (s) => s.courseIds.length, cell: (s) => fmtNum(s.courseIds.length) },
 ]
 
-const confirmRemoval = (s) => window.confirm(
-  `حذف حساب ${s.fullName}؟\n\nالطالب هيتشال من قائمة المستر ومش هيقدر يسجّل دخول تاني، وسجل حضوره ودرجاته هيفضل محفوظ في أرشيف المنصة.`,
-)
-
 /** Student accounts of one teacher space and the courses each may open. */
 export default function StudentsTab({ students, courses, busy, onSave, onRemove }) {
   const [account, setAccount] = useState(BLANK_ACCOUNT)
   const [editing, setEditing] = useState(null)
   const reset = () => { setEditing(null); setAccount(BLANK_ACCOUNT) }
   const edit = (s) => { setEditing(s.id); setAccount({ ...s, password: '' }) }
-  const remove = (s) => { if (confirmRemoval(s)) onRemove(s, () => { if (editing === s.id) reset() }) }
+  const [ask, dialog] = useConfirm()
+  const remove = (s) => ask({
+    title: `تحذف حساب ${s.fullName}؟`, label: 'احذف الحساب',
+    text: 'الطالب هيتشال من قائمة المستر ومش هيقدر يسجّل دخول تاني، وسجل حضوره ودرجاته هيفضل محفوظ في أرشيف المنصة.',
+    onConfirm: () => onRemove(s, () => { if (editing === s.id) reset() }),
+  })
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[360px_1fr]">
+      {dialog}
       <StudentAccountForm account={account} setAccount={setAccount} editing={editing} courses={courses} busy={busy}
         onSubmit={() => onSave(account, editing, reset)} onCancel={reset} />
       <div className="min-w-0 space-y-3">

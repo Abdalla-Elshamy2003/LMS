@@ -4,7 +4,7 @@ import api from '../../lib/api'
 import { fmtNum } from '../../lib/format'
 import { useAction, useResource } from '../../hooks/useResource'
 import { Field, Tag } from '../../components/ui'
-import { DataTable, Ltr, Notice, PendingButton } from '../_shared'
+import { DataTable, Ltr, Notice, PendingButton, useConfirm } from '../_shared'
 
 const EMPTY = { title: 'لسه مفيش مشتركين', hint: 'ادّي الطالب كود، أو فعّل له الباقة بالإيميل أو اسم المستخدم.' }
 const SOURCE_LABEL = { CODE: 'بكود' }
@@ -32,6 +32,7 @@ export default function PackageSubscribers({ bundle, onChange }) {
   const subscribers = useResource(`/bundles/${bundle.id}/subscribers`)
   const [login, setLogin] = useState('')
   const [done, setDone] = useState('')
+  const [ask, dialog] = useConfirm()
   const act = useAction((request) => request(), {
     onSuccess: (_res, _request, message, after) => { subscribers.reload(); onChange?.(); setDone(message); after?.() },
   })
@@ -43,12 +44,15 @@ export default function PackageSubscribers({ bundle, onChange }) {
     run(() => api.post(`/bundles/${bundle.id}/subscribers`, { login }), 'اتفعّلت الباقة للطالب', () => setLogin(''))
   }
   const cancel = (s) => {
-    if (!window.confirm(`إلغاء باقة ${s.fullName}؟ الكورسات اللي فتحتها الباقة هتتقفل.`)) return
-    run(() => api.delete(`/bundles/subscriptions/${s.id}`), 'اتلغى الاشتراك')
+    ask({
+      title: `تلغي باقة ${s.fullName}؟`, text: 'الكورسات اللي فتحتها الباقة هتتقفل، إلا اللي مشترك فيها بطريقة تانية.', label: 'الغي الاشتراك',
+      onConfirm: () => run(() => api.delete(`/bundles/subscriptions/${s.id}`), 'اتلغى الاشتراك'),
+    })
   }
 
   return (
     <section className="space-y-4">
+      {dialog}
       <div>
         <h2 className="section-title">المشتركين في الباقة <span className="text-sm font-semibold text-ink-600">· {fmtNum(active)} نشط</span></h2>
         <p className="mt-1 text-sm leading-relaxed text-ink-600">أو اشترك للطالب مباشرة بالإيميل أو اسم المستخدم اللي بيدخل بيه.</p>
