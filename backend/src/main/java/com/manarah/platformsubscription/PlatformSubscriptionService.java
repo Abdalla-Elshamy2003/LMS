@@ -43,12 +43,12 @@ public class PlatformSubscriptionService {
     @Transactional
     public AdminPlanView createPlan(UserPrincipal actor, String academyScope, CreatePlanRequest request) {
         authorizePlanAdmin(actor, academyScope);
-        if (request == null) throw new BadRequestException("Plan details are required");
+        if (request == null) throw new BadRequestException("بيانات الخطة مطلوبة");
         String code = request.code() == null ? "" : request.code().trim();
         String name = request.name() == null ? "" : request.name().trim();
         String currency = request.currency() == null ? "" : request.currency().trim();
         BigDecimal price = request.price();
-        if (plans.existsByCode(code)) throw new ConflictException("Platform plan code already exists");
+        if (plans.existsByCode(code)) throw new ConflictException("فيه خطة بنفس الكود ده");
         PlatformPlan plan = new PlatformPlan();
         plan.setCode(code);
         plan.setName(name);
@@ -62,7 +62,7 @@ public class PlatformSubscriptionService {
         try {
             plan = plans.saveAndFlush(plan);
         } catch (DataIntegrityViolationException ex) {
-            throw new ConflictException("Platform plan code already exists");
+            throw new ConflictException("فيه خطة بنفس الكود ده");
         }
         audit.record(actor, "PLATFORM_PLAN_CREATED", "PlatformPlan", plan.getId(), null,
                 plan.getCode() + "/DRAFT");
@@ -74,12 +74,12 @@ public class PlatformSubscriptionService {
         authorizePlanAdmin(actor, academyScope);
         PlatformPlan plan = plans.findByIdForUpdate(id)
                 .orElseThrow(() -> NotFoundException.of("PlatformPlan", id));
-        if (plan.isPublished()) throw new ConflictException("Platform plan is already published");
+        if (plan.isPublished()) throw new ConflictException("الخطة دي منشورة بالفعل");
         // Historical drafts must still satisfy today's publication contract.
         try {
             PlatformPlanCatalogService.validate(plan,true);
         } catch (BadRequestException ex) {
-            throw new ConflictException("Platform plan is invalid for publication");
+            throw new ConflictException("بيانات الخطة ناقصة أو غلط — صلّحها قبل النشر");
         }
         plan.setPublished(true);
         plans.saveAndFlush(plan);
@@ -92,7 +92,7 @@ public class PlatformSubscriptionService {
         if (actor == null || actor.getId() == null || actor.getTenantId() == null
                 || actor.getRole() != Role.SUPER_ADMIN || academyScope != null
                 || !tenants.existsById(actor.getTenantId())) {
-            throw new ForbiddenException("Platform plan administration denied");
+            throw new ForbiddenException("إدارة خطط المنصة للسوبر أدمن بس");
         }
     }
 
@@ -102,13 +102,13 @@ public class PlatformSubscriptionService {
 
     private static void validatePlan(String code, String name, BigDecimal price, String currency) {
         if (code == null || !code.matches("[A-Z][A-Z0-9_-]{1,63}"))
-            throw new BadRequestException("Invalid plan code");
+            throw new BadRequestException("كود الخطة لازم يبدأ بحرف إنجليزي كبير، وحروف كبيرة وأرقام و_ أو - بس (زي STARTER)");
         if (name == null || name.isBlank() || name.length() > 255)
-            throw new BadRequestException("Invalid plan name");
+            throw new BadRequestException("اسم الخطة مطلوب ولحد 255 حرف");
         if (price == null || price.signum() < 0 || price.scale() > 2 || price.precision() - price.scale() > 10)
-            throw new BadRequestException("Invalid plan price");
+            throw new BadRequestException("سعر الخطة لازم يكون صفر أو أكتر، وبحد أقصى رقمين بعد العلامة");
         if (currency == null || !currency.matches("[A-Z]{3}"))
-            throw new BadRequestException("Invalid plan currency");
+            throw new BadRequestException("العملة ٣ حروف إنجليزي كبيرة (زي EGP)");
     }
 
     @Transactional(readOnly = true)
@@ -163,7 +163,7 @@ public class PlatformSubscriptionService {
 
     private Long authorize(UserPrincipal actor, String academyScope) {
         if (actor == null || actor.getId() == null || actor.getTenantId() == null || academyScope != null) {
-            throw new ForbiddenException("Platform subscription access denied");
+            throw new ForbiddenException("اشتراك المنصة بيظهر لصاحب الأكاديمية أو السنتر بس");
         }
         Long tenantId = actor.getTenantId();
         Role role = actor.getRole();
@@ -176,7 +176,7 @@ public class PlatformSubscriptionService {
                     .filter(a -> !a.isArchived())
                     .map(a -> Objects.equals(a.getTeacherId(), actor.getId())).orElse(false));
         if (!allowed || !tenants.existsById(tenantId)) {
-            throw new ForbiddenException("Platform subscription access denied");
+            throw new ForbiddenException("اشتراك المنصة بيظهر لصاحب الأكاديمية أو السنتر بس");
         }
         return tenantId;
     }

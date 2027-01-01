@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.manarah.common.util.Phones;
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -53,7 +54,7 @@ public class PlatformApplicationService {
     @Transactional
     public SubmitResponse submit(String idempotencyKey, SubmitRequest input) {
         if (idempotencyKey == null || !idempotencyKey.matches("[A-Za-z0-9._:-]{16,128}"))
-            throw new BadRequestException("Valid Idempotency-Key is required");
+            throw new BadRequestException("الطلب ناقصه مفتاح الإرسال — حدّث الصفحة وابعته تاني");
         Normalized request = normalize(input);
         String keyHash = sha256(idempotencyKey);
         String fingerprint = fingerprint(request);
@@ -71,7 +72,7 @@ public class PlatformApplicationService {
         }
 
         PlatformPlan plan = plans.findById(request.planId()).filter(PlatformPlan::isPublished)
-                .orElseThrow(() -> NotFoundException.of("PlatformPlan", request.planId()));
+                .orElseThrow(() -> new NotFoundException("الخطة دي مش متاحة دلوقتي — اختار خطة من صفحة الخطط"));
         PlatformPlanCatalogService.requirePurchase(plan,request.accountType());
         if (plan.getPrice() == null || plan.getPrice().signum() < 0 || plan.getCurrency() == null)
             throw new IllegalStateException("Published platform plan is invalid");
@@ -136,33 +137,44 @@ public class PlatformApplicationService {
 
     private static Normalized normalize(SubmitRequest input) {
         if (input == null || input.planId() == null || input.planId() <= 0)
-            throw new BadRequestException("Published plan is required");
-        String type = required(input.accountType(), 16, "Account type");
+            throw new BadRequestException("اختار خطة من الخطط المتاحة");
+        String type = required(input.accountType(), 16, "نوع الحساب");
         if (!type.equals("TEACHER") && !type.equals("CENTER"))
-            throw new BadRequestException("Account type must be TEACHER or CENTER");
-        String fullName = required(input.fullName(), 255, "Applicant name");
-        String email = required(input.email(), 255, "Email").toLowerCase(Locale.ROOT);
-        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) throw new BadRequestException("Invalid email");
-        String phone = required(input.phone(), 40, "Phone");
-        if (!phone.matches("[+0-9(). -]{7,40}")) throw new BadRequestException("Invalid phone");
+            throw new BadRequestException("نوع الحساب لازم يكون مدرس أو سنتر");
+        String fullName = required(input.fullName(), 255, "الاسم");
+        String email = required(input.email(), 255, "الإيميل").toLowerCase(Locale.ROOT);
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) throw new BadRequestException("الإيميل مكتوب غلط");
+        // Same phone rule as sign-up and the rest of the app: Arabic or Latin digits, 7 to 15 of them.
+        String phone = Phones.required(required(input.phone(), 40, "رقم التليفون"));
         return new Normalized(input.planId(), type, fullName, email, phone,
-                required(input.institutionName(), 255, "Institution name"),
-                optional(input.institutionType(), 120, "Institution type"),
-                optional(input.expectedStudents(), 80, "Expected students"),
-                optional(input.expectedTeachers(), 80, "Expected teachers"),
-                optional(input.message(), 2000, "Message"));
+                required(input.institutionName(), 255, "اسم الجهة"),
+                optional(input.institutionType(), 120, "نوع الجهة"),
+                optional(input.expectedStudents(), 80, "عدد الطلاب المتوقع"),
+                teacherCount(input.expectedTeachers()),
+                optional(input.message(), 2000, "الرسالة"));
+    }
+
+    /** Expected teachers: a positive whole number (Arabic digits allowed), or blank. Plan limits are checked against it. */
+    private static String teacherCount(String raw) {
+        String v = optional(raw, 6, "عدد المدرسين المتوقع");
+        if (v == null) return null;
+        StringBuilder d = new StringBuilder();
+        for (char ch : v.toCharArray()) d.append(ch >= '٠' && ch <= '٩' ? (char) ('0' + ch - '٠') : ch);
+        if (!d.toString().matches("[1-9][0-9]{0,5}"))
+            throw new BadRequestException("عدد المدرسين المتوقع لازم يكون رقم صحيح أكبر من صفر");
+        return d.toString();
     }
 
     private static String required(String value, int max, String label) {
         String normalized = optional(value, max, label);
-        if (normalized == null) throw new BadRequestException(label + " is required");
+        if (normalized == null) throw new BadRequestException(label + " مطلوب");
         return normalized;
     }
 
     private static String optional(String value, int max, String label) {
         if (value == null) return null;
         String normalized = value.trim();
-        if (normalized.length() > max) throw new BadRequestException(label + " is too long");
+        if (normalized.length() > max) throw new BadRequestException(label + " طويل — الحد " + max + " حرف");
         return normalized.isEmpty() ? null : normalized;
     }
 
