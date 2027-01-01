@@ -1,6 +1,9 @@
 import { forwardRef } from 'react'
 import { ReportHeader, ReportFooter, ReportPage, StatBox } from './ReportChrome'
-import { fmtMoney, INVOICE_STATUS } from '../../lib/format'
+import { fmtNum, fmtMoney, INVOICE_STATUS } from '../../lib/format'
+
+/** As many rows as one picture of the page can hold; the Excel export carries every one. */
+const MAX_ROWS = 300
 
 /** Printable financial report (§46): revenue, outstanding, per-invoice breakdown. */
 const FinancialReportPrint = forwardRef(function FinancialReportPrint({ invoices }, ref) {
@@ -32,7 +35,7 @@ const FinancialReportPrint = forwardRef(function FinancialReportPrint({ invoices
               </tr>
             </thead>
             <tbody>
-              {invoices.slice(0, 30).map((i) => (
+              {invoices.slice(0, MAX_ROWS).map((i) => (
                 <tr key={i.id} className="border-b border-ink-100">
                   <td className="py-2 font-semibold">{i.studentName}</td>
                   <td className="py-2">{fmtMoney(i.totalAmount)}</td>
@@ -43,7 +46,7 @@ const FinancialReportPrint = forwardRef(function FinancialReportPrint({ invoices
               ))}
             </tbody>
           </table>
-          {invoices.length > 30 && <p className="mt-2 text-xs text-ink-400">تم عرض أول 30 فاتورة من إجمالي {invoices.length}.</p>}
+          {invoices.length > MAX_ROWS && <p className="mt-2 text-xs text-ink-600">دي أول {fmtNum(MAX_ROWS)} فاتورة من {fmtNum(invoices.length)}، والإجماليات فوق لكل الفواتير. القايمة كاملة في ملف Excel.</p>}
         </div>
 
         <div className="mt-auto">
